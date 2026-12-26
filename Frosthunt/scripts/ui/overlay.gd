@@ -1,0 +1,122 @@
+extends Control
+const MAP=Rect2(449,169,382,382)
+const GOLD=Color("f2bd66")
+const BLUE=Color("79dce4")
+const RED=Color("ff856d")
+const LIGHT=Color("e5eade")
+const DARK=Color("102025")
+var game
+var opened=false
+var notice=""
+var timeout=0.
+func _ready():
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+func txt(x,y,t,s=17,c=LIGHT):
+	draw_string(ThemeDB.fallback_font,Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,-1,s,c)
+func world(p):
+	var uv=(p-MAP.position)/MAP.size
+	return Vector2(uv.x*4000.-2000.,uv.y*4000.-2000.)
+func uv(p):
+	return MAP.get_center()+Vector2(p.x,p.z)*(MAP.size.x/4000.)
+func dot(p,col,r):
+	draw_circle(p,r+2,DARK,true,-1,true)
+	draw_circle(p,r,col,true,-1,true)
+func _draw():
+	if not game.playing:return
+	var me=game.players.get(multiplayer.get_unique_id())
+	if me and me.hp<=0:return
+	if opened:
+		draw_rect(MAP.grow(7),Color("111a1bd7"))
+		draw_rect(MAP.grow(5),Color("35586b"))
+		draw_rect(MAP.grow(4),Color("93afae"),false,1.)
+		draw_rect(MAP.grow(2),Color("172e37"))
+		draw_texture_rect(preload("res://textures/ui/atlas.png"),MAP,false,Color(.85,.91,.87))
+		draw_rect(MAP,Color("cbb67c"),false,1.5)
+		if game.debug_panel.flags[2]:
+			game.debug_panel.live_map(self)
+		else:
+			for at in game.sightings.estimates.values():
+				dot(uv(at),RED,3.15)
+		for id in game.players:
+			if id!=multiplayer.get_unique_id() and game.players[id].hp>0:dot(uv(game.players[id].p),BLUE,4.5)
+		var you=uv(game.pos)
+		var f=Vector2.UP.rotated(-game.yaw)
+		var radius=game.valley.sight*MAP.size.x/4000.
+		draw_arc(you,radius,0.,TAU,48,Color("ffefb980"),1.,true)
+		var side=f.orthogonal()
+		var head=you+f*radius
+		draw_colored_polygon(PackedVector2Array([head+f*5,head-f*4+side*5,head-f*2,head-f*4-side*5]),GOLD)
+		for at in ([] if game.debug_panel.flags[2] else game.sightings.pins.values()):
+			var pin=uv(at)
+			draw_circle(pin,3.7,DARK,false,3.4,true)
+			draw_circle(pin,3.7,RED,false,1.9,true)
+		draw_circle(you,1.95,GOLD,true,-1,true)
+		return
+	if game.gear==2:
+		var ink=Color("111a14e0")
+		for i in range(-8,9):
+			var h=10 if i%4==0 else 4
+			var x=640+i*16
+			draw_line(Vector2(x,360-h),Vector2(x,360+h),ink,1.4)
+		draw_line(Vector2(494,360),Vector2(786,360),ink,1.2)
+		for i in [-1,1]:
+			draw_line(Vector2(640,360+i*16),Vector2(640,360+i*46),ink,1.4)
+		draw_rect(Rect2(564,549,152,33),Color("111810bc"))
+		txt(580,572,str(game.zoom)+"×",18,GOLD)
+		txt(644,572,("%03d m" % game.range_m) if game.range_m else "— m",17,LIGHT)
+		return
+	var c=Vector2(640,360)
+	if game.players.has(multiplayer.get_unique_id()):
+		instrument(game.players[multiplayer.get_unique_id()])
+	if game.aim>.8 and game.breath<.995:
+		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
+		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
+	if game.hit_time>0:
+		for i in 4:
+			var d=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
+			draw_line(c+d*7,c+d*15,GOLD,2,true)
+	if timeout>game.elapsed:
+		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
+		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
+
+func instrument(u):
+	var pos=Vector2(84,80)
+	draw_set_transform(pos,0)
+	var disc=Rect2(-60,-60,120,120)
+	draw_texture_rect(preload("res://textures/ui/housing.png"),disc,false)
+	draw_set_transform(pos,game.yaw)
+	draw_texture_rect(preload("res://textures/ui/dial.png"),disc,false)
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-31),Vector2(-6,0),Vector2(6,0)]),Color("9e2719"))
+	draw_colored_polygon(PackedVector2Array([Vector2(0,31),Vector2(-6,0),Vector2(6,0)]),Color("f1e7bb"))
+	draw_circle(Vector2.ZERO,5,Color("4a301a"))
+	draw_circle(Vector2.ZERO,3,Color("d49e4c"))
+	draw_set_transform(pos)
+	draw_colored_polygon(PackedVector2Array([Vector2(-6,-56),Vector2(6,-56),Vector2(0,-44)]),Color("f9be61"))
+	draw_set_transform(Vector2.ZERO)
+	var panel=Rect2(28,633,355,59)
+	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.61,.61,.56,.95))
+	draw_rect(panel,Color("281f14"),false,3)
+	draw_rect(panel.grow(-3),Color("b49353"),false,1)
+	var cream=Color("f3dfa9")
+	txt(46,657,"STANCE",13,cream)
+	txt(46,676,"CROUCHED" if u.low else "STANDING",12,GOLD)
+	for xx in [156,271]:
+		draw_line(Vector2(xx,644),Vector2(xx,681),Color("766043"),1.)
+	if game.gear==0:
+		txt(168,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
+		txt(168,676,"B   BINOCS",12,cream)
+	var capacity=game.weapon.capacity
+	if game.gear==1 and (capacity>5 or game.weapons.size()>1):
+		txt(168,657,game.weapon.title.to_upper().left(11),12,cream)
+		txt(168,676,"%d / %d" % [u.ammo,capacity],14,cream)
+	for j in (capacity if game.gear==1 and capacity<=5 and game.weapons.size()==1 else 0):
+		var x=172+j*19
+		var ink=Color("dba552") if j<u.ammo else Color("736042")
+		draw_rect(Rect2(x,656,10,18),ink)
+		draw_rect(Rect2(x+2,653,6,4),ink)
+		draw_colored_polygon(PackedVector2Array([Vector2(x+2,653),Vector2(x+5,647),Vector2(x+8,653)]),ink)
+		draw_rect(Rect2(x,675,10,2),ink)
+		if j<u.ammo:draw_rect(Rect2(x+2,656,2,17),cream)
+	txt(286,657,"KILLS   %d" % u.score,14,cream)
+	txt(286,676,"M   MAP",13,Color("d1ac69"))

@@ -1,0 +1,168 @@
+# Frosthunt 31 · Frostpine Valley
+
+Use this build on all four computers. Open Frosthunt-31.app on Mac or Frosthunt-31.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+
+A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
+
+## Play together
+
+Use one local network for this test. The host counts as one of four players.
+
+1. Select Host a hunt on one computer.
+2. Give your friends the host computer’s local IPv4 address.
+3. Select Join Hunt on each other computer.
+4. Enter the host address.
+5. Select Join.
+
+The game uses direct ENet connections on UDP 28462. It has no lobby service or authentication. Use a trusted network. The hunt starts immediately. If the host leaves, the session ends. Keep hosting after a fatal hit so the other hunters can finish.
+
+## Equipment
+
+You start each hunt with empty hands. Press B to check the range. Point the centre of the binoculars at the animal. A dash means no reading. Fog limits the view at all magnifications.
+
+Press a number key to draw a weapon. Press the same key again to stow it. Switching weapons cancels the current reload. Each weapon keeps its own ammunition. Press R during the bolt cycle to reload as soon as it ends.
+
+| Key | Weapon | Capacity | Time to aim | Action |
+|---|---|---|---|---|
+| 1 | Rifle | 5 | 0.28 s | Bolt action with iron sights. Reload individual rounds. |
+| 2 | Barrett .50 | 10 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
+| 3 | Double 12G | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
+
+Aim times start after you draw the weapon. Crouch to reduce recoil. General fog starts at 60 m. Low mist forms earlier in valleys and along waterways. It completely obscures the terrain and animals at 160 m, including through the scope and binoculars. The map records your sightings during each hunt.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| 1 / 2 / 3 | Select or stow a weapon |
+| B | Use binoculars or return to the previous equipment |
+| Mouse wheel | Adjust binoculars from 3× to 8× |
+| 0 | Stow all equipment |
+| WASD | Move |
+| Mouse | Look |
+| Shift | Sprint when moving without aiming |
+| Ctrl | Crouch to reduce noise and visibility |
+| Right mouse | Hold to aim |
+| Shift while aiming | Steady your aim for up to four seconds |
+| Left mouse | Fire |
+| R | Reload. Fire to interrupt the bolt-action rifle reload. |
+| M | Open or close the map |
+| N | Open or close raptor debug controls |
+| Left click on map | Travel to a location |
+| E | Examine a nearby carcass |
+| Tab | Hold to see scores |
+| Esc | Close the map or release the mouse |
+| Click after Esc | Resume |
+| Esc then Q | Return to the menu |
+
+## Raptor debug controls
+
+Press N during a hunt. Click a switch or press its number. Press N again to resume movement. The hunt continues while you use the menu. The settings affect your display only.
+
+| Key | What you see |
+|---|---|
+| 1 | Bright amber shows fast recognition ahead. Dim amber shows peripheral vision. The outer line shows the limit in the open. Gaps in the fill show where cover blocks sight. |
+| 2 | Cyan rings show crouch-walking, walking and sprinting. The active ring follows your movement. A dashed purple ring shows gunshot range with your current weapon. |
+| 3 | Press M to see current positions and headings for all living raptors. Switch this off to restore your survey and sightings. |
+| 4 | Pink silhouettes show raptors through trees, hills and fog. Each label gives an ID and distance. |
+| 5 | Raptor intent. The dashed gold line ends at the last clue. The solid green line ends at the next movement target. |
+
+Raptor intent shows nearby animals in first person. The radar shows the closest animal. SEEN marks a fresh observation. CLUE marks the last sound or remembered location. The gold ring can refer to another hunter in multiplayer. NO CLUE means the animal has no location to investigate. MOVE shows the distance to the green square. HOLD means the raptor has paused. The AI steers toward one waypoint at a time. The line updates when it turns or changes its plan.
+
+The overhead view follows the closest animal. Red shows the raptor and its heading. White shows your position and heading. At the edge, the white arrow points toward your off-screen position.
+
+The shaded areas sample terrain and cover. Narrow obstacles can differ from the precise sight check. The status at the bottom uses the AI detection rules for your position. A calm raptor can see you before it identifies you. HUNTING means the nearest raptor has selected you as prey. SEARCHING means it has lost sight and is checking your last known location. The hearing status reports footsteps. Gunshots travel separately.
+
+## Find a raptor
+
+Press M to open the map. North is up. The gold dot marks your position. The arrow on the 160 m ring shows your heading. Blue dots mark friends. Each solid red dot marks a search area. The dot starts 60 to 150 m from the raptor’s starting position. All hunters get the same 24 estimates. The hunt continues with the map open.
+
+Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
+
+You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach. Six pairs and twelve lone raptors start across the 4 × 4 km valley.
+
+## Choose an approach
+
+Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. Grass can block sight in either direction. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
+
+Try the western jungle for cover. Dense pockets of young palms and broad ferns interrupt long views. Watch for gaps near trails and shorelines. Crouch in brush to reduce noise and detection. Follow the central lake south to the river delta. Try the eastern sandstone formations for longer sight lines. Look for open snowfields in the north.
+
+## Track a wounded raptor
+
+Follow the three-toed prints in the direction of the long middle toe. Look for dark red drops beside the prints. Gaps of several metres are normal. Larger, closer drops indicate heavier bleeding. Minor wounds can stop bleeding. Tracks fade over 3½ minutes and stop at water. All hunters share the trail.
+
+Listen for a rustle in tall grass, a twig snap or a loose stone. Raptors make these sounds when they cross the same ground objects as hunters. A stalk is quiet. A run is louder and carries farther. Follow the direction of the sound. A raptor can give a low grunt or rustle leaves while it waits. Sounds get quieter with distance. A stalking animal can crouch under ferns or lean around a tree. Look toward a stalking raptor through leaves. It can crouch in place or retreat into nearby brush. If you keep watching an exposed raptor, it can rush you.
+
+## Avoid detection
+
+Watch the head when you move across the edge of a raptor’s view. It turns toward visible movement before it identifies you. If you disappear behind cover, it looks briefly at the last visible point. The sight cone follows the head. In the debug radar, the amber line shows the head direction. The shorter red line shows the body direction.
+
+A calm raptor checks for hunters ten times per second. Its normal field of view spans about 143 degrees on level ground. Within 3.5 m it checks all directions. Trees, rocks and terrain can block sight. Tall grass and ferns can block the line between your eyes and the raptor’s head. Standing near a bush does not reduce sight range on its own.
+
+A calm raptor can spot you at the same distance as your map sighting limit. This varies from 92 m in thick mist to 128 m in clear air. The central 60 degrees give the fastest recognition. At 125 m, a calm raptor facing a stationary, standing hunter needs about 1.3 seconds. At 67 degrees off centre, it needs about 3 seconds if it holds its heading. Actual times vary as the raptor turns. Crouching slows recognition. Movement speeds it up.
+
+| Movement | Hearing in any direction | Sight in the open |
+|---|---:|---:|
+| Standing still | Silent | 128 m |
+| Crouched and still | Silent | 128 m |
+| Crouch-walking | 3.4 m | 128 m |
+| Walking | 15 m | 128 m |
+| Sprinting | 80 m | 128 m |
+
+A raptor can hear you from any direction, even behind cover. Walking can make it investigate. A twig snap while walking can make a raptor stop, turn and approach the sound. It searches the area for six seconds after arrival. If an obstacle blocks its approach for too long, it searches from where it stopped. New sounds can redirect the search. If a raptor loses sight of you during pursuit, it also searches your last known position.
+
+After a sprint, the raptor stays alert for up to 6.5 seconds after the last sound. If it still has no target, it can continue to investigate the last location. It needs a new sound or a sighting to update your location.
+
+| Distance to sprint sound | Initial response |
+|---|---|
+| 60 m or more | Stop, listen and turn toward the sound. Then investigate at a walk. |
+| 30–60 m | Approach cautiously and look for cover. |
+| 15–30 m | Stalk or flank. A clear opportunity can trigger an attack. |
+| 15 m or closer | Charge if the raptor sees you. Otherwise turn toward the sound. |
+
+A sprint can interrupt flight if the raptor sees you within 15 m. A raptor already attacking can continue its charge.
+
+A rustle briefly increases hearing range to 3.8 m when crouched, 19.1 m when walking and 96 m when sprinting. The raptor hears the sound where you made it. Standing still makes no new sound.
+
+Watch for scattered twigs and loose stones. Stepping on them briefly increases hearing range to 4.6 m when crouched, 25.1 m when walking and 120 m when sprinting. Press N and then 2 to check the cyan footstep rings. The dashed purple ring shows gunshot range.
+
+Once a raptor identifies you, it keeps you as prey while it can see you. A raptor that investigates a sound can identify you on its first clear sighting. A turn to flank you does not break its focus. Another hunter’s footsteps cannot distract it. The maximum sight range for identified prey is 128 m in clear air. Thick mist reduces this range by 28%.
+
+Break sight behind a ridge, a rock or dense grass. The raptor continues toward the last sighting for about 4.5 seconds. It then searches from the last known location for 15 seconds after arrival. It checks your last direction of travel and both sides where terrain permits. New sounds can redirect or extend the search. A fresh sighting resumes the hunt immediately.
+
+## Survive a charge
+
+Expect little warning when an exposed animal starts a charge. Move behind cover before the animal identifies you. Listen for movement on either side. A raptor can approach through brush, wait behind a trunk or rock, and rush when you turn away. Close encounters can still trigger an immediate attack.
+
+Each raptor hears the shot separately. An animal that cannot identify the shooter flees when the sound reaches it. A bullet passing within 8 m can trigger an earlier escape. A raptor that recognizes the shooter can counterattack. A raptor already in the air completes its leap.
+
+Watch the feet. A raptor can leap early, make a low intercept or slow down before a rush. Change direction as it commits. It cannot steer during the leap.
+
+Each raptor starts with 100 HP. Each kill gives you one point. A brain hit kills immediately. A hit elsewhere on the head can leave the animal able to attack. A heart wound causes rapid blood loss. A wounded raptor can still bite before it dies. Lung, spine and leg wounds can slow it down.
+
+The game calculates the shot path through the moving mesh. Range, tissue depth and body part affect penetration. The model uses approximate organ volumes and game damage rates. Minor bleeding from soft tissue slows and stops. The shot that causes fatal impact earns the point. For a delayed death, the shooter responsible for the strongest active bleed earns the point.
+
+Raptors approach in a shallow arc. They can change course to avoid trees and rocks. Its partner can flank you. Sprint sideways when the raptor starts its final lunge. Keep a second shot ready.
+
+## Examine a kill
+
+Approach within 3.5 m of the body. Press E when the prompt appears. The hunt continues during inspection. Bodies stay for three minutes or longer if a hunter stays nearby.
+
+| Input | Action |
+|---|---|
+| Drag with left mouse | Rotate the 3D view |
+| Mouse wheel | Zoom |
+| Left and right arrows | Select a bullet or pellet impact |
+| F | Focus on the wound or show the full body |
+| X | Switch between skin and internal anatomy |
+| E or Esc | Return to the hunt |
+
+Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
+
+Use version 31 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+
+## Field recordings
+
+Twig snaps use six edited takes from [Twig being snapped (multiple takes)](https://freesound.org/people/ZoshP/sounds/552006/) by ZoshP, CC0.
+
+Tall grass uses three edited clips from [tall grass rustling 2.wav](https://freesound.org/people/jerry.berumen/sounds/542254/) by jerry.berumen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The clips use mono audio, filtering, fades and gain adjustment.

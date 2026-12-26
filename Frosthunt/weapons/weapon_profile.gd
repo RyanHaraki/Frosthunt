@@ -3,7 +3,7 @@ extends Resource
 
 @export_group("Identity")
 @export var title="Rifle"
-@export var view_model:PackedScene=preload("res://carbine.glb")
+@export var view_model:PackedScene=preload("res://models/carbine/carbine.glb")
 @export var world_model:PackedScene
 @export_range(.05,5.,.01) var model_scale=.82
 @export var rest_position=Vector3(.182,-.18,-.25)
@@ -44,7 +44,7 @@ extends Resource
 @export var report:AudioStream=preload("res://weapons/crack.wav")
 @export var low_end:AudioStream=preload("res://weapons/body.wav")
 @export var reflection:AudioStream=preload("res://weapons/echo.wav")
-@export var mechanism:AudioStream=preload("res://bolt.wav")
+@export var mechanism:AudioStream=preload("res://audio/weapons/bolt.wav")
 @export_range(-24.,6.,.5) var volume_db=0.
 @export_range(.5,1.5,.01) var pitch_scale=1.
 @export_range(0.,250.,1.) var noise_radius=113.

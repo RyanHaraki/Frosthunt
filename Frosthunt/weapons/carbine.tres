@@ -2,7 +2,7 @@
 
 [ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
 
-[ext_resource type="PackedScene" path="res://carbine_held.glb" id="2"]
+[ext_resource type="PackedScene" path="res://models/carbine/carbine_held.glb" id="2"]
 
 [resource]
 script = ExtResource("1")

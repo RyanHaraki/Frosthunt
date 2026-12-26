@@ -1,9 +1,9 @@
 extends Node3D
-const R=preload("res://raptor.glb")
+const R=preload("res://models/raptor/raptor.glb")
 const PORT=28462
 const UP=Vector3.UP
 const PROJECTILE_RANGE=200.
-var valley=preload("res://valley.gd").new()
+var valley=preload("res://scripts/world/valley.gd").new()
 var cam=Camera3D.new()
 var gun=Node3D.new()
 var flash=OmniLight3D.new()
@@ -40,7 +40,7 @@ var cue_rng=RandomNumberGenerator.new()
 var epoch=-1
 var last_hp=100
 var args=OS.get_cmdline_user_args()
-var clips={"roar":preload("res://roar.wav")}
+var clips={"roar":preload("res://audio/raptors/roar.wav")}
 func label(parent,txt,x,y,size,color=Color.WHITE):
 	var l=Label.new()
 	parent.add_child(l)
@@ -51,9 +51,9 @@ func label(parent,txt,x,y,size,color=Color.WHITE):
 	l.add_theme_constant_override("outline_size",4)
 	l.add_theme_color_override("font_outline_color",Color("10191da0"))
 	return l
-var sightings=preload("res://sightings.gd").new()
-var debug_panel=preload("res://field_debug.gd").new()
-var overlay=preload("res://overlay.gd").new()
+var sightings=preload("res://scripts/ui/sightings.gd").new()
+var debug_panel=preload("res://scripts/ui/field_debug.gd").new()
+var overlay=preload("res://scripts/ui/overlay.gd").new()
 var breath=1.
 var recovering=false
 var sway=Vector2.ZERO
@@ -222,11 +222,11 @@ func lobby():
 	var shade=ColorRect.new()
 	shade.size=menu.size
 	shade.material=ShaderMaterial.new()
-	shade.material.shader=preload("res://shadow.gdshader")
+	shade.material.shader=preload("res://shaders/shadow.gdshader")
 	menu.add_child(shade)
 	var title=TextureRect.new()
 	menu.add_child(title)
-	title.texture=preload("res://title.png")
+	title.texture=preload("res://textures/ui/title.png")
 	title.position=Vector2(43,65)
 	var kicker=label(menu,"F R O S T P I N E     V A L L E Y",74,179,16,AMBER)
 	kicker.size.x=390
@@ -239,7 +239,7 @@ func lobby():
 		rule.size=Vector2(73,1)
 	menu.add_child(commands)
 	menu.add_child(page)
-	var images=[preload("res://command0.png"),preload("res://command1.png"),preload("res://command2.png"),preload("res://command3.png"),preload("res://command4.png")]
+	var images=[preload("res://textures/ui/command0.png"),preload("res://textures/ui/command1.png"),preload("res://textures/ui/command2.png"),preload("res://textures/ui/command3.png"),preload("res://textures/ui/command4.png")]
 	var callbacks=[start.bind(0),start.bind(1),open_panel.bind(false),open_panel.bind(true),quit_game]
 	for i in 5:
 		var b=TextureButton.new()
@@ -288,15 +288,15 @@ func lobby():
 	rim.light_energy=.38
 	rim.omni_range=4.3
 
-var gait=preload("res://gait.gd").new()
-var anatomy=preload("res://anatomy.gd").new()
-var mist=preload("res://mist.gd").new()
-var exam=preload("res://exam.gd").new()
+var gait=preload("res://scripts/raptors/gait.gd").new()
+var anatomy=preload("res://scripts/raptors/anatomy.gd").new()
+var mist=preload("res://scripts/world/mist.gd").new()
+var exam=preload("res://scripts/ui/exam.gd").new()
 var remains=[]
 var fall_serial=0
-const TACTICS=preload("res://tactics.gd")
+const TACTICS=preload("res://scripts/raptors/tactics.gd")
 var nearest
-var sounds=[preload("res://foot0.wav"),preload("res://foot1.wav"),preload("res://foot2.wav")]
+var sounds=[preload("res://audio/movement/foot0.wav"),preload("res://audio/movement/foot1.wav"),preload("res://audio/movement/foot2.wav")]
 func close_exam():
 	exam.hide()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
@@ -349,7 +349,7 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 	coat(r,index)
 	r.transform=at
 	for n in r.get_children():n.transform=pose[str(n.name)]
-	var rag=preload("res://fall.gd").new()
+	var rag=preload("res://scripts/raptors/fall.gd").new()
 	add_child(rag)
 	if vel!=null:
 		rag.setup(r,valley,vel)
@@ -417,7 +417,7 @@ func _ready():
 	grade.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	grade.material=ShaderMaterial.new()
-	grade.material.shader=preload("res://grade.gdshader")
+	grade.material.shader=preload("res://shaders/grade.gdshader")
 	ui.layer=2
 	add_child(ui)
 	overlay.game=self
@@ -441,7 +441,7 @@ func _ready():
 	glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	glass.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	glass.material=ShaderMaterial.new()
-	glass.material.shader=preload("res://glasses.gdshader")
+	glass.material.shader=preload("res://shaders/glasses.gdshader")
 	glass.hide()
 	ui.add_child(optic)
 	optic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -452,14 +452,14 @@ func _ready():
 	ui.add_child(overlay)
 	cue_rng.randomize()
 	add_child(wind)
-	var sound=preload("res://forest.wav")
+	var sound=preload("res://audio/ambient/forest.wav")
 	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD
 	sound.loop_end=int(sound.get_length()*sound.mix_rate)
 	wind.stream=sound
 	wind.volume_db=14
 	if DisplayServer.get_name()!="headless":wind.play()
 	add_child(birds)
-	var field=preload("res://valley.wav")
+	var field=preload("res://audio/ambient/valley.wav")
 	field.loop_mode=AudioStreamWAV.LOOP_FORWARD
 	field.loop_end=int(field.get_length()*field.mix_rate)
 	birds.stream=field
@@ -549,7 +549,7 @@ func spawn_pack():
 					if not skin is StandardMaterial3D:continue
 					if skin.resource_name=="hide":
 						skin.normal_enabled=true
-						skin.normal_texture=preload("res://relief.png")
+						skin.normal_texture=preload("res://textures/terrain/relief.png")
 						skin.normal_scale=.64
 						skin.albedo_color=Color(1.08,1.08,1.08)
 						skin.roughness=.78
@@ -806,9 +806,9 @@ func fire(id,dir,reload):
 const SOUND_SPEED=343.
 var reports=[]
 # The first three clips are distinct wood snaps. The last two are quiet calls.
-var boot_snaps=[preload("res://twig0.wav"),preload("res://twig1.wav"),preload("res://twig2.wav")]
-var litter=[preload("res://twig3.wav"),preload("res://twig4.wav"),preload("res://twig5.wav"),
-	preload("res://leaves.wav"),preload("res://chuff.wav"),preload("res://huff.wav")]
+var boot_snaps=[preload("res://audio/movement/twig0.wav"),preload("res://audio/movement/twig1.wav"),preload("res://audio/movement/twig2.wav")]
+var litter=[preload("res://audio/movement/twig3.wav"),preload("res://audio/movement/twig4.wav"),preload("res://audio/movement/twig5.wav"),
+	preload("res://audio/movement/leaves.wav"),preload("res://audio/raptors/chuff.wav"),preload("res://audio/raptors/huff.wav")]
 func propagate(dt):
 	for report in reports.duplicate():
 		report.radius=minf(report.reach,report.radius+SOUND_SPEED*dt)
@@ -916,8 +916,8 @@ func raptor_surface(d,before):
 	d.hunt.voice_gap=maxf(d.hunt.voice_gap,.65)
 	return kind
 
-var debris=preload("res://litter.gd").new()
-var trails=preload("res://trails.gd").new()
+var debris=preload("res://scripts/world/litter.gd").new()
+var trails=preload("res://scripts/world/trails.gd").new()
 @rpc("authority","call_remote","reliable",1)
 func receive_marks(data,host_time):
 	trails.batch(data,host_time,elapsed)
@@ -1272,7 +1272,9 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 			d.attack=-1
 			d.charge=0.
 			d.check=0.
-		d.dead=data[j+8]
+		# Living animals use the unused death timer for head rotation.
+		d.dead=data[j+8] if d.hp<=0. else 0.
+		d.hunt.head_yaw=data[j+8] if d.hp>0. else 0.
 		d.lunge=maxf(0.,data[j+9])
 		d.cool=maxf(0.,-data[j+9])
 		d.mem=1. if data[j+10]<4. else 0.
@@ -1321,7 +1323,7 @@ const GRASS_EXTRA=[.4,4.,16.]
 func record_contact(u,origin,level,extra,duration=.18):
 	u.crunch={origin=origin,reach=audible_steps(u.noise)+extra[level],until=elapsed+duration,level=level,life=u.life}
 
-const GRASS_CLIPS=[preload("res://grass0.wav"),preload("res://grass1.wav"),preload("res://grass2.wav")]
+const GRASS_CLIPS=[preload("res://audio/movement/grass0.wav"),preload("res://audio/movement/grass1.wav"),preload("res://audio/movement/grass2.wav")]
 @rpc("authority","call_local","unreliable")
 func grass_sound(id,where,level,variant):
 	var own=id==multiplayer.get_unique_id()
@@ -1392,20 +1394,38 @@ func sight_eye(d):
 	# The same skull landmark used for map sightings, relative to the root.
 	if d.has("eye_offset"):return d.p+d.eye_offset.rotated(UP,d.a)
 	return d.hunt.eye(d)
-# The body can turn to flank while the gaze stays on the previous sighting.
-# Only aim at a recent observation, never the hunter's hidden transform.
-func gaze(d,aware):
-	if aware and d.fresh>0.:
-		var offset=d.goal-d.p
-		offset.y=0.
-		if offset.length_squared()>.01:return offset.normalized()
-	return Vector3.FORWARD.rotated(UP,d.a)
+# The pose and both debug views use the same simulated head bearing.
+func gaze(d):
+	return Vector3.FORWARD.rotated(UP,d.a+d.hunt.head_yaw)
+
+func turn_head(d,dt):
+	var h=d.hunt
+	h.glance_left=maxf(0.,h.glance_left-dt)
+	var run=smoothstep(3.,13.,d.speed)
+	var goal=.11*sin(elapsed*1.57+d.id)*(1.-run)
+	var tracking=h.quarry and d.fresh>0.
+	if tracking or h.glance_left>0.:
+		var point=d.goal if tracking else h.glance_at
+		var offset=point-sight_eye(d)
+		if offset.x*offset.x+offset.z*offset.z>.01:
+			goal=angle_difference(d.a,atan2(-offset.x,-offset.z))
+	elif h.mode=="stalk" and d.mem>0.:
+		goal=clampf(angle_difference(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z)),-.48,.48)
+	var limit=lerpf(1.12,.38,run)
+	if d.lunge>0. or d.stun>0. or h.mode=="escape":
+		h.glance_left=0.
+		goal=0.
+	# A quick look toward movement, then a slower return to scanning.
+	var speed=5.6 if tracking or h.glance_left>0. else 2.45
+	h.head_yaw=move_toward(h.head_yaw,clampf(goal,-limit,limit),dt*speed)
+
 func senses_at(d,p,low,noise,aware,fleeing):
 	var diff=p-d.p
 	var dist=diff.length()
 	var urgent=not low and noise>25. and dist<=CLOSE_SPRINT
 	if dist>valley.sight or (fleeing and not urgent):return null
-	var facing=gaze(d,aware).dot(Vector3(diff.x,0.,diff.z).normalized())
+	var offset=p-sight_eye(d)
+	var facing=gaze(d).dot(Vector3(offset.x,0.,offset.z).normalized())
 	var eye=hunter_eye(p,low)
 	var reach=sight_limit(p,low,d.p)
 	var seen=eye.distance_squared_to(d.p)<reach*reach and (dist<3.5 or facing>sight_dot(aware))
@@ -1426,6 +1446,8 @@ func sense(d):
 	var loud=false
 	var heard_at=d.p
 	var visual=false
+	var glance_score=0.
+	var glance_id=0
 	for id in players:
 		var u=players[id]
 		var diff=u.p-d.p
@@ -1456,6 +1478,15 @@ func sense(d):
 			var gap=(tick-trace.stamp)/60.
 			var v=(u.p-trace.p)/maxf(.016,gap)
 			v.y=0.
+			# Sample only visible movement. Hold the last point across brief
+			# occlusion, without following a hidden hunter's transform.
+			var moving_target=u.noise>0. or (gap<.25 and v.length_squared()>.16)
+			var following=d.hunt.glance_left>0. and d.hunt.glance_id==id
+			if not aware and not fleeing and moving_target and (following or facing<DIRECT_DOT):
+				var priority=(3. if following else 1.)*(1.+u.noise/40.)/maxf(dist,4.)
+				if priority>glance_score:
+					glance_score=priority
+					glance_id=id
 			trace.v=trace.v.lerp(v.limit_length(7.6),.57) if gap<.25 else Vector3.ZERO
 			trace.p=u.p
 			trace.stamp=tick
@@ -1482,7 +1513,12 @@ func sense(d):
 			visual=seen
 			loud=sprint
 			heard_at=source
+	if glance_id and not hunter:
+		d.hunt.glance_at=d.traces[glance_id].p
+		d.hunt.glance_id=glance_id
+		d.hunt.glance_left=.72
 	if hunter:
+		d.hunt.glance_left=0.
 		var new_target=d.mem<=0 or d.prey!=hunter or d.life!=players[hunter].life
 		var h=d.hunt
 		var committed=d.fury>0. or d.lunge>0. or d.charge>0. or (not new_target and h.mode=="rush")
@@ -1555,6 +1591,10 @@ func choose_attack(d):
 		d.cry=4.4
 		cue.rpc("roar",d.p,0)
 func think(d,dt):
+	move_raptor(d,dt)
+	if d.hp>0.:turn_head(d,dt)
+
+func move_raptor(d,dt):
 	# A stopped animal has no active waypoint, even if a previous plan remains.
 	d.waypoint=d.p
 	d.steering=Vector3.ZERO
@@ -1813,7 +1853,7 @@ func server(dt):
 		for u in players.values():
 			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low),u.gear+3*u.slot]))
 		for d in pack:
-			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
+			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
 		# four-hunter snapshot below the ENet unreliable packet limit.
 		var order=players.keys()
@@ -1883,7 +1923,7 @@ func animate(dt):
 		if id==multiplayer.get_unique_id():continue
 		var u=players[id]
 		if not others.has(id):
-			var n=preload("res://hunter.glb").instantiate()
+			var n=preload("res://models/hunter/hunter.glb").instantiate()
 			add_child(n)
 			n.position=u.p
 			others[id]=n

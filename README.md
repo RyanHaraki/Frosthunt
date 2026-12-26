@@ -1,10 +1,47 @@
-# Frosthunt
+![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
-Hunt Utahraptors alone or with up to three friends in Frostpine Valley. The host runs the simulation.
+<p align="center">
+  <b>1–4 hunters &nbsp; · &nbsp; 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
+  <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
+  <a href="docs/Playtest.md">Field guide</a>
+</p>
 
-## Play
+## Frostpine Valley
 
-Open the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest) for Mac and Windows builds. Read the [field guide](Playtest.md) for controls, multiplayer setup and sound credits.
+A twig snaps to your left. The grass moves. A Utahraptor turns its head toward you, but its body still faces the lake.
+
+Frosthunt is a first-person dinosaur hunting game with the look of early 2000s PC games. Hunt alone or with three friends. Track wounded raptors through the forest. Watch for an ambush at the edge of a clearing.
+
+| Read the terrain | Follow the signs | Inspect the shot |
+| :--- | :--- | :--- |
+| ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
+| Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
+
+## Start a hunt
+
+Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**.
+
+For multiplayer, use the same build on a trusted local network. Select **Host a hunt** on one computer. Have each friend select **Join Hunt** and enter the host’s local IPv4 address. Keep the host session open until everyone finishes.
+
+| Move | Observe | Hunt |
+| --- | --- | --- |
+| **WASD** Move | **B** Binoculars | **1–3** Draw or stow |
+| **Shift** Sprint | **M** Map | **Right mouse** Aim |
+| **Ctrl** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
+
+### Watch a raptor notice you
+
+Press **N**, then **1** to show the sight cone. Move across the edge of its view. Watch the amber line turn with the head while the red line follows the body. Switch on **5** to see where the raptor plans to go.
+
+## Project guide
+
+| Folder | Contents |
+| --- | --- |
+| [Frosthunt](Frosthunt) | Godot project, runtime assets, scripts and weapon profiles |
+| [art](art) | Blender source files and older model revisions |
+| [docs](docs) | [Field guide and credits](docs/Playtest.md), [weapon design](docs/Weapons.md), [screenshots](docs/screenshots) and [recordings](docs/media) |
+| [tests](tests) | Automated checks for vision, cover and head movement |
 
 ## Run from source
 
@@ -22,14 +59,11 @@ godot --path Frosthunt -- solo
 Install the matching export templates. Run these commands from the repository root on macOS.
 
 ```sh
-godot --headless --path Frosthunt --export-release Mac ../Frosthunt.app
-godot --headless --path Frosthunt --export-release Windows ../Frosthunt.exe
+mkdir -p builds/current
+godot --headless --path Frosthunt --export-release Mac ../builds/current/Frosthunt.app
+godot --headless --path Frosthunt --export-release Windows ../builds/current/Frosthunt.exe
 ```
 
-Use the same build on all four computers. Use a trusted local network. The game has no account system or authentication.
+## Test peripheral vision
 
-## Project files
-
-- [Frosthunt](Frosthunt) contains the game scripts, weapon profiles, imported asset settings and runtime assets.
-- [Weapons.md](Weapons.md) explains how to add a weapon.
-- The Blender files and preview media document earlier model and animation work. The Godot project contains the playable models.
+Run `python3 tests/run.py` from the repository root. Set the GODOT environment variable to the executable path if needed. The test imports a temporary copy of the project and checks head movement, sight direction and concealment.

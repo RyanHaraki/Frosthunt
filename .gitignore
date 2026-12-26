@@ -8,3 +8,4 @@
 *.dmg
 *.tmp
 export_credentials.cfg
+/builds/
