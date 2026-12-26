@@ -1,4 +1,4 @@
-"""Run the peripheral vision test in a disposable copy of the Godot project."""
+"""Run the perception tests in a disposable copy of the Godot project."""
 import os
 from pathlib import Path
 import shutil
@@ -12,6 +12,8 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(root / "Frosthunt", project, ignore=shutil.ignore_patterns(".godot"))
     args = [godot, "--headless", "--path", str(project)]
     subprocess.run(args + ["--import"], check=True, timeout=180)
-    with (project / "hunt.gd").open("a") as script:
-        script.write("\n" + (root / "tests/peripheral.gd").read_text())
-    subprocess.run(args + ["--fixed-fps", "60", "--", "solo"], check=True, timeout=45)
+    script = project / "hunt.gd"
+    source = script.read_text()
+    for test in ("peripheral.gd", "hearing.gd"):
+        script.write_text(source + "\n" + (root / "tests" / test).read_text())
+        subprocess.run(args + ["--fixed-fps", "60", "--", "solo"], check=True, timeout=45)

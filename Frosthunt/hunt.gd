@@ -1409,6 +1409,8 @@ func turn_head(d,dt):
 		var offset=point-sight_eye(d)
 		if offset.x*offset.x+offset.z*offset.z>.01:
 			goal=angle_difference(d.a,atan2(-offset.x,-offset.z))
+	elif h.sound_left>0.:
+		goal=h.listen_angle(d)
 	elif h.mode=="stalk" and d.mem>0.:
 		goal=clampf(angle_difference(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z)),-.48,.48)
 	var limit=lerpf(1.12,.38,run)
@@ -1416,7 +1418,7 @@ func turn_head(d,dt):
 		h.glance_left=0.
 		goal=0.
 	# A quick look toward movement, then a slower return to scanning.
-	var speed=5.6 if tracking or h.glance_left>0. else 2.45
+	var speed=5.6 if tracking or h.glance_left>0. or h.sound_left>0. else 2.45
 	h.head_yaw=move_toward(h.head_yaw,clampf(goal,-limit,limit),dt*speed)
 
 func senses_at(d,p,low,noise,aware,fleeing):
@@ -1465,7 +1467,7 @@ func sense(d):
 		var stepped=impact!=null and impact.life==u.life and elapsed<impact.until and d.p.distance_to(impact.origin)<=impact.reach
 		var heard=sample[1] or stepped
 		var sprint=(sample[1] and u.noise>25. and not u.low) or (stepped and impact.level==2)
-		var source=impact.origin if stepped and not sample[1] else u.p
+		var source=impact.origin if stepped and not seen else u.p
 		var urgent=sample[2]
 		if fleeing and not seen:continue
 		var facing=sample[3]
@@ -1539,6 +1541,7 @@ func sense(d):
 			d.fresh=0.
 			if new_target:h.sound_only=true
 		if committed:return
+		if not visual:h.listen_at(d,heard_at)
 		var gap=d.p.distance_to(d.goal)
 		if loud and visual and gap<=CLOSE_SPRINT:
 			h.mode="rush"
@@ -1557,6 +1560,7 @@ func sense(d):
 		if sound_clue:
 			d.fresh=0.
 			d.track=Vector3.ZERO
+			d.hunt.listen_at(d,clue)
 			if d.hunt.mode=="search":
 				d.hunt.investigate(d,clue,false)
 			else:
@@ -1566,12 +1570,14 @@ func sense(d):
 				d.goal=clue
 	elif not fleeing and sound_clue and watch>.16 and d.hunt.sound_only and d.mem>0. and d.hunt.mode=="stalk":
 		# A quieter second noise can redirect a sprint investigation.
+		d.hunt.listen_at(d,clue)
 		if d.goal.distance_squared_to(clue)>9.:
 			d.hunt.replan=0.
 			d.hunt.rest=0.
 		d.goal=clue
 	elif not fleeing and d.mem<=0 and watch>.16:
 		if sound_clue:
+			d.hunt.listen_at(d,clue)
 			d.hunt.investigate(d,clue)
 			return
 		if d.hunt.mode=="search":return
@@ -1631,6 +1637,7 @@ func move_raptor(d,dt):
 	d.pause9-=dt
 	d.fresh-=dt
 	if (tick+d.id)%6==0:sense(d)
+	if d.hunt.turn_to_sound(d,dt):return
 	if d.hunt.mode=="stalk" and (tick+d.id)%3==0:
 		d.hunt.watch(d,players,valley)
 	var tactical=d.hunt.plan(d,valley,dt)

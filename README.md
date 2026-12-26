@@ -32,7 +32,7 @@ For multiplayer, use the same build on a trusted local network. Select **Host a 
 
 ### Watch a raptor notice you
 
-Press **N**, then **1** to show the sight cone. Move across the edge of its view. Watch the amber line turn with the head while the red line follows the body. Switch on **5** to see where the raptor plans to go.
+Press **N**, then **1** to show the sight cone. Move across the edge of its view. Watch the amber line turn with the head while the red line follows the body. Step on a twig behind the raptor. Watch the head turn first and the body follow. Switch on **5** to see where the raptor plans to go.
 
 ## Project guide
 
@@ -64,6 +64,6 @@ godot --headless --path Frosthunt --export-release Mac ../builds/current/Frosthu
 godot --headless --path Frosthunt --export-release Windows ../builds/current/Frosthunt.exe
 ```
 
-## Test peripheral vision
+## Test vision and hearing
 
-Run `python3 tests/run.py` from the repository root. Set the GODOT environment variable to the executable path if needed. The test imports a temporary copy of the project and checks head movement, sight direction and concealment.
+Run `python3 tests/run.py` from the repository root. Set the GODOT environment variable to the executable path if needed. The test imports a temporary copy of the project and checks head movement, sight direction, concealment, sound response and tree peeking.

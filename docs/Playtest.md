@@ -1,6 +1,6 @@
-# Frosthunt 31 · Frostpine Valley
+# Frosthunt 32 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-31.app on Mac or Frosthunt-31.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-32.app on Mac or Frosthunt-32.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -109,7 +109,7 @@ A calm raptor can spot you at the same distance as your map sighting limit. This
 | Walking | 15 m | 128 m |
 | Sprinting | 80 m | 128 m |
 
-A raptor can hear you from any direction, even behind cover. Walking can make it investigate. A twig snap while walking can make a raptor stop, turn and approach the sound. It searches the area for six seconds after arrival. If an obstacle blocks its approach for too long, it searches from where it stopped. New sounds can redirect the search. If a raptor loses sight of you during pursuit, it also searches your last known position.
+A raptor can hear you from any direction, even behind cover. Walking can make it investigate. A twig snap behind a raptor can make it stop and turn its head first. Its body starts to turn about 0.18 seconds later. It faces the sound before it approaches or flanks. A new sound can change its direction. A confirmed sighting takes priority. It searches the area for six seconds after arrival. If an obstacle blocks its approach for too long, it searches from where it stopped. New sounds can redirect the search. If a raptor loses sight of you during pursuit, it also searches your last known position.
 
 After a sprint, the raptor stays alert for up to 6.5 seconds after the last sound. If it still has no target, it can continue to investigate the last location. It needs a new sound or a sighting to update your location.
 
@@ -159,7 +159,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 31 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 32 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

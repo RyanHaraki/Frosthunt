@@ -7,6 +7,11 @@ var head_yaw=0.
 var glance_at=Vector3.ZERO
 var glance_left=0.
 var glance_id=0
+var sound_at=Vector3.ZERO
+var sound_left=0.
+var head_lead=0.
+var orienting=false
+var turn_side=1.
 var facing=Vector3.FORWARD
 var point=Vector3.ZERO
 var timer=0.
@@ -270,6 +275,46 @@ var search_left=0.
 var sweep_left=0.
 var sweep_heading=0.
 var sweep_side=1.
+# This uses a recorded position, never a live reference to a hunter.
+func listen_at(d,where):
+	if mode in ["escape","rush"] or d.lunge>0. or d.fury>0. or d.cool>0.:return
+	glance_left=0.
+	var delta=where-d.p
+	var angle=angle_difference(d.a,atan2(-delta.x,-delta.z))
+	# Repeated pulses from one step must not restart the pause.
+	if sound_left<=0. or (not orienting and sound_at.distance_squared_to(where)>9. and absf(angle)>1.2):
+		orienting=absf(angle)>.42
+		head_lead=.18 if orienting else 0.
+		turn_side=signf(angle)
+	sound_at=where
+	sound_left=1.22
+
+func listen_angle(d):
+	var delta=sound_at-d.p
+	var angle=angle_difference(d.a,atan2(-delta.x,-delta.z))
+	# Keep both turns on the same side for a noise directly behind.
+	return absf(angle)*turn_side if orienting and absf(angle)>3.03 else angle
+
+func turn_to_sound(d,dt):
+	if sound_left<=0.:return false
+	sound_left=maxf(0.,sound_left-dt)
+	if d.fresh>0. or mode in ["escape","rush"] or d.fury>0. or d.lunge>0. or d.stun>0.:
+		sound_left=0.
+		orienting=false
+		return false
+	if not orienting:return false
+	var angle=listen_angle(d)
+	if head_lead>0.:
+		head_lead-=dt
+	elif absf(angle)>.10:
+		d.a+=clampf(angle,-3.6*dt,3.6*dt)
+	else:
+		orienting=false
+		return false
+	d.speed=0.
+	stopped=true
+	return true
+
 func investigate(d,where,listen=true):
 	var starting=mode!="search"
 	var moved=d.goal.distance_squared_to(where)>4.
