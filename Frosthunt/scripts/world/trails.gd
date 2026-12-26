@@ -6,7 +6,7 @@ const LIMIT=12288
 const STRIDE=7
 var history=[]
 var scanner
-var scan_marks=[]
+
 # Static pre-hunt impressions use -INF for age and never enter the live
 # history queue. Index by tile so ordinary refreshes skip distant tracks.
 var survey_marks={}
@@ -97,6 +97,21 @@ func batch(data,host_time,now):
 		var e=data.slice(i,i+STRIDE)
 		e[6]+=now-host_time
 		history.append(e)
+# Both queries fit inside the 125 m tile and its eight neighbours.
+func marks_in_area(pos,now,reach):
+	var nearby=[]
+	for i in range(history.size()-1,first-1,-1):
+		var e=history[i]
+		if absf(e[0]-pos.x)>reach or absf(e[1]-pos.z)>reach:continue
+		if e[4]==3. and now-e[6]>46.:continue
+		nearby.append(e)
+	var tile=land.tile(pos)
+	for x in range(tile.x-1,tile.x+2):
+		for z in range(tile.y-1,tile.y+2):
+			for e in survey_marks.get(Vector2i(x,z),[]):
+				if absf(e[0]-pos.x)<=reach and absf(e[1]-pos.z)<=reach:nearby.append(e)
+	return nearby
+
 func refresh(pos,now):
 	if now<next_update and pos.distance_squared_to(last)<4.:return
 	next_update=now+.125
@@ -106,19 +121,13 @@ func refresh(pos,now):
 		history=history.slice(first)
 		first=0
 	var count=0
-	var nearby=[]
-	for i in range(history.size()-1,first-1,-1):
-		var e=history[i]
-		if absf(e[0]-pos.x)>46. or absf(e[1]-pos.z)>46.:continue
-		if e[4]==3. and now-e[6]>46.:continue
-		nearby.append(e)
-	var tile=land.tile(pos)
-	for x in range(tile.x-1,tile.x+2):
-		for z in range(tile.y-1,tile.y+2):
-			for e in survey_marks.get(Vector2i(x,z),[]):
-				if absf(e[0]-pos.x)<=46. and absf(e[1]-pos.z)<=46.:nearby.append(e)
-	scan_marks=nearby
+	var nearby=marks_in_area(pos,now,46.)
 	sign_reader.rebuild(land,pos,nearby,now)
+	# Only submit distant marks that the last scan actually reached.
+	if scanner!=null and not scanner.visible_hits.is_empty():
+		for hit in scanner.hits:
+			var e=hit[1]
+			if absf(e[0]-pos.x)>46. or absf(e[1]-pos.z)>46.:nearby.append(e)
 	if nearby.size()>multimesh.instance_count:multimesh.instance_count=nearest_po2(nearby.size())
 	for e in nearby:
 		var p=land.ground(e[0],e[1])

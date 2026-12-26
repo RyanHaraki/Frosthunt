@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,depth_draw_never,unshaded;
 uniform sampler2D relief : filter_nearest,repeat_disable;
 uniform vec4 sweep;
+uniform float sweep_height;
 varying float pulse;
 varying vec4 mark;
 varying float range_m;
@@ -21,7 +22,8 @@ void vertex(){
  mark=INSTANCE_CUSTOM;
  pulse=0.;
  if(mark.x<-.5 && sweep.w>0.){
-  pulse=sweep.w*smoothstep(-.08,.22,sweep.z-length(MODEL_MATRIX[3].xz-sweep.xy));
+  pulse=sweep.w*smoothstep(-.24,0.,sweep.z-distance(MODEL_MATRIX[3].xyz,vec3(sweep.x,sweep_height,sweep.y)));
+  VERTEX.xz*=1.+pulse*smoothstep(14.,95.,range_m)*2.8;
  }
 }
 float toe(vec2 p,vec2 a,vec2 b,float r){
@@ -90,5 +92,5 @@ void fragment(){
   ALBEDO=mix(vec3(.135,.035,.018),vec3(.38,.038,.024),mark.z)*(.68+.36*grit+.22*smoothstep(-.14,0.,d));
   opacity=(1.-smoothstep(-.005,.008,d))*.81;
  }
- ALPHA=opacity*mark.w*(1.-(mark.x>1.5?smoothstep(24.,43.,range_m):smoothstep(10.,23.,range_m)));
+ ALPHA=opacity*mark.w*mix((1.-(mark.x>1.5?smoothstep(24.,43.,range_m):smoothstep(10.,23.,range_m))),1.,pulse);
 }

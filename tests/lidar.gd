@@ -16,15 +16,35 @@ func _process(_dt):
 		[11.,0.,3.1,.43,0.,0.,10.],
 		[1.,0.,0.,.43,1.,0.,10.],
 		[2.,0.,0.,.43,0.,0.,-220.],
-		[-15.,0.,0.,.43,0.,0.,10.]]
+		[-121.,0.,0.,.43,0.,0.,10.]]
 	scanner.origin=Vector3.ZERO
 	scanner.collect(TestLand.new(),marks,UP,25.)
+	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
 	if scanner.hits.size()!=5:errors.append("range, age, obstruction or material")
 	for i in 4:
 		scanner.resolve(2.+2.*i)
 		if scanner.samples!=i:errors.append(["confidence",i])
 		if i==0 and scanner.direction!=null:errors.append("empty")
 		if i>0 and absf(angle_difference(PI,scanner.direction))>.05:errors.append("bearing")
+	var distant=[-120.,0.,.85,.43,0.,0.,10.]
+	scanner.collect(TestLand.new(),[distant,[-120.,1.,.85,.43,0.,0.,10.]],UP,25.)
+	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
+	if scanner.hits.size()!=1:errors.append("120 m boundary")
+	scanner.resolve(119.)
+	if scanner.samples!=0:errors.append("early return")
+	scanner.resolve(120.)
+	if scanner.samples!=1:errors.append("distant return")
+	trails.history.append(distant)
+	if not trails.marks_in_area(Vector3.ZERO,25.,120.).has(distant):errors.append("missing distant track")
+	if trails.marks_in_area(Vector3.ZERO,25.,46.).has(distant):errors.append("passive range")
+	scanner.origin=pos
+	scanner.age=.5
+	scanner.dismissed=false
+	scanner.advance(self,true,.1)
+	if not scanner.cloud.visible:errors.append("missing wave")
+	scanner.dismiss()
+	scanner.advance(self,true,.01)
+	if scanner.cloud.visible:errors.append("wave after dismissal")
 	scanner.age=.1
 	scanner.held=true
 	scanner.advance(self,false,.1)

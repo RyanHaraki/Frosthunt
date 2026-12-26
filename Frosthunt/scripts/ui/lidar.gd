@@ -2,9 +2,9 @@ extends Node3D
 # The reader only receives a snapshot of nearby ground marks. It has no
 # access to animal positions, map pins, or the host's perception state.
 const PRINT_LIFE=preload("res://scripts/world/trails.gd").LIFE
-const RANGE=14.
-const SWEEP=1.2
-const LIFE=4.6
+const RANGE=120.
+const SWEEP=2.4
+const LIFE=6.
 var age=LIFE
 var lift=0.
 var origin=Vector3.ZERO
@@ -18,11 +18,20 @@ var screen
 var chirp
 var sounded=false
 var display_clock=0.
-var surface
+var cloud=MeshInstance3D.new()
 var traces
 
-func setup(land,trails):
-	surface=land.earth
+func setup(_land,trails):
+	# Draw before transparent footprints, after opaque terrain and foliage.
+	cloud.mesh=QuadMesh.new()
+	cloud.mesh.size=Vector2(2,2)
+	cloud.extra_cull_margin=1024
+	cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.material_override=ShaderMaterial.new()
+	cloud.material_override.shader=preload("res://shaders/lidar.gdshader")
+	cloud.material_override.render_priority=-120
+	cloud.hide()
+	get_parent().add_child(cloud)
 	traces=trails.multimesh.mesh.material
 	hide()
 	if DisplayServer.get_name()=="headless":return
@@ -37,8 +46,24 @@ func setup(land,trails):
 		pcm.encode_s16(i*2,int(28000.*envelope*sin(TAU*(940.*t+800.*t*t))))
 	chirp.data=pcm
 	build()
+	# Compile the handheld and depth pass during startup. The first trigger
+	# otherwise stalls on both shader variants on macOS OpenGL.
+	cloud.show() # strength defaults to zero
+	scale=Vector3.ONE*.0001
+	position=Vector3(0.,0.,-.5)
+	show()
+	RenderingServer.frame_post_draw.connect(finish_warmup,CONNECT_ONE_SHOT)
 
+func finish_warmup():
+	if age>=LIFE:
+		hide()
+		cloud.hide()
+
+var pending=[]
+var scan_eye
 func collect(land,marks,eye,now):
+	scan_eye=eye
+	pending.clear()
 	hits.clear()
 	visible_hits.clear()
 	for e in marks:
@@ -46,10 +71,21 @@ func collect(land,marks,eye,now):
 		var offset=Vector2(e[0]-origin.x,e[1]-origin.z)
 		if offset.length_squared()>RANGE*RANGE:continue
 		var ground=land.ground(e[0],e[1])
-		if not land.clear_line(eye,ground+Vector3.UP*.07):continue
-		hits.append([offset.length(),e])
-		visible_hits[Vector2(e[0],e[1])]=true
-	hits.sort_custom(func(a,b):return a[0]<b[0])
+		if ground.distance_to(origin)>RANGE:continue
+		pending.append([ground.distance_to(origin),e,ground])
+	pending.sort_custom(func(a,b):return a[0]>b[0])
+	check_returns(land)
+
+# Process closest first during the lift and sweep. Limit line tests per
+# frame even when a pack has left hundreds of tracks in the same valley.
+func check_returns(land):
+	var deadline=Time.get_ticks_usec()+650
+	while not pending.is_empty():
+		var hit=pending.pop_back()
+		if land.clear_line(scan_eye,hit[2]+Vector3.UP*.07):
+			hits.append(hit)
+			visible_hits[Vector2(hit[1][0],hit[1][1])]=true
+		if Time.get_ticks_usec()>=deadline:break
 
 # Use the closest print as the lead. Do not average crossing trails.
 func resolve(radius):
@@ -76,9 +112,12 @@ func pulse(game):
 	held=true
 	if age<SWEEP+.25:return
 	origin=game.pos
+	cloud.material_override.set_shader_parameter("source",origin)
+	cloud.material_override.set_shader_parameter("eye_height",game.cam.global_position.y-origin.y)
 	age=0.
+	traces.set_shader_parameter("sweep_height",origin.y)
 	sounded=false
-	collect(game.valley,game.trails.scan_marks,game.cam.global_position,game.elapsed)
+	collect(game.valley,game.trails.marks_in_area(origin,game.elapsed,RANGE),game.cam.global_position,game.elapsed)
 	resolve(0.)
 	game.trails.next_update=0.
 	game.sample_sound(chirp,origin,true,-18.,.76)
@@ -96,19 +135,27 @@ func advance(game,live,dt):
 		held=false
 		age=LIFE
 	age=minf(LIFE,age+dt)
-	var radius=RANGE*clampf((age-.18)/SWEEP,0.,1.)
-	var reveal=1.-smoothstep(3.1,LIFE,age)
+	var progress=clampf((age-.18)/SWEEP,0.,1.)
+	var radius=RANGE*progress*(.22+.78*progress)
+	var reveal=1.-smoothstep(4.3,LIFE,age)
 	if age<LIFE:
+		if not pending.is_empty():check_returns(game.valley)
 		resolve(radius)
 		if samples>0 and not sounded:
 			sounded=true
 			game.sample_sound(chirp,origin,true,-20.,1.32)
 	if age>=LIFE:visible_hits.clear()
 	var sweep=Vector4(origin.x,origin.z,radius,reveal)
-	surface.set_shader_parameter("sweep",sweep if age<SWEEP+.18 else Vector4.ZERO)
+	var intensity=smoothstep(.09,.32,age)*(1.-smoothstep(SWEEP+.18,SWEEP+.95,age))
+	cloud.visible=live and not dismissed and intensity>0.
+	if cloud.visible:
+		var mat=cloud.material_override
+		mat.set_shader_parameter("radius",radius)
+		mat.set_shader_parameter("reach",RANGE)
+		mat.set_shader_parameter("strength",intensity)
 	traces.set_shader_parameter("sweep",sweep)
 	if Input.is_mouse_button_pressed(2):dismiss()
-	var up=live and not dismissed and game.gear!=2 and (held or age<2.35)
+	var up=live and not dismissed and game.gear!=2 and (held or age<SWEEP+.75)
 	lift=move_toward(lift,1. if up else 0.,dt*4.8)
 	visible=lift>0. and live and game.gear!=2
 	if not visible or screen==null:return

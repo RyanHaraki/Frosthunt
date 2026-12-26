@@ -9,7 +9,6 @@ uniform sampler2D leaves : source_color, repeat_enable, filter_linear_mipmap;
 uniform sampler2D zones : filter_linear,repeat_disable;
 uniform sampler2D snow : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D micro : repeat_enable,filter_linear_mipmap_anisotropic;
-uniform vec4 sweep;
 varying vec3 w;
 float caustic(vec2 p,float t){
  vec2 wave=texture(field,p*.081+vec2(t*.022,-t*.056)).gb-.5;
@@ -64,15 +63,5 @@ void fragment(){
   float ca=caustic(spot,TIME)*(.53+.85*caustic(spot*1.35,-TIME*.8))+.37*caustic(spot*1.78,TIME*.66);
   float shallow=smoothstep(.0,.15,depth)*(1.-smoothstep(.65,2.8,depth));
   EMISSION=vec3(.54,.79,.64)*shallow*ca*.36*(1.-smoothstep(16.,44.,length(w-CAMERA_POSITION_WORLD)));
- }
- if(sweep.w>0.){
-  vec2 offset=w.xz-sweep.xy;
-  float delta=sweep.z-length(offset);
-  if(delta>-.07 && delta<1.85){
-   vec2 grid=abs(fract(w.xz*5.)-.5);
-   float dots=1.-smoothstep(.06,.16,length(grid));
-   float band_light=1.-smoothstep(.015,.067,abs(delta));
-   EMISSION+=vec3(1.,.45,.065)*(band_light+.65*dots*(1.-smoothstep(0.,1.85,delta)))*sweep.w;
-  }
  }
 }

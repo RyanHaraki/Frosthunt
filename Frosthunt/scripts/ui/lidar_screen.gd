@@ -11,7 +11,7 @@ func _draw():
 	draw_rect(Rect2(0,0,320,260),Color("181b14"))
 	draw_rect(Rect2(0,0,320,36),Color("47341c"))
 	label(11,27,"FH  /  LIDAR",24,PALE)
-	label(245,27,"14 M",22,GOLD)
+	label(235,27,"%d M" % int(reader.RANGE),22,GOLD)
 	var c=Vector2(160,130)
 	for r in [40.,80.]:draw_arc(c,r,0.,TAU,60,FAINT,2.,true)
 	for i in 24:
