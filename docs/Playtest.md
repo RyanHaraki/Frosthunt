@@ -1,6 +1,6 @@
-# Frosthunt 39 · Frostpine Valley
+# Frosthunt 40 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-39.app on Mac or Frosthunt-39.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-40.app on Mac or Frosthunt-40.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -54,7 +54,8 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | N | Open or close raptor debug controls |
 | Left click on map | Travel to a location |
 | Hold E | Crouch and inspect a print under the centre of the screen |
-| T | Track from survey remains, save a print heading or clear the compass away from clues |
+| T | Pulse the LiDAR scanner. Hold to keep the display up. |
+| X | Clear the compass bearing and lower the scanner |
 | E | Examine a nearby carcass |
 | Tab | Hold to see scores |
 | Esc | Close the map or release the mouse |
@@ -93,13 +94,21 @@ Watch the edges of clearings. Raptors prefer dense jungle and wait near open gro
 
 Try the western jungle for cover. Dense pockets of young palms and broad ferns interrupt long views. Watch for gaps near trails and shorelines. Crouch in brush to reduce noise and detection. Follow the central lake south to the river delta. Try the eastern sandstone formations for longer sight lines. Look for open snowfields in the north.
 
+## Sweep for prints
+
+Lower your sights or binoculars. Tap **T** to scan the ground within 14 m. Watch for three-toed prints that light up as the amber sweep reaches them. The highlights fade after a few seconds. Rocks, trunks and terrain can block the scan.
+
+Hold **T** to study the last scan. The top of the dial points forward. The amber fan shows the estimated direction of travel. Each bar represents one matching footprint, up to three. One print gives a wide estimate. Two or three matching prints narrow it. The scanner starts with the closest print. At a crossing, check the age and size of the prints before you follow them.
+
+The scanner only reads tracks. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early.
+
 ## Follow a trail
 
 Look down at a three-toed print within 3 m. Hold **E** to crouch and inspect it. The hunt continues during inspection. A nearby carcass takes priority.
 
 Look at the stripped carcass at a solid red dot from within 6 m. Press **T** when the prompt appears. Align the blue compass mark with the gold pointer. The distance under the compass leads to the first print. Within 1.25 m, the compass switches to that print’s direction of travel.
 
-Press **T** over any footprint to save its heading. You can also do this during inspection. Look away from clues and press **T** to clear the bearing. Use **E** on a raptor you killed. Unmarked feeding bones have no starter trail.
+Press **T** over any footprint to save its heading. You can also do this during inspection. Press **X** to clear the bearing. Use **E** on a raptor you killed. Unmarked feeding bones have no starter trail.
 
 Each print records the gait, print size and blood at the time of contact. The angle varies slightly with each foot. Use the long toe to check the heading. Fresh prints are less than 35 seconds old. Recent prints are 35 to 105 seconds old. Ordinary prints fade after about 3½ minutes. The old prints from the survey sites remain.
 
@@ -181,7 +190,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 39 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 40 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

@@ -408,6 +408,9 @@ func _ready():
 	debris.setup(valley)
 	add_child(cam)
 	cam.near=.025
+	cam.add_child(scanner)
+	scanner.setup(valley,trails)
+	trails.scanner=scanner
 	cam.position=valley.ground(0,15.7)+UP*1.20
 	cam.fov=54.
 	cam.rotation.x=.012
@@ -655,6 +658,7 @@ var auto_wait=0.
 var pending_gear=-1
 var pending_slot=-1
 func equip(next:int,index:int=-1):
+	scanner.dismiss()
 	if index<0:index=slot
 	if index>=weapons.size():return
 	if gear==1 and raised>.04:
@@ -720,6 +724,7 @@ func _input(event):
 		return
 	if not playing and event.is_action_pressed("ui_cancel") and page.visible:back()
 	if not playing or closing:return
+	if event is InputEventKey and event.keycode==KEY_T and not event.pressed:scanner.lower()
 	var me=players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Q:leave()
@@ -757,8 +762,17 @@ func _input(event):
 		if event.keycode==KEY_T:
 			if nearest:overlay.notice="Press E to examine this kill"
 			elif gear==2 or aim>.25:overlay.notice="Lower optics to track"
-			else:overlay.notice=tracking.track(pos)
+			else:
+				scanner.pulse(self)
+				return
 			overlay.timeout=elapsed+1.8
+			return
+		if event.keycode==KEY_X:
+			scanner.dismiss()
+			tracking.first_print=null
+			tracking.bearing=null
+			overlay.notice="Bearing cleared"
+			overlay.timeout=elapsed+1.
 			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			var selected=event.keycode-KEY_1
@@ -777,6 +791,9 @@ func _input(event):
 	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
 var reload_buffer=false
 func request(reload):
+	if scanner.lift>.08:
+		scanner.dismiss()
+		return
 	if pending_gear>=0 or gear!=1 or raised<1. or tracking.reading!=null:return
 	if reload and bolt_timer>0.:
 		reload_buffer=true
@@ -949,6 +966,7 @@ func raptor_surface(d,before):
 var debris=preload("res://scripts/world/litter.gd").new()
 var trails=preload("res://scripts/world/trails.gd").new()
 var tracking=trails.sign_reader
+var scanner=preload("res://scripts/ui/lidar.gd").new()
 @rpc("authority","call_remote","reliable",1)
 func receive_marks(data,host_time):
 	trails.batch(data,host_time,elapsed)
@@ -2064,12 +2082,13 @@ func _physics_process(dt):
 	else:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
+	scanner.advance(self,live,dt)
 	tracking.update(self,live,dt)
 	var low=live and (key(KEY_CTRL)>0 or tracking.reading!=null)
 	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
-	var can_aim=live and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
+	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
@@ -2150,7 +2169,7 @@ func _physics_process(dt):
 		shown_reload=clampf(shown_reload-dt,maxf(.001,remaining-.065),remaining)
 	reload_ammo=u.ammo
 	handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,sway,raised)
-	gun.position.y-=.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
+	gun.position.y-=.54*scanner.lift+.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
 	glass.visible=gear==2 and not overlay.opened

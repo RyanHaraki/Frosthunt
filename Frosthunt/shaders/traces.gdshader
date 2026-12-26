@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled,depth_draw_never,unshaded;
 uniform sampler2D relief : filter_nearest,repeat_disable;
+uniform vec4 sweep;
+varying float pulse;
 varying vec4 mark;
 varying float range_m;
 float height_at(vec2 p){
@@ -17,6 +19,10 @@ void vertex(){
  range_m=distance(w,CAMERA_POSITION_WORLD);
  VERTEX.y+=height_at(w.xz)-w.y+.009+min(.016,range_m*.00064);
  mark=INSTANCE_CUSTOM;
+ pulse=0.;
+ if(mark.x<-.5 && sweep.w>0.){
+  pulse=sweep.w*smoothstep(-.08,.22,sweep.z-length(MODEL_MATRIX[3].xz-sweep.xy));
+ }
 }
 float toe(vec2 p,vec2 a,vec2 b,float r){
  vec2 axis=b-a;
@@ -46,6 +52,10 @@ void fragment(){
   if((bits&8)!=0 && d<-.01 && grit>.28)ALBEDO=mix(ALBEDO,vec3(.24,.016,.009),.7*mark.z);
   opacity=(1.-smoothstep(-.006,.032,d))*(.39+.22*grit)*depth*(.52+.48*mark.z);
   if(soil==2)opacity*=smoothstep(.15,.55,grit);
+  if(pulse>0.){
+   ALBEDO=mix(ALBEDO,mix(vec3(1.,.52,.04),vec3(1.,.94,.48),rim),pulse);
+   opacity=mix(opacity,1.-smoothstep(.01,.056,d),pulse);
+  }
  }else if(mark.x>2.5){
   // Torn leaflets and a broken stem scattered in the direction of travel.
   float d=toe(p,vec2(-.16,.21),vec2(.03,-.08),.015);

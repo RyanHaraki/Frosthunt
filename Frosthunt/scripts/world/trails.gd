@@ -5,6 +5,8 @@ const LIFE=210.
 const LIMIT=12288
 const STRIDE=7
 var history=[]
+var scanner
+var scan_marks=[]
 # Static pre-hunt impressions use -INF for age and never enter the live
 # history queue. Index by tile so ordinary refreshes skip distant tracks.
 var survey_marks={}
@@ -115,6 +117,7 @@ func refresh(pos,now):
 		for z in range(tile.y-1,tile.y+2):
 			for e in survey_marks.get(Vector2i(x,z),[]):
 				if absf(e[0]-pos.x)<=46. and absf(e[1]-pos.z)<=46.:nearby.append(e)
+	scan_marks=nearby
 	sign_reader.rebuild(land,pos,nearby,now)
 	if nearby.size()>multimesh.instance_count:multimesh.instance_count=nearest_po2(nearby.size())
 	for e in nearby:
@@ -124,6 +127,8 @@ func refresh(pos,now):
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
 		var variant=e[5]/63. if e[4]==0. else e[5]
 		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
-		multimesh.set_instance_custom_data(count,Color(e[4],variant,1.-smoothstep(14.,LIFE,age),fade))
+		var kind=e[4]
+		if kind==0. and scanner!=null and scanner.visible_hits.has(Vector2(e[0],e[1])):kind=-1.
+		multimesh.set_instance_custom_data(count,Color(kind,variant,1.-smoothstep(14.,LIFE,age),fade))
 		count+=1
 	multimesh.visible_instance_count=count

@@ -138,7 +138,7 @@ func trail_readout():
 			txt(42,188,"First print   %.1f m" % t.metres,14,GOLD)
 	if t.reading==null:
 		if t.candidate!=null or t.carcass!=null:
-			var hint="Hold E   Inspect print     /     T   Set compass" if t.candidate!=null else "T   Track from carcass"
+			var hint="Hold E   Inspect print     /     T   Set compass" if t.candidate!=null else "T   Scan from carcass"
 			if t.carcass!=null and t.first_print==t.carcass:hint="Tracking first print"
 			var width=ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30.
 			draw_rect(Rect2(640-width*.5,537,width,33),Color("110f0bdf"))
