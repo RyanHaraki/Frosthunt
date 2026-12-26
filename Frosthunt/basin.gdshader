@@ -1,0 +1,67 @@
+shader_type spatial;
+render_mode cull_disabled;
+uniform sampler2D field : repeat_enable, filter_linear_mipmap;
+uniform sampler2D grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D earth : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D leaves : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D zones : filter_linear,repeat_disable;
+uniform sampler2D snow : source_color,repeat_enable,filter_linear_mipmap;
+uniform sampler2D micro : repeat_enable,filter_linear_mipmap_anisotropic;
+varying vec3 w;
+float caustic(vec2 p,float t){
+ vec2 wave=texture(field,p*.081+vec2(t*.022,-t*.056)).gb-.5;
+ vec2 f=p*3.87+wave*2.3;
+ vec2 flow=vec2(sin(f.y+t*1.42)+cos(.83*f.x+t*.7),sin(f.x-t*.9)+cos(f.y*1.17+t*1.02));
+ float v=sin(f.x+flow.y*1.29)+cos(f.y+flow.x*1.38)+sin(.83*(f.x+f.y)-t*.95);
+ float d=abs(v);
+ return 1.-smoothstep(.02,.19+min(.4,fwidth(v)),d);
+}
+varying float steep;
+void vertex(){
+ w=VERTEX;
+ steep=1.-NORMAL.y;
+}
+void fragment(){
+ vec2 p=w.xz;
+ vec3 n=texture(field,p*.004).rgb;
+ vec3 k=texture(field,p*.027).rgb;
+ vec2 uv=p*.24+vec2(.004,.003)*k.xy;
+ vec3 turf=texture(grass,uv).rgb;
+ vec3 dirt=texture(earth,uv*.813).rgb;
+ float patch=smoothstep(.31,.63,n.r*.49+k.r*.24+n.g*.19+k.b*.08);
+ vec3 t=mix(dirt,turf,patch);
+ t=mix(t,texture(stone,uv*.41).rgb,smoothstep(.025,.098,steep+.04*(k.r-.5)));
+ vec4 l=texture(leaves,uv*.71);
+ t=mix(t,l.rgb,l.a*.88);
+ t=mix(t,texture(sand,uv*.7).rgb,smoothstep(.01,.69,COLOR.r+(k.b-.5)*.27));
+ vec4 zone=texture(zones,(p/4000.+.5)*.999024+.000488);
+ vec3 grit=texture(stone,vec2((p.x+p.y)*.121,w.y*.23)).rgb;
+ float band=sin(w.y*2.9+.64*n.r+.2*k.g)*.075+.93;
+ vec3 red=mix(texture(sand,uv).rgb*vec3(.77,.62,.53),grit*vec3(1.39,.93,.75)*band,smoothstep(.004,.088,steep));
+ t=mix(t,t*vec3(.58,.81,.76),zone.r);
+ t=mix(t,red,zone.g);
+ vec3 ice=mix(texture(snow,uv*.58).rgb*.77,grit*vec3(1.,1.11,1.33),smoothstep(.05,.21,steep+(k.r-.5)*.11));
+ t=mix(t,ice,zone.b);
+ t=mix(t,texture(sand,uv).rgb*vec3(.73,.68,.6),smoothstep(.18,.86,zone.a+.32*(k.b-.5))*.89);
+ float summit_rock=max(smoothstep(155.,166.,w.y),smoothstep(.17,.26,steep));
+ vec3 cliff=mix(texture(stone,vec2(p.x,w.y)*.18).rgb,texture(stone,vec2(p.y,w.y)*.18).rgb,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x));
+ t=mix(t,cliff*vec3(.93,.91,.88)*band,summit_rock*.89);
+ t*=mix(.69,1.,smoothstep(19.91,20.38,w.y));
+ ALBEDO=t*(.62+.51*n.b+.31*k.g)*(.85+.21*COLOR.g);
+ vec4 m=texture(micro,uv*2.);
+ vec2 slope=m.rg*2.-1.;
+ float wetness=1.-smoothstep(20.,20.63,w.y);
+ NORMAL=normalize(NORMAL+mat3(VIEW_MATRIX)*vec3(slope.x,0.,slope.y)*(.27-.09*wetness));
+ ROUGHNESS=mix(m.a,.32,wetness);
+ AO=m.b;
+ SPECULAR=.28+.12*wetness;
+ if(w.y<20. && length(w-CAMERA_POSITION_WORLD)<45.){
+  float depth=20.-w.y;
+  vec2 spot=p+depth*vec2(.38,.51);
+  float ca=caustic(spot,TIME)*(.53+.85*caustic(spot*1.35,-TIME*.8))+.37*caustic(spot*1.78,TIME*.66);
+  float shallow=smoothstep(.0,.15,depth)*(1.-smoothstep(.65,2.8,depth));
+  EMISSION=vec3(.54,.79,.64)*shallow*ca*.36*(1.-smoothstep(16.,44.,length(w-CAMERA_POSITION_WORLD)));
+ }
+}

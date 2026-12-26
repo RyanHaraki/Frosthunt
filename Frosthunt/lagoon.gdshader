@@ -1,0 +1,80 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+uniform sampler2D field : repeat_enable, filter_linear_mipmap;
+uniform sampler2D scene : hint_screen_texture,repeat_disable,filter_linear;
+uniform sampler2D zbuffer : hint_depth_texture,repeat_disable,filter_nearest;
+#include "res://hollow.gdshaderinc"
+uniform float reach=160.;
+uniform vec3 mist : source_color;
+uniform vec2 tracks[8];
+varying vec3 w;
+void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+vec3 view_at(vec2 uv,mat4 inv){
+ float z=textureLod(zbuffer,uv,0.).r;
+ vec4 point=inv*vec4(vec3(uv,z)*2.-1.,1.);
+ return point.xyz/point.w;
+}
+void fragment(){
+ vec2 p=w.xz;
+ vec2 a=texture(field,p*vec2(.042,.146)+TIME*vec2(.009,.027)).rg;
+ vec2 b=texture(field,p*vec2(.128,.078)-TIME*vec2(.024,.019)).rg;
+ vec2 ripples=texture(field,p*.38+TIME*vec2(.044,.027)).rg;
+ vec3 wave=vec3(.19*(a.r+b.g-1.),1.,.18*(b.r+a.g-1.));
+ wave.xz+=.073*(ripples-.5);
+ float crest=0.;
+ for(int j=0;j<8;j++){
+  vec2 delta=p-tracks[j];
+  float d=length(delta);
+  if(d<2.35){
+   float weight=1.-smoothstep(.14,2.35,d);
+   float ripple=sin(18.*d-9.*TIME+.86*b.r);
+   wave.xz+=delta/max(.01,d)*.164*ripple*weight;
+   crest+=smoothstep(.57,1.,ripple)*weight;
+  }
+ }
+ wave=normalize(wave);
+ vec3 eye=normalize(w-CAMERA_POSITION_WORLD);
+ vec3 r=reflect(eye,wave);
+ float fresnel=.043+.89*pow(1.-max(.0,dot(-eye,wave)),4.);
+ vec3 bottom=view_at(SCREEN_UV,INV_PROJECTION_MATRIX);
+ float thickness=max(0.,length(bottom)-length(VERTEX));
+ // Limit the refracted sample to submerged geometry. Never pull a bank or
+ // the hunter's weapon into the water along a depth discontinuity.
+ vec2 tilt=(mat3(VIEW_MATRIX)*vec3(wave.x,0.,wave.z)).xy;
+ vec2 uv=clamp(SCREEN_UV+tilt*min(.21,thickness*.17)/max(1.,length(VERTEX)*.18),.002,.998);
+ vec3 object=view_at(uv,INV_PROJECTION_MATRIX);
+ if((INV_VIEW_MATRIX*vec4(object,1.)).y>20.01 || length(object)<length(VERTEX)){uv=SCREEN_UV;object=bottom;}
+ vec3 transmission=exp(-max(0.,length(object)-length(VERTEX))*vec3(.97,.38,.31));
+ vec3 floor_light=textureLod(scene,uv,0.).rgb;
+ vec3 deep=mix(vec3(.044,.216,.227),vec3(.108,.38,.34),a.r);
+ vec3 col=mix(deep,floor_light,transmission);
+ float cloud=texture(field,r.xz*.24+TIME*.00062).r;
+ vec3 reflection=mix(vec3(.15,.26,.22),vec3(.48,.64,.73)+.23*cloud,smoothstep(-.05,.18,r.y+.07*cloud));
+ // Trace the reflected ray through the opaque depth buffer near shore.
+ vec3 refdir=mat3(VIEW_MATRIX)*r;
+ if(length(VERTEX)<64. && r.y>.012){
+  float t=.18;
+  for(int j=0;j<9;j++){
+   t*=1.68;
+   vec3 probe=VERTEX+refdir*t;
+   vec4 clip=PROJECTION_MATRIX*vec4(probe,1.);
+   vec2 q=clip.xy/clip.w*.5+.5;
+   if(clip.w<=0.||min(q.x,q.y)<.002||max(q.x,q.y)>.998)break;
+   vec3 sample_p=view_at(q,INV_PROJECTION_MATRIX);
+   float step_depth=sample_p.z-probe.z;
+   if(step_depth>0. && step_depth<t*.34 && (INV_VIEW_MATRIX*vec4(sample_p,1.)).y>20.05){
+    float edge=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
+    reflection=mix(reflection,textureLod(scene,q,0.).rgb,.66*smoothstep(.0,.15,edge));
+    break;
+   }
+  }
+ }
+ vec3 sun_dir=normalize(vec3(-.53,.46,-.88));
+ float sparkle=pow(max(0.,dot(r,sun_dir)),318.);
+ float shore=(1.-smoothstep(.0,.23,thickness))*(.28+.8*ripples.r);
+ ALBEDO=mix(col,reflection,fresnel)+vec3(.2)*crest+vec3(1.,.82,.54)*sparkle+vec3(.12,.14,.12)*shore;
+ float dwater=length(VERTEX);
+ float veil=smoothstep(reach*.375,reach,dwater);
+ ALBEDO=mix(ALBEDO,mist,veil+(1.-veil)*hollow((CAMERA_POSITION_WORLD+w)*.5,dwater));
+ ALPHA=smoothstep(0.,.08,thickness);
+}

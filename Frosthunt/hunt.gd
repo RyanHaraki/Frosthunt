@@ -1,0 +1,2118 @@
+extends Node3D
+const R=preload("res://raptor.glb")
+const PORT=28462
+const UP=Vector3.UP
+const PROJECTILE_RANGE=200.
+var valley=preload("res://valley.gd").new()
+var cam=Camera3D.new()
+var gun=Node3D.new()
+var flash=OmniLight3D.new()
+var ui=CanvasLayer.new()
+var menu=Control.new()
+var ip=LineEdit.new()
+var hud
+var info
+var center
+var damage=ColorRect.new()
+var playing=false
+var players={}
+var pack=[]
+var models=[]
+var others={}
+var pos=Vector3.ZERO
+var yaw=0.
+var pitch=0.
+var step=0.
+var aim=0.
+var blink=MeshInstance3D.new()
+var bolt_part
+var kick=0.
+var bolt_timer=0.
+var hit_time=0.
+var tick=0
+var elapsed=0.
+var closing=false
+var birds=AudioStreamPlayer.new()
+var wind=AudioStreamPlayer.new()
+var bird_level=-3.
+var hush=0.
+var cue_rng=RandomNumberGenerator.new()
+var epoch=-1
+var last_hp=100
+var args=OS.get_cmdline_user_args()
+var clips={"roar":preload("res://roar.wav")}
+func label(parent,txt,x,y,size,color=Color.WHITE):
+	var l=Label.new()
+	parent.add_child(l)
+	l.text=txt
+	l.position=Vector2(x,y)
+	l.add_theme_font_size_override("font_size",size)
+	l.add_theme_color_override("font_color",color)
+	l.add_theme_constant_override("outline_size",4)
+	l.add_theme_color_override("font_outline_color",Color("10191da0"))
+	return l
+var sightings=preload("res://sightings.gd").new()
+var debug_panel=preload("res://field_debug.gd").new()
+var overlay=preload("res://overlay.gd").new()
+var breath=1.
+var recovering=false
+var sway=Vector2.ZERO
+var hud_bg=ColorRect.new()
+var moving=0.
+var projectiles=[]
+var rack=false
+@export var weapons:Array[WeaponProfile]=[
+	preload("res://weapons/carbine.tres"),
+	preload("res://weapons/barrett.tres"),
+	preload("res://weapons/double.tres")]
+var optic=ColorRect.new()
+var shell_count=0
+var volley=0
+var weapon:WeaponProfile
+var view
+var bolt_rest=Transform3D.IDENTITY
+var shown_reload=0.
+var reload_ammo=-1
+var handling=preload("res://weapons/handling.gd").new()
+var response=preload("res://weapons/response.gd").new()
+func load_view(profile):
+	weapon=profile
+	if is_instance_valid(view):
+		gun.remove_child(view)
+		view.queue_free()
+	view=weapon.view_model.instantiate()
+	gun.add_child(view)
+	bolt_part=null if weapon.action_node.is_empty() else view.get_node_or_null(weapon.action_node)
+	if bolt_part:bolt_rest=bolt_part.transform
+	view.scale=Vector3.ONE*weapon.model_scale
+	flash.position=weapon.muzzle
+	blink.position=weapon.muzzle
+	rack=false
+	kick=0.
+	bolt_timer=0.
+	for piece in view.get_children():
+		if not piece is MeshInstance3D:continue
+		for index in piece.mesh.get_surface_count():
+			var metal=piece.mesh.surface_get_material(index)
+			if not metal is StandardMaterial3D:continue
+			if metal.resource_name in ["ruby","ivory"]:
+				metal.emission_enabled=true
+				metal.emission=Color("ff3712") if metal.resource_name=="ruby" else Color("d0bb85")
+				metal.emission_energy_multiplier=1.9 if metal.resource_name=="ruby" else .63
+	handling.bind(view,weapon,bolt_part)
+func prepare_weapons():
+	weapons=weapons.duplicate()
+	for i in range(weapons.size()-1,-1,-1):
+		var w=weapons[i]
+		if not w or not w.view_model or w.capacity<1 or w.power<=0 or w.interval<=0 or w.projectile_speed<=0:
+			push_warning("Invalid weapon profile in slot "+str(i+1))
+			weapons.remove_at(i)
+	if weapons.is_empty():weapons.append(preload("res://weapons/carbine.tres"))
+	if weapons.size()>9:weapons.resize(9)
+	cam.add_child(gun)
+	gun.add_child(flash)
+	flash.position=Vector3(0,.03,-1.05)
+	flash.light_color=Color.ORANGE
+	flash.light_energy=0
+	var glow=QuadMesh.new()
+	glow.size=Vector2(.37,.37)
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://weapons/burst.gdshader")
+	glow.material=mat
+	blink.mesh=glow
+	blink.rotation.x=0.
+	blink.position=Vector3(0,.022,-1.01)
+	blink.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gun.add_child(blink)
+	blink.hide()
+	load_view(weapons[0])
+func toggle_map(on):
+	overlay.opened=on
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if on or debug_panel.opened else Input.MOUSE_MODE_CAPTURED
+func landing(point,radius):
+	# Search outward from the requested spot. High plateaus need a wider
+	# search than the live-animal buffer. Never fall back to a blocked cell.
+	for i in 620:
+		var offset=Vector3.ZERO if i==0 else Vector3.FORWARD.rotated(UP,i*2.399963)*(4.+i*1.7)
+		var p=valley.walk(point+offset)
+		if not valley.accessible(p):continue
+		var safe=true
+		for d in pack:
+			if d.hp>0 and d.p.distance_to(p)<radius:
+				safe=false
+				break
+		if safe:return p
+	return valley.walk(Vector3.ZERO)
+func spawn_point():
+	for i in 200:
+		var p=valley.walk(Vector3(randf_range(-1960,1960),0,randf_range(-1960,1960)))
+		var dist=5000.
+		for d in pack:
+			if d.hp>0:dist=min(dist,p.distance_to(d.p))
+		if valley.accessible(p) and dist>valley.sight+10. and dist<275 and p.y>20.85 and not valley.hidden(p):
+			var ok=true
+			for n in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+				if abs(valley.floor_at(p+n*3.).y-p.y)>1.32:ok=false
+			if ok and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.):return p
+	return landing(Vector3.ZERO,205)
+func teleport(id,w):
+	if not players.has(id) or not w.is_finite() or abs(w.x)>2000 or abs(w.y)>2000:return
+	var u=players[id]
+	if u.hp<=0:return
+	u.p=landing(Vector3(w.x,0,w.y),65.)
+	u.life+=1
+	u.noise=0.
+	u.stamp=Time.get_ticks_msec()
+@rpc("any_peer","reliable")
+func travel(w:Vector2):
+	teleport(multiplayer.get_remote_sender_id(),w)
+var menu_scene:PackedScene
+func _notification(what):
+	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+		quit_game()
+
+func quit_game():
+	# A pending scene change must never block an OS quit request.
+	closing=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	for a in get_children():
+		if a is AudioStreamPlayer or a is AudioStreamPlayer3D:
+			a.stop()
+			a.stream=null
+	get_tree().quit()
+
+var commands=Control.new()
+var page=Control.new()
+var guide=Control.new()
+var join_panel=Control.new()
+var rim=OmniLight3D.new()
+const AMBER=Color("e6c685")
+func button_skin(b):
+	for pair in [["normal","392f20"],["hover","796434"],["pressed","524224"],["focus","786343"]]:
+		var style=StyleBoxFlat.new()
+		style.bg_color=Color(pair[1])
+		style.border_color=Color("b49a68")
+		style.set_border_width_all(1)
+		b.add_theme_stylebox_override(pair[0],style)
+	b.add_theme_color_override("font_color",Color("ffe4ac"))
+	b.add_theme_font_size_override("font_size",17)
+func ordinary(root,desc,x,y,cb):
+	var btn=Button.new()
+	root.add_child(btn)
+	btn.position=Vector2(x,y)
+	btn.size=Vector2(157,49)
+	button_skin(btn)
+	btn.text=desc
+	btn.pressed.connect(cb)
+	return btn
+func back():
+	page.hide()
+	info.text=""
+	commands.show()
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and not playing:
+		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+func open_panel(text):
+	commands.hide()
+	page.show()
+	guide.visible=text
+	join_panel.visible=not text
+	if not text:ip.grab_focus()
+func lobby():
+	menu.size=Vector2(1280,720)
+	var shade=ColorRect.new()
+	shade.size=menu.size
+	shade.material=ShaderMaterial.new()
+	shade.material.shader=preload("res://shadow.gdshader")
+	menu.add_child(shade)
+	var title=TextureRect.new()
+	menu.add_child(title)
+	title.texture=preload("res://title.png")
+	title.position=Vector2(43,65)
+	var kicker=label(menu,"F R O S T P I N E     V A L L E Y",74,179,16,AMBER)
+	kicker.size.x=390
+	kicker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	for x in [63,397]:
+		var rule=ColorRect.new()
+		menu.add_child(rule)
+		rule.color=Color("aa8b53")
+		rule.position=Vector2(x,191)
+		rule.size=Vector2(73,1)
+	menu.add_child(commands)
+	menu.add_child(page)
+	var images=[preload("res://command0.png"),preload("res://command1.png"),preload("res://command2.png"),preload("res://command3.png"),preload("res://command4.png")]
+	var callbacks=[start.bind(0),start.bind(1),open_panel.bind(false),open_panel.bind(true),quit_game]
+	for i in 5:
+		var b=TextureButton.new()
+		commands.add_child(b)
+		b.texture_normal=images[i]
+		b.position=Vector2(72,242+i*76)
+		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		b.pressed.connect(callbacks[i])
+		b.mouse_entered.connect(func():b.modulate=Color(1.37,1.28,1.13);b.position.x=81)
+		b.mouse_exited.connect(func():b.modulate=Color.WHITE;b.position.x=72)
+	var frame=Panel.new()
+	page.add_child(frame)
+	frame.position=Vector2(65,238)
+	frame.size=Vector2(410,375)
+	var panel=StyleBoxFlat.new()
+	panel.bg_color=Color("1c1b11f6")
+	panel.border_color=Color("ad9058")
+	panel.set_border_width_all(2)
+	frame.add_theme_stylebox_override("panel",panel)
+	page.add_child(guide)
+	page.add_child(join_panel)
+	label(guide,"FIELD GUIDE",93,256,23,AMBER)
+	var list=[["Move / sprint","WASD / Shift"],["Crouch","Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars / zoom","B / Wheel"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Click map"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
+	if weapons.size()<=4:
+		list.remove_at(2)
+		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
+	for j in list.size():
+		label(guide,list[j][0],94,290+j*20,16,Color("e6cfaa"))
+		label(guide,list[j][1],286,290+j*20,16)
+	label(guide,"Tall grass rustling 2 • jerry.berumen • edited",76,656,13,Color("e6cfaa"))
+	label(guide,"freesound.org/s/542254/   •   creativecommons.org/licenses/by/4.0/",76,674,12)
+	label(join_panel,"JOIN HUNT",93,259,24,AMBER)
+	label(join_panel,"Enter the host’s IP address.",93,321,18)
+	join_panel.add_child(ip)
+	ip.position=Vector2(94,368)
+	ip.size=Vector2(352,52)
+	ip.placeholder_text="Host IP address"
+	ip.text_submitted.connect(func(_v):start(2))
+	ordinary(join_panel,"Join",286,538,start.bind(2))
+	ordinary(page,"Back",94,538,back)
+	page.hide()
+	info=label(menu,"",76,627,15,AMBER)
+	add_child(rim)
+	rim.position=valley.ground(1.,11.)+UP*3.4
+	rim.light_color=Color("ffc989")
+	rim.light_energy=.38
+	rim.omni_range=4.3
+
+var gait=preload("res://gait.gd").new()
+var anatomy=preload("res://anatomy.gd").new()
+var mist=preload("res://mist.gd").new()
+var exam=preload("res://exam.gd").new()
+var remains=[]
+var fall_serial=0
+const TACTICS=preload("res://tactics.gd")
+var nearest
+var sounds=[preload("res://foot0.wav"),preload("res://foot1.wav"),preload("res://foot2.wav")]
+func close_exam():
+	exam.hide()
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+func update_bodies(dt):
+	nearest=null
+	var near=3.5
+	for body in remains.duplicate():
+		body.ttl-=dt
+		var r=body.model
+		var point=r.get_node("Core").global_position
+		var dist=pos.distance_to(point)
+		if body.ttl<0 and dist>7 and not players.values().any(func(u):return u.p.distance_to(point)<7.):
+			r.queue_free()
+			body.rag.queue_free()
+			remains.erase(body)
+			continue
+		r.visible=dist<valley.sight+9.
+		if body.rag.is_physics_processing():fold_jaw(r)
+		if dist<near:
+			nearest=body
+			near=dist
+func fold_jaw(r):
+	var jaw=r.get_node("Jaw")
+	var skull=r.get_node("Skull")
+	var fold=r.get_node("Fold")
+	var gape=skull.basis.get_rotation_quaternion().angle_to(jaw.basis.get_rotation_quaternion())
+	fold.position=jaw.position+skull.basis*Vector3(0,.044,-.015)
+	fold.basis=skull.basis.scaled_local(Vector3(1.,.056+sin(gape)*.162,1.))
+func die(d,owner,cause):
+	if d.dead>0:return
+	d.hp=0.
+	d.dead=42.
+	if not d.wounds.is_empty():
+		trails.put(d.p,d.a,clampf(.29+sqrt(d.wounds[-1].bleed)*.13,.32,.86),1.,trails.rng.randf(),elapsed)
+	if players.has(owner):
+		players[owner].score+=1
+		if owner==1:confirm(1,true,0)
+		else:confirm.rpc_id(owner,1,true,0)
+	var r=models[d.id]
+	var pose={}
+	for child in r.get_children():pose[str(child.name)]=child.transform
+	var vel=Vector3.FORWARD.rotated(UP,d.a)*d.speed
+	fall_serial+=1
+	fallen.rpc(d.id,r.transform,pose,vel,fall_serial,d.wounds,cause,180.)
+@rpc("authority","call_local","reliable")
+func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
+	var r=R.instantiate()
+	add_child(r)
+	cheek(r)
+	coat(r,index)
+	r.transform=at
+	for n in r.get_children():n.transform=pose[str(n.name)]
+	var rag=preload("res://fall.gd").new()
+	add_child(rag)
+	if vel!=null:
+		rag.setup(r,valley,vel)
+		# Only the residual impulse survives into the fall. Delayed bleeding
+		# must never replay an old shot.
+		for w in wounds:
+			if w.age>=.16 or not w.has("contact"):continue
+			var c=w.contact
+			rag.strike(c[0],c[1],c[2]*(1.-w.age/.16))
+	else:rag.set_physics_process(false)
+	remains.append({serial=serial,model=r,rag=rag,wounds=wounds,cause=cause,ttl=ttl,index=index})
+	if vel!=null:
+		# Losing sight before a kill must not reveal where it fell.
+		if sightings.dwell.has(index) and not overlay.opened and not exam.visible and sightings.clear(self,r.get_node("Core").global_position):
+			sightings.clear_marker(index)
+		sightings.dwell.erase(index)
+		pack[index].hp=0.
+		models[index].hide()
+		if at.origin.distance_to(pos)<35:play_clip("foot",at.origin,false,-1,.57)
+func bleed(d,dt):
+	if d.wounds.is_empty():return
+	var worst=0.
+	var flow=0.
+	var weighted_side=0.
+	var killer=0
+	for w in d.wounds:
+		w.age+=dt
+		var rate=w.bleed
+		if w.organs.is_empty():rate*=1.-smoothstep(3.,14.,w.age)
+		var lost=minf(d.hp,rate*dt)
+		var external=.56 if not w.organs.is_empty() else 1.
+		if w.exit:external+=.32
+		if "Heart" in w.organs:external=.88
+		if w.parts.any(func(region):return region.begins_with("Thigh") or region.begins_with("Shin")):external*=1.23
+		flow+=lost*external
+		weighted_side+=w.entry.x*lost*external
+		w.lost+=lost
+		d.hp-=lost
+		if rate>worst:
+			worst=rate
+			killer=w.owner
+	if flow>0.:trails.bleed_mark(d,flow/dt,weighted_side/flow,dt,elapsed)
+	if d.hp<=0:die(d,killer,"Blood loss")
+func _ready():
+	get_tree().auto_accept_quit=true
+	menu_scene=load("res://hunt.tscn")
+	add_child(valley)
+	valley.setup()
+	add_child(trails)
+	trails.setup(valley)
+	add_child(debris)
+	debris.setup(valley)
+	add_child(cam)
+	cam.near=.025
+	cam.position=valley.ground(0,15.7)+UP*1.20
+	cam.fov=54.
+	cam.rotation.x=.012
+	prepare_weapons()
+	gun.hide()
+	# Grade the world before drawing the HUD, map, sights and examination.
+	var finish_layer=CanvasLayer.new()
+	add_child(finish_layer)
+	var grade=ColorRect.new()
+	finish_layer.add_child(grade)
+	grade.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	grade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	grade.material=ShaderMaterial.new()
+	grade.material.shader=preload("res://grade.gdshader")
+	ui.layer=2
+	add_child(ui)
+	overlay.game=self
+	debug_panel.setup(self)
+	ui.add_child(damage)
+	damage.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	damage.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	damage.color=Color(1,.07,.02,0)
+	ui.add_child(hud_bg)
+	hud_bg.position=Vector2(28,573)
+	hud_bg.color=Color("0b171be0")
+	hud_bg.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	hud=label(ui,"",45,584,17)
+	hud.add_theme_color_override("font_color",Color("f6e9cf"))
+	center=label(ui,"",0,343,24)
+	center.size.x=1280
+	center.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	ui.add_child(menu)
+	lobby()
+	ui.add_child(glass)
+	glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glass.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	glass.material=ShaderMaterial.new()
+	glass.material.shader=preload("res://glasses.gdshader")
+	glass.hide()
+	ui.add_child(optic)
+	optic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	optic.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	optic.material=ShaderMaterial.new()
+	optic.material.shader=preload("res://weapons/scope.gdshader")
+	optic.hide()
+	ui.add_child(overlay)
+	cue_rng.randomize()
+	add_child(wind)
+	var sound=preload("res://forest.wav")
+	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	sound.loop_end=int(sound.get_length()*sound.mix_rate)
+	wind.stream=sound
+	wind.volume_db=14
+	if DisplayServer.get_name()!="headless":wind.play()
+	add_child(birds)
+	var field=preload("res://valley.wav")
+	field.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	field.loop_end=int(field.get_length()*field.mix_rate)
+	birds.stream=field
+	birds.volume_db=-3.
+	if DisplayServer.get_name()!="headless":birds.play(randf_range(0.,42.))
+	multiplayer.server_relay=false
+	multiplayer.peer_connected.connect(connected)
+	multiplayer.peer_disconnected.connect(func(id):players.erase(id);route_clients.erase(id))
+	multiplayer.server_disconnected.connect(leave)
+	multiplayer.connection_failed.connect(func():info.text="Connection failed. Check the host address.";multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new())
+	spawn_pack()
+	anatomy.prepare(models[0])
+	cam.add_child(mist)
+	mist.update(valley)
+	ui.add_child(debug_panel)
+	ui.add_child(exam)
+	exam.setup(self)
+	pack[0].p=valley.floor_at(Vector3(2.28,0,11.7))
+	pack[0].a=2.025
+	if get_tree().has_meta("started"):return
+	get_tree().set_meta("started",true)
+	if "host" in args:start(1)
+	elif "join" in args:
+		ip.text="127.0.0.1"
+		start(2)
+	elif "solo" in args:start(0)
+# The folded cheek stretches between the two jaw hinges.
+func cheek(r):
+	var mesh=ArrayMesh.new()
+	var arrays=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	var pts=PackedVector3Array()
+	var shades=PackedColorArray()
+	var indices=PackedInt32Array()
+	for side in [-1.,1.]:
+		var start=pts.size()
+		for j in 9:
+			for k in 9:
+				var t=k/8.
+				var s=j/8.
+				var depth=.174-.054*s-.022*t+.009*cos(19.*s+3.*t)*sin(PI*s)
+				pts.append(Vector3(side*depth,-s,-t*(.19-.063*s-.028*sin(PI*s))))
+				shades.append(Color("471c16").lerp(Color("a05143"),(.46+.19*cos(21.*s+2.*t))*t))
+				if j and k:
+					var i=start+j*9+k
+					indices.append_array(PackedInt32Array([i-10,i-9,i,i-10,i,i-1]))
+	arrays[Mesh.ARRAY_VERTEX]=pts
+	arrays[Mesh.ARRAY_COLOR]=shades
+	arrays[Mesh.ARRAY_INDEX]=indices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var skin=StandardMaterial3D.new()
+	skin.cull_mode=BaseMaterial3D.CULL_DISABLED
+	skin.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	skin.vertex_color_use_as_albedo=true
+	mesh.surface_set_material(0,skin)
+	var fold=MeshInstance3D.new()
+	fold.name="Fold"
+	fold.mesh=mesh
+	r.add_child(fold)
+# A fixed coat per den. Use the same colour for each peer and the carcass.
+var coats={}
+func coat(r,index):
+	var a=DENS[index]
+	var zone=valley.zone(a.x,a.y)
+	var habitat=3 if zone.b>.38 else (2 if zone.g>.44 else (1 if zone.r>.38 else 0))
+	for piece in r.get_children():
+		if not piece is MeshInstance3D:continue
+		for j in piece.mesh.get_surface_count():
+			var skin=piece.mesh.surface_get_material(j)
+			if not skin is StandardMaterial3D or skin.resource_name!="hide":continue
+			if not coats.has(habitat):
+				var m=skin.duplicate()
+				m.albedo_color=[Color(.91,.99,.88),Color(.65,.86,.71),Color(1.15,.99,.84),Color(.94,1.12,1.31)][habitat]
+				coats[habitat]=m
+			piece.set_surface_override_material(j,coats[habitat])
+func spawn_pack():
+	for i in 24:
+		var r=R.instantiate()
+		add_child(r)
+		models.append(r)
+		cheek(r)
+		if i==0:
+			for piece in r.get_children():
+				if not piece is MeshInstance3D:continue
+				for surface_id in piece.mesh.get_surface_count():
+					var skin=piece.mesh.surface_get_material(surface_id)
+					if not skin is StandardMaterial3D:continue
+					if skin.resource_name=="hide":
+						skin.normal_enabled=true
+						skin.normal_texture=preload("res://relief.png")
+						skin.normal_scale=.64
+						skin.albedo_color=Color(1.08,1.08,1.08)
+						skin.roughness=.78
+					if skin.resource_name=="iris":skin.albedo_color=Color("ba792a")
+		coat(r,i)
+		pack.append(beast(i))
+# Six hunting pairs share feeding grounds. Other raptors roam independently.
+const DENS=[
+	Vector2(-940,-385),Vector2(-924,-370),Vector2(1153,-279),Vector2(1178,-291),
+	Vector2(-521,1183),Vector2(-549,1165),Vector2(464,-1214),Vector2(489,-1202),
+	Vector2(-85,98),Vector2(-110,89),Vector2(1143,856),Vector2(1124,831),
+	Vector2(-1654,-1249),Vector2(-1521,356),Vector2(-990,987),Vector2(-1418,1381),
+	Vector2(325,1252),Vector2(-84,1744),Vector2(591,-537),Vector2(1693,332),
+	Vector2(-485,-826),Vector2(849,-1512),Vector2(-1535,-144),Vector2(490,437)]
+func beast(i):
+	var anchor=DENS[i]
+	var p
+	for j in 80:
+		var radius=(16. if i<12 else 117.)+max(0,j-22)*6.
+		p=valley.walk(Vector3(anchor.x,0,anchor.y)+Vector3.FORWARD.rotated(UP,randf()*TAU)*randf_range(3,radius))
+		if p.y>20.34 and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
+	return {p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
+var survey_points=PackedVector3Array()
+@rpc("authority","call_remote","reliable")
+func initial_survey(points:PackedVector3Array):
+	if survey_points.is_empty() and points.size()==pack.size():
+		survey_points=points
+		sightings.load_survey(points)
+func start(mode):
+	if playing:return
+	if mode!=0:
+		var net=ENetMultiplayerPeer.new()
+		if mode==2 and not ip.text.strip_edges().is_valid_ip_address():
+			info.text="Enter the host’s IP address."
+			return
+		var err=net.create_server(PORT,3) if mode==1 else net.create_client(ip.text.strip_edges(),PORT)
+		if err!=OK:
+			info.text=error_string(err)
+			return
+		multiplayer.multiplayer_peer=net
+		if mode==2:
+			info.text="Connecting…"
+			return
+	pack[0]=beast(0)
+	initial_survey(sightings.survey(pack,valley))
+	connected(1)
+	begin()
+func connected(id):
+	if multiplayer.is_server():
+		players[id]={p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
+		print("Hunter count ",players.size())
+		if id!=1:
+			initial_survey.rpc_id(id,survey_points)
+			send_history(id)
+			for body in remains:
+				var pose={}
+				for part in body.model.get_children():pose[str(part.name)]=part.transform
+				fallen.rpc_id(id,body.index,body.model.transform,pose,null,body.serial,body.wounds,body.cause,body.ttl)
+func begin():
+	rim.hide()
+	cam.rotation=Vector3.ZERO
+	cam.fov=74.
+	menu.hide()
+	playing=true
+	gun.show()
+	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+@rpc("any_peer","reliable")
+func depart():
+	players.erase(multiplayer.get_remote_sender_id())
+func leave():
+	if closing:return
+	closing=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+	return_to_menu.call_deferred()
+func return_to_menu():
+	if not is_inside_tree():return
+	if not menu_scene or get_tree().change_scene_to_packed(menu_scene)!=OK:
+		quit_game()
+# 0 empty hands, 1 carbine, 2 field glasses
+var glass=ColorRect.new()
+var gear=0
+var previous_gear=0
+var raised=0.
+var zoom=4
+var range_m=0
+var slot=0
+var auto_wait=0.
+var pending_gear=-1
+var pending_slot=-1
+func equip(next:int,index:int=-1):
+	if index<0:index=slot
+	if index>=weapons.size():return
+	if gear==1 and raised>.04:
+		reload_buffer=false
+		pending_gear=next
+		pending_slot=index
+		return
+	draw_gear(next,index)
+func draw_gear(next,index):
+	if index<0:index=slot
+	if index>=weapons.size() or (gear==next and slot==index):return
+	if next==2:previous_gear=gear
+	if slot!=index:
+		slot=index
+		load_view(weapons[index])
+	shell_count=0
+	gear=next
+	handling.reset()
+	shown_reload=0.
+	cancel_foley(multiplayer.get_unique_id())
+	reload_buffer=false
+	raised=0.
+	aim=0.
+	auto_wait=0.
+	gun.hide()
+	if multiplayer.is_server():set_gear(1,next,index)
+	else:change_gear.rpc_id(1,next,index)
+	sample_sound(weapon.mechanism,pos,true,-20,(.72 if next==1 else .56)/weapon.inertia())
+@rpc("any_peer","reliable")
+func change_gear(next:int,index:int):
+	set_gear(multiplayer.get_remote_sender_id(),next,index)
+func stock():
+	var counts=[]
+	for profile in weapons:counts.append(profile.fresh_ammo())
+	return counts
+func set_gear(id,next,index):
+	if not players.has(id) or next<0 or next>2 or index<0 or index>=weapons.size():return
+	var u=players[id]
+	if u.hp<=0 or (u.gear==next and index==u.slot):return
+	u.reserve[u.slot]=u.ammo
+	u.slot=index
+	u.ammo=u.reserve[index]
+	u.gear=next
+	u.reload=0.
+	if next==1:u.cd=max(weapons[index].draw_time(),u.cd)
+func measure():
+	var dir=-cam.global_basis.z
+	var limit=valley.sight
+	for d in pack:
+		if d.hp<=0 or d.p.distance_to(pos)>minf(limit+2.,valley.spot_limit(pos,d.p)):continue
+		for q in [d.p+UP*1.44,d.p+Vector3(0,2.09,-1.8).rotated(UP,d.a)]:
+			var along=(q-cam.position).dot(dir)
+			if along>0 and along<limit and q.distance_to(cam.position+dir*along)<.75 and not valley.screened(cam.position,q):limit=along
+	var start=cam.position
+	for i in range(1,ceili(limit)+1):
+		var point=cam.position+dir*minf(i,limit)
+		if point.y<=valley.h(point.x,point.z) or not valley.clear_line(start,point):return i
+		start=point
+	return roundi(limit) if limit<valley.sight else 0
+func _input(event):
+	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and event.meta_pressed:
+		quit_game()
+		return
+	if not playing and event.is_action_pressed("ui_cancel") and page.visible:back()
+	if not playing or closing:return
+	var me=players.get(multiplayer.get_unique_id())
+	if me and me.hp<=0:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Q:leave()
+		return
+	if exam.visible:
+		if event is InputEventKey and event.echo:return
+		exam.handle(event)
+		return
+	if debug_panel.handle(event):return
+	if nearest and not overlay.opened and last_hp>0 and event is InputEventKey and event.keycode==KEY_E and event.pressed and not event.echo:
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		sightings.clear_marker(nearest.index)
+		exam.open(nearest)
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_M:
+		toggle_map(not overlay.opened)
+		return
+	if overlay.opened:
+		if event.is_action_pressed("ui_cancel"):toggle_map(false)
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and overlay.MAP.has_point(event.position):
+			var w=overlay.world(event.position)
+			if multiplayer.is_server():teleport(1,w)
+			else:travel.rpc_id(1,w)
+			toggle_map(false)
+		return
+	if event.is_action_pressed("ui_cancel"):Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:leave()
+	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton and event.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+		return
+	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
+		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
+			var selected=event.keycode-KEY_1
+			if selected<weapons.size():equip(0 if gear==1 and slot==selected else 1,selected)
+		if event.keycode==KEY_B:equip(previous_gear if gear==2 else 2)
+		if event.keycode==KEY_0:equip(0)
+	if gear==2 and event is InputEventMouseButton and event.pressed:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=min(8,zoom+1)
+		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=max(3,zoom-1)
+	if event is InputEventMouseMotion:
+		var speed=.0023*cam.fov/74.
+		sway=(sway+event.relative*.00018*weapon.inertia()).limit_length(.036)
+		yaw-=event.relative.x*speed
+		pitch=clamp(pitch-event.relative.y*speed,-1.38,1.38)
+	if event is InputEventMouseButton and event.button_index==1 and event.pressed:request(false)
+	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
+var reload_buffer=false
+func request(reload):
+	if pending_gear>=0 or gear!=1 or raised<1.:return
+	if reload and bolt_timer>0.:
+		reload_buffer=true
+		return
+	if not reload and players.has(multiplayer.get_unique_id()) and not weapon.single_load and players[multiplayer.get_unique_id()].reload>0:return
+	if not reload and weapon.automatic:
+		if auto_wait>0:return
+		auto_wait=weapon.interval
+	var spread=lerpf(weapon.hip_spread*(1.+moving),weapon.sight_spread+moving*.006,smoothstep(0.,1.,aim))
+	spread*=1.+.55*handling.running*(1.-aim)+.39*response.shake
+	if players.has(multiplayer.get_unique_id()) and players[multiplayer.get_unique_id()].low:spread*=.82
+	var dir=(-cam.global_basis.z+cam.global_basis.x*randf_range(-spread,spread)+cam.global_basis.y*randf_range(-spread,spread)).normalized()
+	if multiplayer.is_server():fire(1,dir,reload)
+	else:trigger.rpc_id(1,dir,reload)
+@rpc("any_peer","reliable")
+func trigger(dir:Vector3,reload:bool):
+	if dir.is_finite() and dir.is_normalized():fire(multiplayer.get_remote_sender_id(),dir,reload)
+func fire(id,dir,reload):
+	if not players.has(id):return
+	var u=players[id]
+	if u.hp<=0 or u.cd>0 or u.gear!=1:return
+	var w=weapons[u.slot]
+	if u.reload>0 and not w.single_load:return
+	if reload or u.ammo==0:
+		if u.ammo<w.capacity and u.reload<=0:
+			u.reload=w.reload_first
+			cue.rpc("bolt",u.p,id,u.slot,u.ammo)
+		return
+	u.reload=0.
+	u.cd=w.interval
+	u.ammo-=1
+	cue.rpc("shot",u.p,id,u.slot,u.ammo)
+	var src=u.p+UP*(1.04 if u.low else 1.67)
+	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
+	volley+=1
+	var rotation=randf()*TAU if w.projectiles>1 else 0.
+	var right=dir.cross(UP).normalized()
+	if right.length_squared()<.01:right=Vector3.RIGHT
+	var vertical=right.cross(dir)
+	for pellet in w.projectiles:
+		var path=dir
+		if w.projectiles>1:
+			var angle=rotation+pellet*2.39996+randf_range(-.17,.17)
+			var radius=w.cone*sqrt((pellet+randf())/float(w.projectiles))
+			path=(dir+radius*(right*cos(angle)+vertical*sin(angle))).normalized()
+		projectiles.append({owner=id,profile=w,volley=volley,pellet=pellet,p=src,v=path*w.projectile_speed+UP*(4.905*w.zero_distance/w.projectile_speed),left=limit,limit=limit})
+	reports.append({origin=src,reach=w.audible_range(),pitch=w.report_pitch(),radius=0.,heard=0,owner=id,shot=volley})
+# One report per trigger pull. The low band carries the full weapon radius.
+# High frequencies fall off sooner and lose reach behind terrain.
+const SOUND_SPEED=343.
+var reports=[]
+# The first three clips are distinct wood snaps. The last two are quiet calls.
+var boot_snaps=[preload("res://twig0.wav"),preload("res://twig1.wav"),preload("res://twig2.wav")]
+var litter=[preload("res://twig3.wav"),preload("res://twig4.wav"),preload("res://twig5.wav"),
+	preload("res://leaves.wav"),preload("res://chuff.wav"),preload("res://huff.wav")]
+func propagate(dt):
+	for report in reports.duplicate():
+		report.radius=minf(report.reach,report.radius+SOUND_SPEED*dt)
+		for d in pack:
+			var bit=1<<d.id
+			if d.hp<=0 or report.heard & bit:continue
+			var incoming=d.p+UP*1.5-report.origin
+			var dist=incoming.length()
+			if dist>report.radius:continue
+			report.heard|=bit
+			if d.hunt.last_volley==report.shot or d.lunge>0:continue
+			var treble=report.reach*.73/report.pitch
+			if dist<treble and not valley.clear_line(report.origin,d.p+UP*1.5):treble*=.48
+			var error=.12 if dist<treble else .35
+			startled(d,report.owner,incoming.rotated(UP,randf_range(-error,error)),report.shot,false)
+			d.hunt.last_volley=report.shot
+		if report.radius>=report.reach:reports.erase(report)
+
+@rpc("authority","call_local","reliable")
+func twig(p,index,tone):
+	if DisplayServer.get_name()=="headless":return
+	var dist=cam.global_position.distance_to(p)
+	if dist>=76.:return
+	if dist<53.:hush=maxf(hush,1.08*(1.-smoothstep(38.,53.,dist)))
+	# Retain positional panning but use one gain curve. Inverse distance
+	# and the old short range fade used to attenuate the same snap twice.
+	var sound=AudioStreamPlayer3D.new()
+	add_child(sound)
+	sound.position=p
+	sound.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
+	sound.stream=litter[index]
+	sound.pitch_scale=tone
+	# Mix for stereo speakers. Let the individual transient and its tail
+	# rise above the forest bed without flattening the direction cue.
+	var gain=[.5,.5,.5,-1.8,-5.5,-5.5][index]
+	sound.max_db=6.
+	sound.volume_db=gain-.145*dist-29.*smoothstep(44.,76.,dist)
+	sound.finished.connect(sound.queue_free)
+	sound.play()
+
+# The host tests the swept path once. All listeners hear the same material
+# and take, with the gain and stereo position calculated at their camera.
+const BRUSH_RANGE=[23.,36.,65.]
+const BRUSH_GAIN=[-17.,-11.,-2.]
+func brush_mix(kind,level,dist):
+	var radius=BRUSH_RANGE[level]+[8.,5.,0.][kind]
+	if dist>=radius:return -80.
+	var gain=BRUSH_GAIN[level]+[4.,-4.,0.][kind]
+	return gain-.16*dist-32.*smoothstep(radius*.42,radius,dist)
+
+@rpc("authority","call_local","unreliable")
+func raptor_contact(at,kind,level,take,rate):
+	if DisplayServer.get_name()=="headless":return
+	var gain=brush_mix(kind,level,cam.global_position.distance_to(at))
+	if gain<=-80.:return
+	var stream=litter[take] if kind==0 else (sounds[take] if kind==1 else GRASS_CLIPS[take])
+	var sound=AudioStreamPlayer3D.new()
+	add_child(sound)
+	sound.position=at
+	sound.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
+	sound.stream=stream
+	sound.pitch_scale=rate
+	sound.volume_db=gain
+	sound.finished.connect(sound.queue_free)
+	sound.play()
+
+func in_tall_grass(pt):
+	for b in valley.cover_near(pt):
+		if b.distance_squared_to(pt)<=1.96 and not valley.fern_sites.has(b):return true
+	return false
+
+func raptor_surface(d,before):
+	if d.hp<=0 or d.lunge>0. or d.speed<.12:return -1
+	var stride=Vector2(d.p.x-before.x,d.p.z-before.z).length()
+	if stride<.001 or stride>1.5:return -1
+	var level=2 if d.speed>=6. else (0 if d.hunt.mode=="stalk" else 1)
+	var limit=BRUSH_RANGE[level]+9.
+	var nearby=false
+	for u in players.values():
+		if u.p.distance_squared_to(d.p)<=limit*limit:
+			nearby=true
+			break
+	if not nearby:return -1
+	var item=debris.contact(before,d.p)
+	var at=d.p+UP*.58
+	var kind=2
+	if item!=null:
+		kind=item.kind
+		at=item.at+UP*.12
+		d.brush_time=elapsed+.34
+	else:
+		if not in_tall_grass(Vector2(d.p.x,d.p.z)):
+			d.brush_stride=0.
+			return -1
+		d.brush_stride=d.get("brush_stride",0.)-stride
+		var faster=level>d.get("brush_level",-1) and elapsed>=d.get("brush_last",-1.)+.25
+		if not faster and (d.brush_stride>0. or elapsed<d.get("brush_time",0.)):return -1
+		d.brush_stride=cue_rng.randf_range(2.1,3.3)
+		d.brush_time=elapsed+[1.08,.78,.46][level]
+	d.brush_level=level
+	d.brush_last=elapsed
+	d.brush_take=(d.get("brush_take",0)+cue_rng.randi_range(1,2))%3
+	var rate=cue_rng.randf_range(.91,1.05)*([.9,1.,1.13][level] if kind!=1 else 1.45)
+	raptor_contact.rpc(at,kind,level,d.brush_take,rate)
+	d.hunt.voice_gap=maxf(d.hunt.voice_gap,.65)
+	return kind
+
+var debris=preload("res://litter.gd").new()
+var trails=preload("res://trails.gd").new()
+@rpc("authority","call_remote","reliable",1)
+func receive_marks(data,host_time):
+	trails.batch(data,host_time,elapsed)
+func send_history(id):
+	var data=PackedFloat32Array()
+	for i in range(trails.first,trails.history.size()):
+		data.append_array(trails.history[i])
+		if data.size()>=224:
+			receive_marks.rpc_id(id,data,elapsed)
+			data=PackedFloat32Array()
+	if not data.is_empty():receive_marks.rpc_id(id,data,elapsed)
+func record_tracks(d):
+	if d.hp<=0:return
+	trails.foot(d,elapsed)
+	var h=d.hunt
+	if h.mode!="stalk" or d.lunge>0:return
+	# Paused stalkers can breathe or shift in brush. Never fake a footfall.
+	if h.timer>=h.next_breath and h.voice_gap<=0.:
+		twig.rpc(h.eye(d),cue_rng.randi_range(4,5),cue_rng.randf_range(.86,1.03))
+		h.next_breath=h.timer+cue_rng.randf_range(11.,19.)
+		h.voice_gap=cue_rng.randf_range(2.8,4.6)
+		return
+	if h.timer>=h.next_leaves and h.voice_gap<=0. and h.posture!=0 and valley.hidden(d.p):
+		if d.p.y>20.05:
+			twig.rpc(d.p+UP*.52,3,cue_rng.randf_range(.78,1.07))
+			h.voice_gap=cue_rng.randf_range(2.8,4.6)
+		h.next_leaves=h.timer+cue_rng.randf_range(8.,15.)
+		return
+
+func identified(d,id):
+	if not players.has(id) or not d.traces.has(id):return false
+	var t=d.traces[id]
+	var u=players[id]
+	return u.hp>0 and t.life==u.life and tick-t.stamp<=24 and (t.weight>=.62 or d.prey==id) and valley.clear_line(d.hunt.eye(d) if d.hunt.mode=="stalk" else d.p+UP*1.91,u.p+UP*(1. if u.low else 1.54))
+
+func startled(d,id,incoming,shot,wounded):
+	if d.hp<=0 or d.lunge>0:return
+	if identified(d,id):
+		d.hunt.mode="rush"
+		d.hunt.quarry=true
+		d.hunt.sound_only=false
+		alert(d,id,7.,wounded)
+		d.goal=d.traces[id].p
+	else:
+		d.hunt.flee_from(d,valley,incoming,shot)
+		if wounded:d.stun=.075
+
+func passing_shot(b,end):
+	var segment=end-b.p
+	var length2=segment.length_squared()
+	for d in pack:
+		if d.hp<=0 or d.hunt.last_volley==b.volley:continue
+		var offset=d.p+UP*1.25-b.p
+		var fraction=clampf(offset.dot(segment)/maxf(length2,.0001),0.,1.)
+		if (offset-segment*fraction).length_squared()>8.*8.:continue
+		startled(d,b.owner,b.v,b.volley,false)
+		d.hunt.last_volley=b.volley
+
+# A short muscle reaction makes nonfatal hits readable. It changes pose,
+# never adds momentum to the physical body.
+@rpc("authority","call_local","unreliable_ordered")
+func recoil_pose(index,push):
+	var d=pack[index]
+	d.flinch=push.limit_length(26.)
+	d.flinch_time=.26
+
+func impact_data(b,path,w):
+	var label=path.spans[0][2]
+	var local=path.pose[label].affine_inverse()*w.entry
+	var impulse=b.v.normalized()*b.profile.delivered_impulse(b.v.length(),w.distance,w.transfer)
+	return [label,local,impulse]
+
+@rpc("authority","call_local","reliable")
+func disturb(serial,impacts):
+	for body in remains:
+		if body.serial!=serial:continue
+		if body.rag.bodies.is_empty():body.rag.setup(body.model,valley,Vector3.ZERO)
+		for contact in impacts:
+			body.rag.strike(contact[0],contact[1],contact[2])
+		return
+
+func ballistics(dt):
+	var struck={}
+	var impulses={}
+	var moved={}
+	for i in range(projectiles.size()-1,-1,-1):
+		var b=projectiles[i]
+		var end=b.p+b.v*dt+Vector3.DOWN*4.905*dt*dt
+		var delta=(end-b.p).limit_length(b.left)
+		end=b.p+delta
+		var dist=delta.length()
+		var dir=delta.normalized()
+		var hit=null
+		var trace={}
+		for d in pack:
+			if d.dead>0 or d.p.distance_to(b.p)>dist+4.2:continue
+			var path=anatomy.trace(models[d.id],b.p,dir,dist)
+			if not path.is_empty():
+				hit=d
+				trace=path
+				dist=path.start
+		var fallen_hit=null
+		for body in remains:
+			if body.model.get_node("Core").global_position.distance_to(b.p)>dist+5.:continue
+			var path=anatomy.trace(body.model,b.p,dir,dist)
+			if path.is_empty():continue
+			fallen_hit=body
+			trace=path
+			dist=path.start
+		var endpoint=b.p+dir*dist
+		if not valley.clear_line(b.p,endpoint) or endpoint.y<valley.h(endpoint.x,endpoint.z):
+			var near=0.
+			var far=dist
+			for j in 7:
+				var mid=(near+far)*.5
+				var test=b.p+dir*mid
+				if test.y>valley.h(test.x,test.z) and valley.clear_line(b.p,test):near=mid
+				else:far=mid
+			passing_shot(b,b.p+dir*near)
+			impact.rpc(b.p+dir*near)
+			projectiles.remove_at(i)
+		elif fallen_hit!=null:
+			passing_shot(b,endpoint)
+			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile.power*b.profile.pellet_power,b.profile.penetration)
+			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
+			moved[fallen_hit.serial].append(impact_data(b,trace,w))
+			projectiles.remove_at(i)
+		elif hit!=null:
+			passing_shot(b,endpoint)
+			var metres=b.limit-b.left+dist
+			var id=b.owner
+			var w=anatomy.wound(trace,metres,id,b.profile.power*b.profile.pellet_power,b.profile.penetration)
+			w.contact=impact_data(b,trace,w)
+			impulses[hit.id]=impulses.get(hit.id,Vector3.ZERO)+w.contact[2]
+			w.weapon=b.profile.title
+			w.group=b.volley
+			w.pellet=b.pellet+1 if b.profile.projectiles>1 else 0
+			hit.wounds.append(w)
+			if "Spine" in w.organs:hit.mobility=minf(hit.mobility,.49)
+			elif "Left lung" in w.organs or "Right lung" in w.organs:hit.mobility=minf(hit.mobility,.78)
+			elif w.parts.any(func(region):return region.begins_with("Thigh") or region.begins_with("Shin")):
+				hit.mobility=minf(hit.mobility,.85)
+			if not struck.has(hit.id) or hit.hp>0:
+				struck[hit.id]=w
+			hit.hp-=w.damage
+			projectiles.remove_at(i)
+		else:
+			passing_shot(b,end)
+			b.p=end
+			b.v.y-=9.81*dt
+			b.left-=dist
+			if b.left<.001:projectiles.remove_at(i)
+	# Resolve the full set of impacts before scoring a kill or sending a roar.
+	for serial in moved:disturb.rpc(serial,moved[serial])
+	for index in struck:
+		var hit=pack[index]
+		var w=struck[index]
+		var id=w.owner
+		# Record the strike before death can move the rig. Keep drips separate.
+		var entry=models[index].global_transform*w.entry
+		var severity=clampf(sqrt(w.bleed)*.20+w.damage*.004,0.,1.)
+		var incoming=impulses[index].normalized()
+		trails.put(entry,atan2(incoming.x,incoming.z),lerpf(.88,1.48,severity),2.,trails.rng.randf(),elapsed)
+		blood_spray.rpc(entry,incoming,severity)
+		if hit.hp>0:
+			hit.last_drop=hit.p
+			hit.drop_gap=trails.rng.randf_range(2.1,3.6)
+		if hit.hp<=0:die(hit,id,"Brain injury" if "Brain" in w.organs else "Impact trauma")
+		elif players.has(id):
+			recoil_pose.rpc(index,impulses[index])
+			startled(hit,id,w.contact[2],w.group,true)
+			if id==1:confirm(2 if "Skull" in w.parts else 1,false,int(w.distance))
+			else:confirm.rpc_id(id,2 if "Skull" in w.parts else 1,false,int(w.distance))
+		cue.rpc("roar",hit.p,0)
+@rpc("authority","call_local","unreliable")
+func blood_spray(entry,incoming,severity):
+	if DisplayServer.get_name()=="headless" or cam.position.distance_to(entry)>valley.sight:return
+	var spray=CPUParticles3D.new()
+	spray.emitting=false
+	spray.one_shot=true
+	spray.amount=32+int(24*severity)
+	spray.lifetime=.36
+	spray.explosiveness=.96
+	spray.direction=(UP*.46-incoming).normalized()
+	spray.spread=68.
+	spray.gravity=-UP*15.
+	spray.initial_velocity_min=.85
+	spray.initial_velocity_max=3.2+severity*1.3
+	spray.scale_amount_min=.22
+	spray.scale_amount_max=1.1
+	spray.scale_amount_curve=Curve.new()
+	spray.scale_amount_curve.add_point(Vector2(0.,1.))
+	spray.scale_amount_curve.add_point(Vector2(.45,.76))
+	spray.scale_amount_curve.add_point(Vector2(1.,0.))
+	var drop=SphereMesh.new()
+	drop.radial_segments=6
+	drop.rings=3
+	drop.radius=.038
+	drop.height=.108
+	var mat=StandardMaterial3D.new()
+	mat.albedo_color=Color(.52,.028,.017)
+	mat.roughness=.42
+	drop.material=mat
+	spray.mesh=drop
+	spray.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(spray)
+	spray.global_position=entry
+	spray.finished.connect(spray.queue_free)
+	spray.emitting=true
+
+@rpc("authority","call_local","unreliable")
+func impact(p):
+	if cam.position.distance_to(p)>260:return
+	var dust=CPUParticles3D.new()
+	add_child(dust)
+	dust.position=p
+	dust.amount=19
+	dust.one_shot=true
+	dust.lifetime=.42
+	dust.explosiveness=.98
+	dust.direction=UP
+	dust.spread=64
+	dust.initial_velocity_min=1.5
+	dust.initial_velocity_max=4.5
+	dust.mesh=BoxMesh.new()
+	dust.mesh.size=Vector3.ONE*.052
+	dust.finished.connect(dust.queue_free)
+	dust.emitting=true
+@rpc("authority","reliable")
+func confirm(power,killed,metres):
+	overlay.notice="KILL    +1" if killed else ("HEAD HIT" if power==2 else "")
+	overlay.timeout=elapsed+(.93 if killed else (.44 if power==2 else 0.))
+	hit_time=.18
+func play_clip(key,p,local,vol,rate):
+	sample_sound(sounds.pick_random() if key=="foot" else clips[key],p,local,vol,rate,110.,key=="foot")
+func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false):
+	if not stream or DisplayServer.get_name()=="headless":return
+	var a=AudioStreamPlayer.new() if local else AudioStreamPlayer3D.new()
+	add_child(a)
+	if not local:
+		a.position=p if grounded else p+UP
+		a.unit_size=9.
+		a.max_distance=maxf(1.,reach)
+	a.stream=stream
+	a.volume_db=vol
+	a.pitch_scale=clampf(rate,.45,2.)
+	a.finished.connect(a.queue_free)
+	a.play()
+var echoes=[]
+func delayed(stream,p,local,vol,rate,delay,reach,loader=0):
+	if not stream or DisplayServer.get_name()=="headless":return
+	if delay<=0.:
+		sample_sound(stream,p,local,vol,rate,reach)
+	else:
+		echoes.append([elapsed+delay,stream,p,local,vol,rate,reach,loader])
+func cancel_foley(id):
+	for i in range(echoes.size()-1,-1,-1):
+		if echoes[i][7]==id:echoes.remove_at(i)
+func play_due():
+	for i in range(echoes.size()-1,-1,-1):
+		var pending=echoes[i]
+		if pending[0]>elapsed:continue
+		echoes.remove_at(i)
+		sample_sound(pending[1],pending[2],pending[3],pending[4],pending[5],pending[6])
+@rpc("authority","call_local","reliable")
+func cue(key,p,id,index=0,rounds=0):
+	var own=id==multiplayer.get_unique_id()
+	if key=="roar":
+		play_clip(key,p,own,-8,randf_range(.84,1.03))
+		return
+	var w=weapons[index]
+	var metal=randf_range(.97,1.03)/w.inertia()
+	cancel_foley(id)
+	if key=="bolt":
+		delayed(w.mechanism,p,own,-8,metal,.13 if w.single_load or w.break_action else .56,24.,id)
+		if w.single_load:
+			var more=rounds<0
+			delayed(w.mechanism,p,own,-13,metal*1.45,(w.reload_next if more else w.reload_first)*.6,15.,id)
+			if (rounds if not more else -rounds-1)==w.capacity-1:
+				delayed(w.mechanism,p,own,-10,metal*.9,(w.reload_next if more else w.reload_first)*.82,19.,id)
+		if w.break_action:
+			if own and slot==index:shell_count=w.capacity-rounds
+			delayed(w.mechanism,p,own,-13,metal*1.43,w.reload_first*.64,16.,id)
+			delayed(w.closure,p,own,-6,metal,w.reload_first*.84,24.,id)
+		elif not w.single_load:
+			delayed(w.mechanism,p,own,-9,metal*1.25,w.reload_first*.71,24.,id)
+			if rounds==0:delayed(w.mechanism,p,own,-9,metal*1.1,w.reload_first*.825,20.,id)
+		return
+	var travel_time=0. if own else pos.distance_to(p)/SOUND_SPEED
+	if not own and pos.distance_to(p)>w.audible_range():return
+	var tone=w.report_pitch()*randf_range(.982,1.018)
+	var db=w.loudness()
+	var reach=w.audible_range()
+	var distant=0. if own else smoothstep(5.,69.,p.distance_to(pos))
+	delayed(w.report,p,own,db-5.-8.*distant,tone,travel_time,reach)
+	delayed(w.low_end,p,own,db-6.+clampf(4.*(w.power-1.),-5.,2.),tone*.93,travel_time,reach)
+	var trees=valley.zone(p.x,p.z).r
+	delayed(w.reflection,p,own,db-16.-trees*3.+3.*distant,tone*.91,travel_time+.14-.046*trees,reach)
+	if w.manual_action:
+		delayed(w.mechanism,p,own,-8,metal,w.interval*.27,28.)
+		delayed(w.mechanism,p,own,-11,metal*1.19,w.interval*.69,22.)
+	elif w.mechanism and not w.break_action:
+		delayed(w.mechanism,p,own,-13,metal*1.18,minf(.09,w.interval*.34),18.)
+	if own:
+		response.discharge(w,aim,players.has(id) and players[id].low,moving)
+		if w.break_action and index==slot:
+			blink.position.x=.025 if rounds==0 else -.025
+			flash.position.x=blink.position.x
+		if index==slot:
+			kick=1.
+			blink.rotation.z=randf()*TAU
+			bolt_timer=w.interval
+			rack=w.eject_brass
+@rpc("any_peer","unreliable_ordered")
+func move(p:Vector3,a:float,noise:float,low:bool,life:int):
+	var id=multiplayer.get_remote_sender_id()
+	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(noise):return
+	var u=players[id]
+	if u.hp<=0 or life!=u.life:return
+	var now=Time.get_ticks_msec()
+	var before=u.p
+	u.p=valley.hunter_move(before,before.move_toward(p,clamp((now-u.stamp)*.009,.27,2.)))
+	u.stamp=now
+	u.a=a
+	u.low=low
+	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
+	check_debris(id,u,before)
+@rpc("authority","unreliable_ordered")
+func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
+	if closing:return
+	players={}
+	var j=0
+	for id in ids:
+		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>0,gear=int(data[j+11])%3,slot=int(data[j+11]/3.)}
+		j+=12
+	for d in pack:
+		d.p=Vector3(data[j],data[j+1],data[j+2])
+		d.a=data[j+3]
+		d.hp=data[j+4]
+		d.hunt.mode="stalk" if data[j+5]<0 else "roam"
+		d.phase=absf(data[j+5])
+		d.speed=data[j+6]
+		# Reuse the charge slot so pose cues do not increase packet size.
+		var signal9=data[j+7]
+		d.attack=1 if signal9<0 else (2 if signal9>2. else 0)
+		d.check=signal9-2. if signal9>2. else 0.
+		d.charge=absf(signal9)
+		d.hunt.posture=0
+		if signal9>=5.:
+			d.hunt.posture=roundi(signal9)-8
+			d.hunt.mode="stalk"
+			d.attack=-1
+			d.charge=0.
+			d.check=0.
+		d.dead=data[j+8]
+		d.lunge=maxf(0.,data[j+9])
+		d.cool=maxf(0.,-data[j+9])
+		d.mem=1. if data[j+10]<4. else 0.
+		d.goal=d.p+Vector3.FORWARD.rotated(UP,data[j+10])
+		j+=11
+	if data.size()>=j+ceili(pack.size()/6.):
+		for d in pack:
+			var bits=(int(data[j+floori(d.id/6.)]) >> (4*(d.id%6))) & 15
+			d.prey=ids[(bits&7)-1] if (bits&7)>0 and (bits&7)<=ids.size() else 0
+			d.life=players[d.prey].life if players.has(d.prey) else -1
+			d.hunt.quarry=d.prey!=0
+			d.fresh=.17 if d.prey and bits&8 else 0.
+			if not d.prey and bits&8:d.hunt.mode="escape"
+			elif d.prey and d.mem<=0.:d.hunt.mode="search"
+	if not playing and players.has(multiplayer.get_unique_id()):
+		pos=players[multiplayer.get_unique_id()].p
+		begin()
+func alert(d,id,duration,wounded):
+	if not players.has(id) or d.hp<=0:return
+	if not wounded and d.fury>0 and d.prey!=id:return
+	if wounded:d.hunt.sound_only=false
+	if d.prey!=id or d.life!=players[id].life or d.mem<=0:
+		d.track=Vector3.ZERO
+		d.look=0.
+		d.fresh=0.
+	d.prey=id
+	d.life=players[id].life
+	d.goal=players[id].p
+	d.mem=max(d.mem,duration)
+	if wounded:
+		d.fury=duration
+		d.reaction=0.
+		if d.lunge>0:return
+		d.stun=.055
+		d.lunge=0.
+		d.cool=min(d.cool,.35)
+		d.charge=0.
+		d.cry=1.6
+# Preserve the movement codes on the wire. Only hearing uses the larger radius.
+const SPRINT_HEARING=80.
+const SOUND_MEMORY=6.5
+func audible_steps(noise):
+	return SPRINT_HEARING if noise>25. else noise*FOOT_GAIN
+# The host records the sound at contact. Its position stays fixed after the step.
+const GRASS_EXTRA=[.4,4.,16.]
+func record_contact(u,origin,level,extra,duration=.18):
+	u.crunch={origin=origin,reach=audible_steps(u.noise)+extra[level],until=elapsed+duration,level=level,life=u.life}
+
+const GRASS_CLIPS=[preload("res://grass0.wav"),preload("res://grass1.wav"),preload("res://grass2.wav")]
+@rpc("authority","call_local","unreliable")
+func grass_sound(id,where,level,variant):
+	var own=id==multiplayer.get_unique_id()
+	if own:debug_panel.contact_noise(where,audible_steps(STEP_NOISE[level])+GRASS_EXTRA[level],2)
+	var reach=[4.,13.,22.][level]
+	if not own and pos.distance_to(where)>reach:return
+	sample_sound(GRASS_CLIPS[variant],where,own,[-31.,-19.,-13.][level],cue_rng.randf_range(.94,1.09),reach,true)
+
+func check_grass(id,u,before):
+	var pt=Vector2(u.p.x,u.p.z)
+	var step_len=pt.distance_to(Vector2(before.x,before.z))
+	if step_len<.001:return
+	if in_tall_grass(pt):
+		u.grass_stride=u.get("grass_stride",0.)-step_len
+		if u.grass_stride<=0. and elapsed>=u.get("grass_time",0.):
+			var level=0 if u.low else (2 if u.noise>25. else 1)
+			u.grass_stride=cue_rng.randf_range(1.7,2.35)
+			u.grass_time=elapsed+[.82,.65,.52][level]
+			u.grass_clip=(u.get("grass_clip",0)+cue_rng.randi_range(1,2))%3
+			# Allow two 10 Hz hearing checks even for a faint crouched rustle.
+			record_contact(u,u.p,level,GRASS_EXTRA,.21)
+			grass_sound.rpc(id,u.p,level,u.grass_clip)
+		return
+	u.grass_stride=0.
+
+func check_debris(id,u,before):
+	if u.noise<=0. or u.hp<=0 or u.get("next_contact",0.)>elapsed:return
+	var t=debris.contact(before,u.p)
+	if t==null:
+		check_grass(id,u,before)
+		return
+	var gait_id=0 if u.low else (2 if u.noise>25. else 1)
+	u.next_contact=elapsed+.48
+	record_contact(u,t.at,gait_id,debris.EXTRA)
+	ground_noise.rpc(id,t.at,t.kind,gait_id,u.crunch.reach)
+@rpc("authority","call_local","reliable")
+func ground_noise(id,where,kind,level,radius):
+	var own=id==multiplayer.get_unique_id()
+	if own:debug_panel.contact_noise(where,radius,kind)
+	if not own and pos.distance_to(where)>radius:return
+	var gain=debris.GAIN[level]
+	if kind==0:
+		sample_sound(boot_snaps[cue_rng.randi_range(0,2)],where,own,gain,cue_rng.randf_range(.96,1.04),radius,true)
+	else:
+		sample_sound(sounds[2],where,own,gain,cue_rng.randf_range(1.28,1.49),radius,true)
+		delayed(sounds[0],where,own,gain-3.,1.73,.061,radius)
+		delayed(sounds[1],where,own,gain-7.,1.92,.129,radius)
+
+const CLOSE_SPRINT=15.
+const FOOT_GAIN=.84
+const STEP_NOISE=[4.,18.,39.]
+# A 60 degree central sector. Peripheral movement can still draw a turn
+# at full range, rather than disappearing at an arbitrary distance.
+const DIRECT_DOT=.8660254
+func recognition_time(dist,reach,facing,low,noise):
+	var flank=1.-smoothstep(.32,DIRECT_DOT,facing)
+	var far=smoothstep(4.,reach,dist)
+	var duration=lerpf(.48,1.28,far)+flank*lerpf(.24,1.7,far)
+	if low:duration*=1.45
+	elif noise>25.:duration*=.62
+	elif noise>0.:duration*=.84
+	return duration
+func hunter_eye(p,low):return p+UP*(1.04 if low else 1.67)
+func sight_limit(p,low,base):
+	return valley.spot_limit(hunter_eye(p,low),base)
+func sight_dot(aware):return -.45 if aware else .32
+func sight_eye(d):
+	# The same skull landmark used for map sightings, relative to the root.
+	if d.has("eye_offset"):return d.p+d.eye_offset.rotated(UP,d.a)
+	return d.hunt.eye(d)
+# The body can turn to flank while the gaze stays on the previous sighting.
+# Only aim at a recent observation, never the hunter's hidden transform.
+func gaze(d,aware):
+	if aware and d.fresh>0.:
+		var offset=d.goal-d.p
+		offset.y=0.
+		if offset.length_squared()>.01:return offset.normalized()
+	return Vector3.FORWARD.rotated(UP,d.a)
+func senses_at(d,p,low,noise,aware,fleeing):
+	var diff=p-d.p
+	var dist=diff.length()
+	var urgent=not low and noise>25. and dist<=CLOSE_SPRINT
+	if dist>valley.sight or (fleeing and not urgent):return null
+	var facing=gaze(d,aware).dot(Vector3(diff.x,0.,diff.z).normalized())
+	var eye=hunter_eye(p,low)
+	var reach=sight_limit(p,low,d.p)
+	var seen=eye.distance_squared_to(d.p)<reach*reach and (dist<3.5 or facing>sight_dot(aware))
+	if seen:
+		# Match the hunter's ray direction too. Foliage sampling skips the
+		# first 1.25 m and would otherwise disagree at the two endpoints.
+		var head=sight_eye(d)
+		seen=valley.clear_line(eye,head) and (dist<=5. or not valley.screened(eye,head))
+	return [seen,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach]
+
+func sense(d):
+	var fleeing=d.hunt.mode=="escape"
+	var best=INF
+	var hunter=0
+	var watch=0.
+	var clue=d.p
+	var sound_clue=false
+	var loud=false
+	var heard_at=d.p
+	var visual=false
+	for id in players:
+		var u=players[id]
+		var diff=u.p-d.p
+		var dist=diff.length()
+		if u.hp<=0 or dist>valley.sight:
+			d.traces.erase(id)
+			continue
+		var aware=d.hunt.quarry and d.prey==id and d.life==u.life
+		# Another hunter cannot distract a raptor from confirmed prey.
+		if d.hunt.quarry and not aware:continue
+		var sample=senses_at(d,u.p,u.low,u.noise,aware,fleeing)
+		if sample==null:continue
+		var seen=sample[0]
+		var impact=u.get("crunch")
+		var stepped=impact!=null and impact.life==u.life and elapsed<impact.until and d.p.distance_to(impact.origin)<=impact.reach
+		var heard=sample[1] or stepped
+		var sprint=(sample[1] and u.noise>25. and not u.low) or (stepped and impact.level==2)
+		var source=impact.origin if stepped and not sample[1] else u.p
+		var urgent=sample[2]
+		if fleeing and not seen:continue
+		var facing=sample[3]
+		var reach=sample[4]
+		var trace=d.traces.get(id,{life=u.life,weight=0.,stamp=-100,p=u.p,v=Vector3.ZERO})
+		if trace.life!=u.life:
+			d.traces.erase(id)
+			continue
+		if seen:
+			var gap=(tick-trace.stamp)/60.
+			var v=(u.p-trace.p)/maxf(.016,gap)
+			v.y=0.
+			trace.v=trace.v.lerp(v.limit_length(7.6),.57) if gap<.25 else Vector3.ZERO
+			trace.p=u.p
+			trace.stamp=tick
+			var duration=recognition_time(dist,reach,facing,u.low,u.noise)
+			trace.weight=1. if urgent or sprint else minf(1.,trace.weight+.1/duration)
+		elif heard:
+			trace.weight=minf(.48,trace.weight+(.25 if stepped and impact.level==1 else (.26 if urgent else .11)))
+		else:trace.weight=maxf(0.,trace.weight-.085)
+		d.traces[id]=trace
+		# A walking contact counts even during a glimpse too brief to identify.
+		var evidence=maxf(trace.weight,.25 if stepped and impact.level==1 else 0.)
+		if (seen or heard) and (evidence>watch or aware):
+			watch=evidence
+			clue=source
+			sound_clue=heard
+		if aware and not seen:continue
+		var investigating=d.hunt.mode=="search" or d.hunt.sound_only
+		if not sprint and (not seen or (not aware and not investigating and trace.weight<1.)):continue
+		if d.fury>0 and d.prey!=id:continue
+		var cost=dist*(.25 if urgent else (.54 if aware else 1.))
+		if cost<best:
+			best=cost
+			hunter=id
+			visual=seen
+			loud=sprint
+			heard_at=source
+	if hunter:
+		var new_target=d.mem<=0 or d.prey!=hunter or d.life!=players[hunter].life
+		var h=d.hunt
+		var committed=d.fury>0. or d.lunge>0. or d.charge>0. or (not new_target and h.mode=="rush")
+		alert(d,hunter,SOUND_MEMORY if loud else 4.5,false)
+		if d.prey!=hunter:return
+		if visual:
+			if not h.quarry:h.last_direction=h.flat(d.goal-d.p)
+			h.quarry=true
+			d.track=d.traces[hunter].v
+			if d.track.length_squared()>1.:h.last_direction=h.flat(d.track)
+			d.fresh=.17
+			h.facing=Vector3.FORWARD.rotated(UP,players[hunter].a)
+			h.sound_only=false
+		else:
+			# Never infer heading, velocity or a new position from silence.
+			d.goal=heard_at
+			d.track=Vector3.ZERO
+			d.fresh=0.
+			if new_target:h.sound_only=true
+		if committed:return
+		var gap=d.p.distance_to(d.goal)
+		if loud and visual and gap<=CLOSE_SPRINT:
+			h.mode="rush"
+			h.freeze=0.
+			h.rest=0.
+			d.reaction=0.
+			return
+		if new_target:
+			h.begin(d,players[hunter].a if visual else d.a,loud)
+			h.next_breath=cue_rng.randf_range(3.8,6.5)
+			h.next_leaves=cue_rng.randf_range(2.8,4.6)
+		elif loud and h.mode=="stalk":
+			h.sprint_clue=true
+	elif d.hunt.quarry:
+		# Hidden prey can give away a new position by making a sound.
+		if sound_clue:
+			d.fresh=0.
+			d.track=Vector3.ZERO
+			if d.hunt.mode=="search":
+				d.hunt.investigate(d,clue,false)
+			else:
+				if d.goal.distance_squared_to(clue)>9.:
+					d.hunt.replan=0.
+					d.hunt.rest=0.
+				d.goal=clue
+	elif not fleeing and sound_clue and watch>.16 and d.hunt.sound_only and d.mem>0. and d.hunt.mode=="stalk":
+		# A quieter second noise can redirect a sprint investigation.
+		if d.goal.distance_squared_to(clue)>9.:
+			d.hunt.replan=0.
+			d.hunt.rest=0.
+		d.goal=clue
+	elif not fleeing and d.mem<=0 and watch>.16:
+		if sound_clue:
+			d.hunt.investigate(d,clue)
+			return
+		if d.hunt.mode=="search":return
+		if d.look<=0:d.pause9=.78
+		d.look=1.45
+		d.goal=clue
+
+# 0: long leap. 1: short intercept. 2: check stride, then spring.
+func choose_attack(d):
+	var cross=absf(d.track.dot(Vector3.RIGHT.rotated(UP,d.a)))
+	var roll=randf()
+	d.attack=0 if roll<(.22 if cross>2 else .42) else (1 if roll<.70 else 2)
+	d.check=.10 if d.attack==2 else 0.
+	d.commit=[8.8,5.15,6.8][d.attack]+randf_range(-.55,.55)
+	d.charge=1.48
+	if d.cry<=0:
+		d.cry=4.4
+		cue.rpc("roar",d.p,0)
+func think(d,dt):
+	# A stopped animal has no active waypoint, even if a previous plan remains.
+	d.waypoint=d.p
+	d.steering=Vector3.ZERO
+	if d.hp<=0:
+		d.dead-=dt
+		if d.dead<=0 and players.values().all(func(u):return u.p.distance_to(d.home)>valley.sight+85.):pack[d.id]=beast(d.id)
+		return
+	bleed(d,dt)
+	if d.hp<=0:return
+	d.mem-=dt
+	d.fury-=dt
+	d.cool-=dt
+	d.stun-=dt
+	d.charge-=dt
+	d.cry-=dt
+	d.avoid-=dt
+	d.reaction-=dt
+	if d.lunge>0:
+		d.lunge-=dt
+		if d.lunge<=0:
+			d.charge=0.
+			d.cool=.74
+			d.side*=-1
+	if d.prey and (not players.has(d.prey) or players[d.prey].hp<=0 or players[d.prey].life!=d.life):
+		d.mem=0.
+		d.hunt.quarry=false
+		d.hunt.mode="roam"
+		d.goal=d.home
+		d.fury=0.
+		d.prey=0
+		d.charge=0.
+		d.lunge=0.
+	d.look-=dt
+	d.pause9-=dt
+	d.fresh-=dt
+	if (tick+d.id)%6==0:sense(d)
+	if d.hunt.mode=="stalk" and (tick+d.id)%3==0:
+		d.hunt.watch(d,players,valley)
+	var tactical=d.hunt.plan(d,valley,dt)
+	if d.hunt.stopped:
+		d.speed=0.
+		return
+	# Back into cover without turning away or carrying forward momentum.
+	if tactical>0. and d.hunt.mode=="stalk" and d.hunt.duck:
+		var start=d.p
+		d.waypoint=d.hunt.point
+		d.steering=start.direction_to(d.waypoint)
+		d.p=valley.walk(start.move_toward(d.waypoint,tactical*dt*d.mobility))
+		d.speed=start.distance_to(d.p)/dt
+		d.phase+=dt*gait.phase(d.speed)
+		d.a=rotate_toward(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z),dt*5.)
+		return
+	if tactical<0 and d.mem<=0 and d.look>0 and d.lunge<=0 and d.cool<=0:
+		var delta9=d.goal-d.p
+		if d.pause9<=0 and delta9.length()>4.:d.waypoint=d.goal
+		d.a=rotate_toward(d.a,atan2(-delta9.x,-delta9.z),dt*2.45)
+		d.speed=move_toward(d.speed,2.35 if d.pause9<=0 and delta9.length()>4. else 0.,dt*9.)
+		d.p=valley.walk(d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
+		d.phase+=dt*gait.phase(d.speed)
+		return
+	if tactical<0 and d.mem<=0:
+		if d.prey or d.p.distance_to(d.home)>95:
+			d.goal=d.home
+		elif d.p.distance_to(d.goal)<2 or tick%690==d.id:
+			d.goal=d.hunt.patrol(d,valley)
+		d.prey=0
+		d.steer=0.
+	var destination=d.hunt.point if tactical>=0 else d.goal
+	var to=destination-d.p
+	to.y=0.
+	var dist=to.length()
+	var dir=to.normalized()
+	var forward=Vector3.FORWARD.rotated(UP,d.a)
+	var speed=1.38 if tactical<0 else tactical
+	var turn=4.9
+	if tactical>=0:
+		turn=6.1 if d.hunt.mode=="escape" else 3.3
+		speed*=smoothstep(-.05,.75,forward.dot(dir))
+	elif d.mem>0:
+		var wounded=d.fury>0
+		var paired=d.partner>=0 and pack[d.partner].hp>0 and pack[d.partner].prey==d.prey and pack[d.partner].mem>0
+		# Split the pack. One closes fast while the other makes a wider approach.
+		var wide=paired and not wounded and (pack[d.partner].fury>0 or d.id%2==1)
+		speed=16.7 if wounded else (13.7 if wide else 14.9)
+		turn=lerpf(4.7,2.05,smoothstep(4.,16.,d.speed))
+		# Keep a single approach side. A partner takes the wider route.
+		var arc=(.38 if wide else d.arc)*d.side
+		arc*=smoothstep(10.,27.,dist)
+		d.steer=move_toward(d.steer,arc,dt*.85)
+		if d.charge<=0 and d.cool<=0 and d.stun<=0 and d.reaction<=0 and dist<13. and dist>2 and forward.dot(dir)>.8 and d.fresh>0:
+			choose_attack(d)
+		if d.fresh>0 and d.lunge<=0:
+			# Extrapolate only measured motion. Never read a hunter's input.
+			var lead=clampf((dist-1.6)/17.+.064,.0,.61)
+			if d.charge>0:lead*=[.22,1.02,.9][d.attack]
+			destination+=d.track*lead
+			dir=(to+d.track*lead).normalized()
+		if d.charge>0:
+			turn=5.9
+			speed=19.8
+			if d.check>0:
+				d.check-=dt
+				speed=3.2
+			elif d.attack==1 and dist>6.:
+				speed=12.2
+			if dist<d.commit and d.check<=0 and d.lunge<=0 and d.speed>7. and forward.dot(dir)>.976:
+				d.lunge=.53/d.mobility
+		elif dist>9.:
+			dir=dir.rotated(UP,d.steer)
+		if d.fresh<=0 and d.fury<=0 and dist<3. and d.lunge<=0:
+			d.speed=0.
+			d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*3.)
+			return
+		if paired:
+			var away=d.p-pack[d.partner].p
+			if away.length()<5. and dist>6:dir=(dir+away.normalized()*.48*(1.-smoothstep(1.,5.,away.length()))).normalized()
+	if d.lunge>0:
+		speed=19.8
+		dir=forward
+		turn=.01
+	# Brake on a miss, plant the feet and turn toward the last sighting.
+	# A successful strike starts with a short backstep. Never steer tangentially.
+	if d.cool>0:
+		var before=d.p
+		if d.cool>.75:
+			d.p=valley.walk(d.p-forward*dt*3.45)
+			d.speed=0.
+		else:
+			d.speed=move_toward(d.speed,0.,dt*68.)
+			d.p=valley.walk(d.p+forward*dt*d.speed)
+		if dist>.08:d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*5.3)
+		d.phase+=dt*gait.phase(before.distance_to(d.p)/dt)
+		d.avoid=0.
+		return
+	if d.reaction>0:
+		d.speed=move_toward(d.speed,0.,dt*17.)
+		d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*3.5)
+		d.p=valley.walk(d.p+forward*dt*d.speed)
+		d.phase+=dt*gait.phase(d.speed)
+		return
+	# Limit the turning radius before committing to the final leap. The
+	# raptor must be able to face a nearby hunter even if they step past it.
+	if tactical<0 and d.mem>0 and d.lunge<=0:
+		var facing=forward.dot(dir)
+		var proximity=1.-smoothstep(6.,16.,dist)
+		turn=maxf(turn,lerpf(3.1,6.3,proximity))
+		if facing<.8:
+			d.charge=0.
+			speed*=smoothstep(.24,.81,facing)
+			d.speed=minf(d.speed,speed+dist*.32)
+		if dist<6.:
+			speed=minf(speed,maxf(1.45,dist*2.3))
+		if dist<2.8 and facing<.8:
+			d.speed=0.
+			speed=0.
+		if dist<.62:
+			d.p=valley.walk(d.p-forward*dt*2.3)
+	if d.stun>0:
+		speed=0.
+		turn=7.
+	if d.avoid<=0 and d.lunge<=0:
+		var probe=d.p+dir*clamp(d.speed*.14+.55,.58,2.65)
+		if valley.walk(probe).distance_to(valley.floor_at(probe))>.025:
+			d.avoid=.19
+			d.veer=1 if dir.cross(probe-valley.walk(probe)).y<0 else -1
+	if d.avoid>0 and d.lunge<=0:
+		dir=dir.rotated(UP,d.veer*.59*smoothstep(0.,.15,d.avoid))
+		turn=3.6
+	if speed>0.:
+		d.waypoint=destination if d.lunge<=0. else d.p+dir*speed*d.lunge
+		d.steering=dir
+	if forward.dot(dir)<-.1 and d.charge<=0:speed*=.2
+	d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*turn)
+	d.speed=move_toward(d.speed,speed*d.mobility,dt*(49 if d.stun>0 else 39))
+	forward=Vector3.FORWARD.rotated(UP,d.a)
+	var next=valley.walk(d.p+forward*dt*d.speed)
+	if d.speed>1 and next.distance_to(d.p)<dt*d.speed*.42:
+		d.avoid=.26
+		d.veer=d.side
+		d.steering=forward.rotated(UP,d.veer*1.39)
+		next=valley.walk(d.p+d.steering*dt*d.speed)
+	d.phase+=dt*gait.phase(minf(d.speed,next.distance_to(d.p)/dt))
+	d.p=next
+	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0:
+		for u in players.values():
+			if u.hp>0 and (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*1.37).distance_to(u.p)<1.56 and valley.clear_line(d.p+UP,u.p+UP):
+				u.hp=0
+				u.noise=0.
+				u.reload=0.
+				u.gear=0
+				u.crunch=null
+				d.lunge=0.
+				d.speed=0.
+				d.cool=1.14
+				d.charge=0.
+				d.side*=-1
+				cue.rpc("roar",d.p,0)
+				break
+func attack_pose(d):
+	if d.hunt.mode=="stalk" and d.hunt.posture!=0:return 8.+d.hunt.posture
+	if d.charge<=0:return 0.
+	if d.attack==1:return -d.charge
+	if d.check>0:return 2.+d.check
+	return d.charge
+# Debug clients need the actual decisions. Normal snapshots only carry
+# a bearing, and must stay below the transport packet limit.
+var route_clients={}
+@rpc("any_peer","reliable")
+func request_routes(enabled:bool):
+	var peer=multiplayer.get_remote_sender_id()
+	if not multiplayer.is_server() or not players.has(peer):return
+	if enabled:route_clients[peer]=true
+	else:route_clients.erase(peer)
+@rpc("authority","call_remote","unreliable_ordered",2)
+func receive_routes(points:PackedVector3Array):
+	if debug_panel.flags[4] and points.size()==pack.size()*3:
+		debug_panel.remote=points
+		debug_panel.received_at=elapsed
+func send_routes():
+	var points=PackedVector3Array()
+	for d in pack:
+		points.append(d.goal)
+		points.append(d.waypoint)
+		points.append(Vector3(d.steering.x,debug_panel.clue_type(d),d.steering.z))
+	for peer in route_clients.keys():
+		if not players.has(peer):route_clients.erase(peer)
+		else:receive_routes.rpc_id(peer,points)
+func server(dt):
+	ballistics(dt)
+	propagate(dt)
+	for u in players.values():
+		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
+		u.cd-=dt
+		if u.reload>0:
+			u.reload-=dt
+			if u.reload<=0:
+				var profile=weapons[u.slot]
+				u.ammo=mini(u.ammo+1,profile.capacity) if profile.single_load else profile.capacity
+				u.reload=0.
+				if u.ammo<profile.capacity:
+					u.reload=profile.reload_next
+					cue.rpc("bolt",u.p,players.find_key(u),u.slot,-u.ammo-1)
+	for d in pack:
+		var before=d.p
+		think(d,dt)
+		raptor_surface(d,before)
+		record_tracks(d)
+	if tick%9==0 and not trails.pending.is_empty():
+		if players.size()>1:
+			for start in range(0,trails.pending.size(),224):
+				receive_marks.rpc(trails.pending.slice(start,start+224),elapsed)
+		trails.pending=PackedFloat32Array()
+	if tick%3==0 and not route_clients.is_empty():send_routes()
+	if tick%3==0 and players.size()>1:
+		var data=PackedFloat32Array()
+		for u in players.values():
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low),u.gear+3*u.slot]))
+		for d in pack:
+			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
+		# Six four-bit perception states fit exactly in one float32. Keep the
+		# four-hunter snapshot below the ENet unreliable packet limit.
+		var order=players.keys()
+		var states=0
+		for d in pack:
+			var target=order.find(d.prey)+1 if d.hunt.quarry and players.has(d.prey) and d.life==players[d.prey].life else 0
+			states|=(target+(8 if d.hunt.mode=="escape" or (target>0 and d.fresh>0.) else 0)) << (4*(d.id%6))
+			if d.id%6==5 or d.id==pack.size()-1:
+				data.append(float(states))
+				states=0
+		for peer in multiplayer.get_peers():
+			if players.has(peer) and multiplayer.multiplayer_peer.get_peer(peer).get_state()==ENetPacketPeer.STATE_CONNECTED:
+				snapshot.rpc_id(peer,PackedInt64Array(players.keys()),data)
+func animate(dt):
+	for i in pack.size():
+		var d=pack[i]
+		var r=models[i]
+		var distance=d.p.distance_to(cam.position)
+		r.visible=(distance<valley.sight+9. and d.hp>0) if playing else i==0
+		# The host also poses animals near remote players for authoritative shots.
+		if not r.visible and (not playing or not multiplayer.is_server() or d.hp<=0 or not players.values().any(func(u):return u.p.distance_squared_to(d.p)<pow(maxf(valley.sight,PROJECTILE_RANGE)+10.,2.))):continue
+		var slope=Vector3.FORWARD.rotated(UP,d.a)
+		var tilt=clamp((valley.floor_at(d.p+slope).y-valley.floor_at(d.p-slope).y)*.31,-.25,.25)
+		var bank=clamp(angle_difference(r.rotation.y,d.a)*1.87,-.23,.23) if d.speed>6 else 0.
+		var base=d.p
+		if not multiplayer.is_server() and r.position.distance_to(d.p)<3.:
+			var smooth=r.position.lerp(d.p,minf(1.,dt*27.))
+			base=Vector3(smooth.x,d.p.y,smooth.z)
+		d.flinch_time=maxf(0.,d.flinch_time-dt)
+		if d.flinch_time>0.:
+			var local=d.flinch.rotated(UP,-d.a)
+			var t=d.flinch_time/.26
+			var reflex=sin(PI*t)*t*.012
+			bank-=local.x*reflex
+			tilt+=local.z*reflex
+		d.sneak=move_toward(d.sneak,1. if d.hunt.mode=="stalk" else 0.,dt*3.)
+		gait.pose(d,r,base,tilt,lerpf(r.rotation.z,bank,minf(1.,dt*11.)),valley,elapsed)
+		if playing and (d.speed>.45 or d.cool>.71) and int(d.phase/PI)!=r.get_meta("stride",0):
+			var contact=int(d.phase/PI)
+			r.set_meta("stride",contact)
+			if distance<minf(42.,valley.sight) and d.lunge<=0:
+				var plant=r.get_node("FootL" if contact%2 else "FootR").global_position
+				play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
+		var skull=r.get_node("Skull")
+		if playing:
+			d.eye_offset=(skull.global_transform*Vector3(0.,.03,-.16)-base).rotated(UP,-d.a)
+		var jaw=r.get_node("Jaw")
+		if not playing:
+			skull.rotation.y=-.042+.075*sin(elapsed*1.45)
+			skull.rotation.x=.072+sin(elapsed*2.)*.051
+			jaw.position=skull.position+skull.basis*Vector3(0,-.1,-.15)
+			jaw.basis=skull.basis*Basis(Vector3.RIGHT,-.08-.34*pow(.5+.5*cos(elapsed*1.72),3.))
+			r.rotation.x+=.018*sin(elapsed*2.15)
+			r.get_node("ArmL").rotation.x=.24
+			r.get_node("ArmR").rotation.x=-.17
+			r.get_node("Tail").rotation.x=-.22
+			r.get_node("Tail").rotation.y=-.23+.10*sin(elapsed*1.1)
+			r.get_node("ThighL").rotation.x=-.22
+			r.get_node("ShinL").position=r.get_node("ThighL").position+Vector3(0,-.53,-.35).rotated(Vector3.RIGHT,-.22)
+			r.get_node("FootL").position=r.get_node("ShinL").position+r.get_node("ShinL").basis*gait.CALF
+		fold_jaw(r)
+	for id in others.keys():
+		if not players.has(id):
+			others[id].queue_free()
+			others.erase(id)
+	for id in players:
+		if id==multiplayer.get_unique_id():continue
+		var u=players[id]
+		if not others.has(id):
+			var n=preload("res://hunter.glb").instantiate()
+			add_child(n)
+			n.position=u.p
+			others[id]=n
+		var other=others[id]
+		var speed=other.position.distance_to(u.p)
+		if speed>3.:other.position=u.p
+		other.position=other.position.lerp(u.p,min(1.,dt*19))
+		other.rotation.y=u.a
+		other.scale.y=.68 if u.low else 1.
+		other.visible=u.hp>0
+		var peer_profile=weapons[u.slot]
+		if other.get_meta("slot",-1)!=u.slot:
+			var old=other.get_node_or_null("Held")
+			if old:
+				other.remove_child(old)
+				old.queue_free()
+			if peer_profile.world_model:
+				var prop=peer_profile.world_model.instantiate()
+				prop.name="Held"
+				other.add_child(prop)
+			other.set_meta("slot",u.slot)
+		other.get_node("Longarm").visible=u.gear==1 and not peer_profile.world_model
+		if peer_profile.world_model:other.get_node("Held").visible=u.gear==1
+		other.get_node("Optics").visible=u.gear==2
+		var stride=sin(elapsed*10.)*min(.57,speed*1.9)
+		other.get_node("LegL").rotation.x=stride
+		other.get_node("LegR").rotation.x=-stride
+	if playing and tick%3==0:
+		var tracks=PackedVector2Array()
+		for u in players.values():
+			if u.hp>0 and u.p.distance_to(pos)<205:tracks.append(Vector2(u.p.x,u.p.z))
+		for d in pack:
+			if d.hp>0 and d.p.distance_to(pos)<205 and tracks.size()<8:tracks.append(Vector2(d.p.x,d.p.z))
+		while tracks.size()<8:tracks.append(Vector2(9999.,9999.))
+		valley.water.set_shader_parameter("tracks",tracks)
+func key(k):return float(Input.is_key_pressed(k))
+func _physics_process(dt):
+	if closing:return
+	tick+=1
+	elapsed+=dt
+	if not echoes.is_empty():play_due()
+	if playing and tick%12==0:
+		var habitat=valley.zone(pos.x,pos.z)
+		bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b+.9*sin(elapsed*.21),.18)
+	hush=maxf(0.,hush-dt)
+	var dip=3.2*smoothstep(0.,.69,hush)
+	wind.volume_db=move_toward(wind.volume_db,14.-dip,dt*38.)
+	birds.volume_db=move_toward(birds.volume_db,bird_level-dip,dt*38.)
+	if not playing:
+		pack[0].phase=elapsed*1.45
+		animate(dt)
+		return
+	var id=multiplayer.get_unique_id()
+	if not players.has(id):return
+	var u=players[id]
+	if epoch!=u.life or pos.distance_to(u.p)>2.5:
+		if exam.visible:close_exam()
+		sightings.dwell.clear()
+		epoch=u.life
+		pos=u.p
+		valley.update_view(pos)
+		pitch=0.
+		if overlay.opened:toggle_map(false)
+	if u.hp<=0 or last_hp<=0:
+		shell_count=0
+		gear=0
+		previous_gear=0
+		raised=0.
+		pending_gear=-1
+	if pending_gear>=0:
+		raised=move_toward(raised,0.,dt/(.15*sqrt(weapon.inertia())))
+		if raised<=0.:
+			draw_gear(pending_gear,pending_slot)
+			pending_gear=-1
+	else:
+		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
+	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
+	var low=live and key(KEY_CTRL)>0
+	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
+	auto_wait=maxf(0.,auto_wait-dt)
+	if live and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
+	var can_aim=live and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
+	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
+	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
+	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
+	var noise=0.
+	if v.length()>0:
+		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
+		var before=pos
+		pos=valley.hunter_move(pos,pos+v*dt*pace)
+		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
+		var old=step
+		step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
+		if floor(old/PI)!=floor(step/PI):play_clip("foot",pos,true,-20 if low else (-7 if run else -11),randf_range(1.04,1.24))
+	if multiplayer.is_server():
+		var from_p=u.p
+		u.p=pos
+		u.a=yaw
+		u.low=low
+		u.noise=noise
+		check_debris(id,u,from_p)
+		server(dt)
+	elif tick%2==0:move.rpc_id(1,pos,yaw,noise,low,epoch)
+	valley.update_view(pos)
+	mist.material_override.set_shader_parameter("hunting",true)
+	mist.update(valley)
+	update_bodies(dt)
+	if u.hp<=0 and exam.visible:close_exam()
+	if last_hp>u.hp:
+		damage.color.a=.39
+		if overlay.opened:toggle_map(false)
+		if debug_panel.opened:debug_panel.toggle()
+		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	last_hp=u.hp
+	damage.color.a=move_toward(damage.color.a,0,dt*.91)
+	cam.position=pos+UP*((1.04 if low else 1.67) if u.hp>0 else .45)
+	moving=move_toward(moving,v.length(),dt*5.)
+	var steady=aim>.88 and key(KEY_SHIFT)>0 and not recovering
+	breath=clamp(breath+dt*(-.24 if steady else .155),0.,1.)
+	if breath<=0:recovering=true
+	if breath>.58:recovering=false
+	var drift=(.004+.009*moving)*(.13 if steady else 1.)*(.58 if low else 1.)*aim
+	response.advance(dt,weapon)
+	cam.rotation=Vector3(pitch+sin(elapsed*2.3)*drift,yaw+sin(elapsed*1.41)*drift,0)+response.angle+response.tremor
+	cam.position+=cam.basis*(response.slide+Vector3(.008*sin(step*.5),.009*cos(step),0.)*moving*(1.-aim)*raised)
+	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
+	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
+	cam.fov=lerpf(74.,weapon.aim_fov,focus)
+	if gear==2:
+		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
+		if tick%5==0:range_m=measure()
+	kick=move_toward(kick,0.,dt*6.)
+	blink.visible=kick>.71
+	blink.scale=Vector3.ONE*max(.01,kick*sqrt(weapon.power))
+	flash.light_energy=kick*8*weapon.power if kick>.71 else 0.
+	sway=sway.lerp(Vector2.ZERO,min(1.,dt*10/weapon.inertia()))
+	bolt_timer-=dt
+	if reload_buffer and bolt_timer<=-.025:
+		reload_buffer=false
+		if u.hp>0 and gear==1:request(true)
+	var progress=clampf(1.-bolt_timer/weapon.interval,0.,1.)
+	if rack and progress>=(.46 if weapon.manual_action else .16):
+		rack=false
+		if gear==1:eject()
+	if weapon.break_action and shell_count>0 and u.reload>0 and u.reload<=weapon.reload_first*.75:
+		for j in shell_count:eject(true,j)
+		shell_count=0
+	var bob=Vector3(.012*sin(step*.5),.009*cos(step),.007*sin(step))*moving/weapon.inertia()
+	var base=weapon.rest_position+bob+Vector3(.0016*sin(elapsed*1.3),.0027*sin(elapsed*2.3),0.)
+	var push=minf(response.push,.082)*(1.-.33*t)
+	gun.position=base.lerp(weapon.sight_position,t)+Vector3(0.,.16*push,push)
+	gun.rotation=weapon.rest_rotation*(1.-t)+Vector3(push*1.32,-response.angle.y*.36,response.angle.z-moving*.016*sin(step)*(1.-t))
+	# Remote snapshots arrive at 20 Hz. Keep the hands moving between them.
+	var remaining=u.reload if u.slot==slot and u.gear==1 else 0.
+	if multiplayer.is_server() or remaining<=0. or shown_reload<=0. or reload_ammo!=u.ammo:
+		shown_reload=remaining
+	else:
+		shown_reload=clampf(shown_reload-dt,maxf(.001,remaining-.065),remaining)
+	reload_ammo=u.ammo
+	handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,sway,raised)
+	gun.position.y-=.49*(1.-smoothstep(.0,.98,raised))
+	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
+	handling.fit_sleeves()
+	glass.visible=gear==2 and not overlay.opened
+	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
+	if optic.visible:optic.material.set_shader_parameter("focus",aim)
+	gun.visible=u.hp>0 and gear==1 and (not weapon.scoped or aim<.69)
+	hud.text=""
+	trails.refresh(pos,elapsed)
+	debris.refresh(pos)
+	overlay.queue_redraw()
+	if players.size()>1 and Input.is_key_pressed(KEY_TAB):
+		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [("You" if pid==id else ("Host" if pid==1 else "Hunter "+str(pid).right(4))),players[pid].score])))
+	if u.reload>0:hud.text+="      RELOADING"
+	elif gear==1 and u.ammo==0:hud.text+="      R   RELOAD"
+	hud.visible=not hud.text.is_empty() and not overlay.opened
+	hud_bg.visible=hud.visible
+	hud_bg.size=Vector2(hud.get_minimum_size().x+34,47)
+	center.text="·" if gear==1 and aim<.8 else ""
+	hit_time-=dt
+	if hit_time>0:center.text=""
+	if u.hp<=0:
+		var survivors=players.values().any(func(other):return other.hp>0)
+		var result="You're out" if survivors else "Hunt over"
+		var action="End session" if multiplayer.is_server() and players.size()>1 else "Leave hunt"
+		center.text="%s    /    Kills  %d    /    Q   %s" % [result,u.score,action]
+	elif overlay.opened or debug_panel.opened:center.text=""
+	elif nearest and live:center.text="E    Examine Utahraptor"
+	elif not live:center.text="Click to resume     /     Q   Leave hunt"
+	animate(dt)
+	valley.bend_grass(pack,pos)
+	sightings.observe(self,live)
+	debug_panel.refresh(u,noise,low)
+func eject(hull=false,index=0):
+	var shell=MeshInstance3D.new()
+	shell.mesh=CylinderMesh.new()
+	shell.mesh.top_radius=.006
+	shell.mesh.bottom_radius=.008
+	shell.mesh.height=.061
+	var m=StandardMaterial3D.new()
+	m.albedo_color=Color("e1a34a")
+	m.metallic=.5
+	shell.mesh.material=m
+	shell.scale=Vector3.ONE*weapon.brass_size
+	if hull:
+		m.albedo_color=Color("8d2419")
+		m.metallic=.15
+		shell.scale=Vector3(1.7,1.2,1.7)
+		var base=MeshInstance3D.new()
+		base.mesh=CylinderMesh.new()
+		base.mesh.top_radius=.0086
+		base.mesh.bottom_radius=.0086
+		base.mesh.height=.013
+		var brass=StandardMaterial3D.new()
+		brass.albedo_color=Color("d3a249")
+		brass.metallic=.6
+		base.mesh.material=brass
+		base.position.y=-.026
+		shell.add_child(base)
+	add_child(shell)
+	var a=gun.to_global(weapon.ejection_port)
+	var vel=cam.global_basis*Vector3(1.43,1.68,-.54)
+	if hull:
+		var side=1. if index else -1.
+		a=bolt_part.to_global(Vector3(side*.029,.045,.058))
+		vel=cam.global_basis*Vector3(side*1.25,1.02,.32)
+	var tween=create_tween()
+	tween.tween_method(func(t):
+		shell.position=a+vel*t+Vector3.DOWN*4.905*t*t
+		shell.rotation=Vector3(t*26,yaw+t*16,t*4)
+	,0.,.72,.72)
+	tween.tween_callback(shell.queue_free)

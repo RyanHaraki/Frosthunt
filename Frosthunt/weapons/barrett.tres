@@ -1,0 +1,48 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://barrett.glb" id="2"]
+[ext_resource type="PackedScene" path="res://barrett_held.glb" id="3"]
+[ext_resource type="AudioStream" path="res://weapons/barrett_report.wav" id="4"]
+[ext_resource type="AudioStream" path="res://weapons/barrett_low.wav" id="5"]
+[ext_resource type="AudioStream" path="res://weapons/barrett_tail.wav" id="6"]
+
+[resource]
+script = ExtResource("1")
+title = "Barrett .50"
+view_model = ExtResource("2")
+world_model = ExtResource("3")
+model_scale = 0.76
+rest_position = Vector3(0.214,-0.228,-0.387)
+rest_rotation = Vector3(0.051,-0.154,0)
+sight_position = Vector3(0,-0.114,-0.153)
+muzzle = Vector3(0,0.008,-1.12)
+ejection_port = Vector3(0.041,0.014,-0.173)
+action_travel = Vector3(0,0,0.097)
+action_rotation = Vector3(0,0,0)
+weight_kg = 12.9
+projectile_grams = 43.
+drag_per_metre = 0.0008
+power = 2.8
+handling = 1.08
+aim_fov = 17.14
+scoped = true
+recoil_gain = 1.08
+shake_gain = 1.28
+hip_spread = 0.029
+sight_spread = 0.00035
+capacity = 10
+interval = 0.57
+manual_action = false
+single_load = false
+reload_first = 2.65
+projectile_speed = 790.0
+zero_distance = 60.0
+penetration = 1.35
+report = ExtResource("4")
+low_end = ExtResource("5")
+reflection = ExtResource("6")
+pitch_scale = 1.12
+volume_db = -2.5
+brass_size = 1.48
+

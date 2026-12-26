@@ -1,0 +1,25 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+
+[ext_resource type="PackedScene" path="res://carbine_held.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+world_model = ExtResource("2")
+title = "Rifle"
+weight_kg = 3.7
+projectile_grams = 10.
+drag_per_metre = 0.0012
+power = 1.0
+capacity = 5
+interval = 0.91
+reload_first = 1.28
+reload_next = 0.74
+rest_position = Vector3(0.219,-0.194,-0.295)
+rest_rotation = Vector3(0.028,0.113,-0.025)
+sight_position = Vector3(0,-0.06888,-0.24)
+scoped = false
+aim_fov = 47.0
+
+sprint_yaw = 0.175

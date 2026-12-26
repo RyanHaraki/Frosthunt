@@ -1,0 +1,81 @@
+class_name WeaponProfile
+extends Resource
+
+@export_group("Identity")
+@export var title="Rifle"
+@export var view_model:PackedScene=preload("res://carbine.glb")
+@export var world_model:PackedScene
+@export_range(.05,5.,.01) var model_scale=.82
+@export var rest_position=Vector3(.182,-.18,-.25)
+@export var rest_rotation=Vector3(.076,-.167,0)
+@export var sprint_yaw=0.29
+@export var sight_position=Vector3(0,-.069,-.24)
+@export var muzzle=Vector3(0,.022,-1.01)
+@export var ejection_port=Vector3(.035,.059,-.154)
+@export var action_node:NodePath=^"Bolt"
+@export var action_travel=Vector3(0,0,.111)
+@export var action_rotation=Vector3(0,0,1.16)
+
+@export_group("Handling")
+@export_range(.5,18.,.05) var weight_kg=3.7
+## Relative game power. The standard carbine is 1.0.
+@export_range(.1,3.,.05) var power=1.
+@export_range(.3,2.,.01) var handling=1.
+@export_range(15.,72.,1.) var aim_fov=47.
+@export_range(0.,3.,.05) var recoil_gain=1.
+@export_range(0.,2.,.05) var shake_gain=1.
+@export_range(0.,.1,.0001) var hip_spread=.017
+@export_range(0.,.05,.0001) var sight_spread=.001
+
+@export_group("Action")
+@export_range(1,100,1) var capacity=5
+@export_range(.08,3.,.01) var interval=.91
+@export var manual_action=true
+@export var eject_brass=true
+@export var automatic=false
+@export var single_load=true
+@export_range(.1,6.,.01) var reload_first=.66
+@export_range(.1,4.,.01) var reload_next=.56
+@export_range(30.,1500.,1.) var projectile_speed=315.
+@export_range(0.,200.,1.) var zero_distance=34.
+@export_range(0.,2.,.01) var penetration=1.
+
+@export_group("Sound")
+@export var report:AudioStream=preload("res://weapons/crack.wav")
+@export var low_end:AudioStream=preload("res://weapons/body.wav")
+@export var reflection:AudioStream=preload("res://weapons/echo.wav")
+@export var mechanism:AudioStream=preload("res://bolt.wav")
+@export_range(-24.,6.,.5) var volume_db=0.
+@export_range(.5,1.5,.01) var pitch_scale=1.
+@export_range(0.,250.,1.) var noise_radius=113.
+
+func inertia()->float:
+	return sqrt(clampf(weight_kg,.5,18.)/3.7)
+func ads_time()->float:
+	return clampf(.275*inertia()/maxf(.3,handling),.11,.9)
+func draw_time()->float:
+	return clampf(.41*inertia()/maxf(.3,handling),.18,1.25)
+func impulse()->float:
+	return clampf(power/pow(inertia(),1.34),.1,2.65)
+func report_pitch()->float:
+	return clampf(pitch_scale*pow(power,-.125)*pow(inertia(),-.14),.56,1.6)
+func loudness()->float:
+	return volume_db+clampf(linear_to_db(sqrt(power)),-9.,3.)
+## Game mass in grams per projectile, including each separate pellet.
+@export_range(.1,150.,.1) var projectile_grams=10.
+@export_range(0.,.02,.0001) var drag_per_metre=.0012
+func delivered_impulse(speed,metres,transfer):
+	return projectile_grams*.001*speed*exp(-drag_per_metre*metres)*clampf(transfer,0.,1.)
+func audible_range()->float:
+	return noise_radius*sqrt(power)
+func fresh_ammo()->int:
+	return maxi(1,capacity)
+
+@export_group("Optics and ammunition")
+@export var scoped=false
+@export_range(1,16,1) var projectiles=1
+@export_range(0.,.16,.001) var cone=.0
+@export_range(.01,1.,.01) var pellet_power=1.
+@export var break_action=false
+@export var closure:AudioStream
+@export_range(.3,2.,.01) var brass_size=1.

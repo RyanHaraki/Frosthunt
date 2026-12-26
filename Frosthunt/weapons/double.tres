@@ -1,0 +1,52 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://double.glb" id="2"]
+[ext_resource type="PackedScene" path="res://double_held.glb" id="3"]
+[ext_resource type="AudioStream" path="res://weapons/double_report.wav" id="4"]
+[ext_resource type="AudioStream" path="res://weapons/double_low.wav" id="5"]
+[ext_resource type="AudioStream" path="res://weapons/double_tail.wav" id="6"]
+[ext_resource type="AudioStream" path="res://weapons/hinge.wav" id="7"]
+[ext_resource type="AudioStream" path="res://weapons/snap.wav" id="8"]
+
+[resource]
+script = ExtResource("1")
+title = "Double 12G"
+view_model = ExtResource("2")
+world_model = ExtResource("3")
+model_scale = 0.85
+rest_position = Vector3(0.181,-0.162,-0.263)
+rest_rotation = Vector3(0.057,-0.148,0)
+sight_position = Vector3(0,-0.06,-0.218)
+muzzle = Vector3(0,0.026,-1.018)
+ejection_port = Vector3(0,0.049,-0.289)
+action_node = NodePath("Barrels")
+action_travel = Vector3(0,0,0)
+action_rotation = Vector3(-0.49,0,0)
+weight_kg = 3.15
+projectile_grams = 3.6
+drag_per_metre = 0.009
+power = 1.32
+handling = 1.14
+aim_fov = 54.
+recoil_gain = 1.05
+shake_gain = 0.98
+capacity = 2
+interval = 0.29
+manual_action = false
+eject_brass = false
+single_load = false
+reload_first = 1.87
+projectile_speed = 344.
+projectiles = 9
+cone = 0.048
+pellet_power = 0.14
+penetration = 1.05
+break_action = true
+report = ExtResource("4")
+low_end = ExtResource("5")
+reflection = ExtResource("6")
+mechanism = ExtResource("7")
+closure = ExtResource("8")
+volume_db = -1.5
+

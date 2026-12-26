@@ -1,0 +1,10 @@
+.DS_Store
+.godot/
+*.blend[0-9]*
+*.app/
+*.exe
+*.zip
+*.pck
+*.dmg
+*.tmp
+export_credentials.cfg
