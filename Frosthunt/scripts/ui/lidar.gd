@@ -131,7 +131,7 @@ func dismiss():
 
 func advance(game,live,dt):
 	if age>=LIFE and lift<=0. and not held:return
-	if not live or game.gear==2 or origin.distance_to(game.pos)>24.:
+	if not live or origin.distance_to(game.pos)>24.:
 		held=false
 		age=LIFE
 	age=minf(LIFE,age+dt)
@@ -147,7 +147,8 @@ func advance(game,live,dt):
 	if age>=LIFE:visible_hits.clear()
 	var sweep=Vector4(origin.x,origin.z,radius,reveal)
 	var intensity=smoothstep(.09,.32,age)*(1.-smoothstep(SWEEP+.18,SWEEP+.95,age))
-	cloud.visible=live and not dismissed and intensity>0.
+	# The pulse belongs to the world even when the handheld is stowed.
+	cloud.visible=live and intensity>0.
 	if cloud.visible:
 		var mat=cloud.material_override
 		mat.set_shader_parameter("radius",radius)

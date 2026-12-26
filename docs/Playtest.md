@@ -1,6 +1,6 @@
-# Frosthunt 41 · Frostpine Valley
+# Frosthunt 42 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-41.app on Mac or Frosthunt-41.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-42.app on Mac or Frosthunt-42.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -100,7 +100,7 @@ Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all dire
 
 Hold **T** to study the last scan. The top of the dial points forward. The amber fan shows the estimated direction of travel. Each bar represents one matching footprint, up to three. One print gives a wide estimate. Two or three matching prints narrow it. The scanner starts with the closest print. At a crossing, check the age and size of the prints before you follow them.
 
-The scanner only reads tracks. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early.
+The scanner only reads tracks. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
 
 ## Follow a trail
 
@@ -190,7 +190,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 41 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 42 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

@@ -43,8 +43,19 @@ func _process(_dt):
 	scanner.advance(self,true,.1)
 	if not scanner.cloud.visible:errors.append("missing wave")
 	scanner.dismiss()
-	scanner.advance(self,true,.01)
-	if scanner.cloud.visible:errors.append("wave after dismissal")
+	var before=scanner.cloud.material_override.get_shader_parameter("radius")
+	scanner.advance(self,true,.3)
+	if scanner.visible or not scanner.cloud.visible:errors.append("stowed scanner")
+	if scanner.cloud.material_override.get_shader_parameter("radius")<=before:errors.append("frozen wave")
+	gear=2
+	scanner.advance(self,true,1.8)
+	if not scanner.cloud.visible or scanner.samples!=1:errors.append("distant print with binoculars")
+	gear=1
+	scanner.advance(self,true,1.)
+	if scanner.visible or scanner.cloud.visible:errors.append("wave failed to fade")
+	if scanner.visible_hits.is_empty():errors.append("early highlight fade")
+	scanner.advance(self,true,3.)
+	if not scanner.visible_hits.is_empty():errors.append("stale highlights")
 	scanner.age=.1
 	scanner.held=true
 	scanner.advance(self,false,.1)
