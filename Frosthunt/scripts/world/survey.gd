@@ -1,0 +1,59 @@
+extends RefCounted
+# Reconstruct one walk before the hunt. Only the host selects routes.
+# The shared survey is never updated from a moving animal.
+var points=PackedVector3Array()
+var prints=PackedFloat32Array()
+var rng=RandomNumberGenerator.new()
+
+func build(pack,land,reader,feeding):
+	rng.randomize()
+	for d in pack:
+		var path=route(d,land)
+		# A spawn on an isolated ledge has no usable back trail. Start
+		# that animal at its validated feeding site and reconstruct there.
+		if path.size()<7:
+			d.p=feeding[d.id]
+			d.home=d.p
+			d.goal=d.p
+			d.waypoint=d.p
+			path=route(d,land)
+		points.append(path[-1])
+		prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF]))
+		# The last point holds the ribs. Alternate feet heading away from them.
+		for i in range(path.size()-2,0,-1):
+			var p=path[i]
+			var dir=path[i-1]-p
+			var yaw=atan2(-dir.x,-dir.z)
+			var side=i%2
+			var flags=side|(reader.soil(land,p)<<4)
+			var size=.39+.085*float((d.id*17+3)%24)/23.
+			prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF]))
+
+func route(d,land):
+	var best=[]
+	var score=-INF
+	var spin=rng.randf()*TAU
+	for attempt in 36:
+		var dir=Vector3.FORWARD.rotated(Vector3.UP,spin+attempt*2.4)
+		var side=dir.cross(Vector3.UP)
+		var path=[d.p]
+		var bend=rng.randf_range(-4.,4.)
+		var offset=0.
+		for i in range(1,35):
+			offset+=rng.randf_range(2.6,3.6)
+			var p=d.p+dir*offset+side*(bend*sin(offset*.067)+(.19 if i%2 else -.19))
+			if maxf(absf(p.x),absf(p.z))>1940.:break
+			p=land.walk(p)
+			if p.y<20.3 or not land.accessible(p) or p.distance_to(path[-1])>5.5:break
+			path.append(p)
+			if i<6:continue
+			var gap=110.
+			for other in points:gap=minf(gap,p.distance_to(other))
+			var value=minf(85.,offset)+gap*.6-minf(20.,land.gradient(p).length()*45.)
+			if value<=score:continue
+			if land.hidden(p) or land.hidden(path[-2]):value-=34.
+			if value>score:
+				best=path.duplicate()
+				score=value
+			if score>142.:return best
+	return best

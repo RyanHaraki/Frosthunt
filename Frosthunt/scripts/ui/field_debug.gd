@@ -190,6 +190,7 @@ func field(d,dist):
 	m.set_shader_parameter("rush",game.CLOSE_SPRINT if noise>25. and not low else 0.)
 	m.set_shader_parameter("fleeing",d.hunt.mode=="escape")
 	m.set_shader_parameter("target",1.04 if low else 1.67)
+	m.set_shader_parameter("hiding",low and noise<=0.)
 	m.set_shader_parameter("audio_radii",Vector4(game.audible_steps(4.),game.audible_steps(18.),game.SPRINT_HEARING,step_radius()) if flags[1] else Vector4.ZERO)
 	m.set_shader_parameter("shot",report)
 func xray(d,dist):

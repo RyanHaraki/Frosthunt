@@ -582,12 +582,15 @@ func beast(i):
 		if j<22 and feed.is_finite() and absf(p.y-feed.y)>24.:continue
 		if p.y>20.34 and valley.accessible(p) and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
 	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
-var survey_points=PackedVector3Array()
+var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
-func initial_survey(points:PackedVector3Array):
-	if survey_points.is_empty() and points.size()==pack.size():
-		survey_points=points
-		sightings.load_survey(points)
+func initial_survey(points:PackedVector3Array,prints:PackedFloat32Array):
+	if not trails.survey_marks.is_empty() or points.size()!=pack.size():return
+	survey.points=points
+	survey.prints=prints
+	sightings.load_survey(points)
+	trails.load_survey(prints)
+	territories.place_remains(points)
 func start(mode):
 	if playing:return
 	if mode!=0:
@@ -604,7 +607,8 @@ func start(mode):
 			info.text="Connecting…"
 			return
 	pack[0]=beast(0)
-	initial_survey(sightings.survey(pack,valley))
+	survey.build(pack,valley,tracking,territories.feeding)
+	initial_survey(survey.points,survey.prints)
 	connected(1)
 	begin()
 func connected(id):
@@ -612,7 +616,7 @@ func connected(id):
 		players[id]={p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
-			initial_survey.rpc_id(id,survey_points)
+			initial_survey.rpc_id(id,survey.points,survey.prints)
 			send_history(id)
 			for body in remains:
 				var pose={}
@@ -892,10 +896,14 @@ func raptor_contact(at,kind,level,take,rate):
 	sound.finished.connect(sound.queue_free)
 	sound.play()
 
-func in_tall_grass(pt):
+# Prefer the leaf recording where fern fans overlap the grass.
+func brush_at(pt,radius):
+	var clip=-1
 	for b in valley.cover_near(pt):
-		if b.distance_squared_to(pt)<=1.96 and not valley.fern_sites.has(b):return true
-	return false
+		if b.distance_squared_to(pt)>radius*radius:continue
+		if valley.fern_sites.has(b):return 3
+		clip=0
+	return clip
 
 func raptor_surface(d,before):
 	if d.hp<=0 or d.lunge>0. or d.speed<.12:return -1
@@ -912,14 +920,17 @@ func raptor_surface(d,before):
 	var item=debris.contact(before,d.p)
 	var at=d.p+UP*.58
 	var kind=2
+	var leaves=false
 	if item!=null:
 		kind=item.kind
 		at=item.at+UP*.12
 		d.brush_time=elapsed+.34
 	else:
-		if not in_tall_grass(Vector2(d.p.x,d.p.z)):
+		var brush=brush_at(Vector2(d.p.x,d.p.z),1.7)
+		if brush<0:
 			d.brush_stride=0.
 			return -1
+		leaves=brush==3
 		d.brush_stride=d.get("brush_stride",0.)-stride
 		var faster=level>d.get("brush_level",-1) and elapsed>=d.get("brush_last",-1.)+.25
 		if not faster and (d.brush_stride>0. or elapsed<d.get("brush_time",0.)):return -1
@@ -929,7 +940,7 @@ func raptor_surface(d,before):
 	d.brush_last=elapsed
 	d.brush_take=(d.get("brush_take",0)+cue_rng.randi_range(1,2))%3
 	var rate=cue_rng.randf_range(.91,1.05)*([.9,1.,1.13][level] if kind!=1 else 1.45)
-	raptor_contact.rpc(at,kind,level,d.brush_take,rate)
+	raptor_contact.rpc(at,kind,level,3 if leaves else d.brush_take,rate)
 	d.hunt.voice_gap=maxf(d.hunt.voice_gap,.65)
 	return kind
 
@@ -1348,7 +1359,7 @@ const GRASS_EXTRA=[.4,4.,16.]
 func record_contact(u,origin,level,extra,duration=.18):
 	u.crunch={origin=origin,reach=audible_steps(u.noise)+extra[level],until=elapsed+duration,level=level,life=u.life}
 
-const GRASS_CLIPS=[preload("res://audio/movement/grass0.wav"),preload("res://audio/movement/grass1.wav"),preload("res://audio/movement/grass2.wav")]
+const GRASS_CLIPS=[preload("res://audio/movement/grass0.wav"),preload("res://audio/movement/grass1.wav"),preload("res://audio/movement/grass2.wav"),preload("res://audio/movement/leaves.wav")]
 @rpc("authority","call_local","unreliable")
 func grass_sound(id,where,level,variant):
 	var own=id==multiplayer.get_unique_id()
@@ -1361,7 +1372,8 @@ func check_grass(id,u,before):
 	var pt=Vector2(u.p.x,u.p.z)
 	var step_len=pt.distance_to(Vector2(before.x,before.z))
 	if step_len<.001:return
-	if in_tall_grass(pt):
+	var brush=brush_at(pt,1.4)
+	if brush>=0:
 		u.grass_stride=u.get("grass_stride",0.)-step_len
 		if u.grass_stride<=0. and elapsed>=u.get("grass_time",0.):
 			var level=0 if u.low else (2 if u.noise>25. else 1)
@@ -1370,7 +1382,7 @@ func check_grass(id,u,before):
 			u.grass_clip=(u.get("grass_clip",0)+cue_rng.randi_range(1,2))%3
 			# Allow two 10 Hz hearing checks even for a faint crouched rustle.
 			record_contact(u,u.p,level,GRASS_EXTRA,.21)
-			grass_sound.rpc(id,u.p,level,u.grass_clip)
+			grass_sound.rpc(id,u.p,level,3 if brush==3 else u.grass_clip)
 		return
 	u.grass_stride=0.
 
@@ -1464,7 +1476,10 @@ func senses_at(d,p,low,noise,aware,fleeing):
 	if seen:
 		var head=sight_eye(d)
 		if valley.clear_line(eye,head):
-			visibility=1. if dist<=5. else valley.foliage_visibility(eye,head)
+			visibility=valley.foliage_visibility(eye,head)
+			if visibility>0. and low and noise<=0.:
+				visibility*=1.-valley.enclosing_cover(eye)
+				if visibility<=.12:visibility=0.
 	return [visibility>0.,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach,visibility]
 
 func sense(d):

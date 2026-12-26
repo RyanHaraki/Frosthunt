@@ -514,6 +514,19 @@ func hidden(p):
 	for b in cover_near(pt):
 		if pt.distance_squared_to(b)<2.6:return true
 	return false
+# Short rays can miss the enclosing leaves when a raptor passes beside
+# a crouched hunter. Measure the cover around the eyes independently.
+func enclosing_cover(eye):
+	var pt=Vector2(eye.x,eye.z)
+	var density=0.
+	for bush in cover_near(pt):
+		var gap=pt.distance_squared_to(bush)
+		if gap>=COVER_RADIUS*COVER_RADIUS:continue
+		var depth=h(bush.x,bush.y)+canopy[bush]-eye.y
+		density+=(1.-smoothstep(.65,COVER_RADIUS,sqrt(gap)))*smoothstep(.18,.62,depth)
+		if density>=1.:return 1.
+	return density
+
 func screened(a,b):
 	return foliage_visibility(a,b)<=0.
 

@@ -1,0 +1,48 @@
+var checked=false
+func _process(_dt):
+	if not playing or checked:return
+	checked=true
+	var errors=[]
+	if survey.points.size()!=24:errors.append("site count")
+	var index=-1
+	var last=Vector3.ZERO
+	var count=0
+	for j in range(0,survey.prints.size(),trails.STRIDE):
+		var e=survey.prints.slice(j,j+trails.STRIDE)
+		var p=valley.ground(e[0],e[1])
+		if not valley.accessible(p) or p.y<=20.02:errors.append("unsafe")
+		if e[4]==2.:
+			if index>=0 and count<5:errors.append("short trail")
+			index+=1
+			count=0
+			if p.distance_to(survey.points[index])>.1:errors.append("site")
+			trails.refresh(p,elapsed+600.)
+			if tracking.local_marks.is_empty():errors.append("expired")
+		else:
+			count+=1
+			if last.distance_to(p)>5.6:errors.append("gap")
+			if count<=5 and p.distance_to(survey.points[index])>50.:errors.append("far")
+			if tracking.describe(e,elapsed)[0]!="Old":errors.append("age")
+			if j+7<survey.prints.size() and survey.prints[j+11]==0.:
+				var next=Vector3(survey.prints[j+7],p.y,survey.prints[j+8])
+				if p.direction_to(next).dot(Vector3.FORWARD.rotated(UP,e[2]))<.99:errors.append("bearing")
+		last=p
+	if index!=23 or count<5:errors.append("missing trail")
+	var tested=false
+	valley.brush(Vector2i(-8,-4))
+	for b in valley.fern_sites:
+		var p=valley.ground(b.x,b.y)
+		var before=p+Vector3.LEFT*.08
+		if debris.contact(before,p)!=null:continue
+		var d=beast(0)
+		d.p=p
+		d.speed=1.38
+		players[1].p=p+Vector3.RIGHT*5.
+		if brush_at(b,1.7)!=3 or raptor_surface(d,before)!=2:errors.append("fern")
+		if raptor_surface(d,before)!=-1 or raptor_surface(d,p)!=-1:errors.append("repeat")
+		if not (brush_mix(2,0,5.)<brush_mix(2,1,5.) and brush_mix(2,1,5.)<brush_mix(2,2,5.)):errors.append("gain")
+		tested=true
+		break
+	if not tested:errors.append("no ferns")
+	print("sites ",index+1," signs ",survey.prints.size()/7," errors ",errors.slice(0,5))
+	get_tree().quit(0 if errors.is_empty() else 1)

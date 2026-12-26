@@ -12,6 +12,7 @@ uniform float shot;
 uniform float target;
 uniform float rush;
 uniform bool fleeing;
+uniform bool hiding;
 varying vec3 delta;
 varying vec2 from_eye;
 varying float clear;
@@ -57,10 +58,21 @@ void vertex(){
      vec2 tops=textureLod(obstacles,grid(pt.xz),0.).rg;
      if(tops.x>0. && pt.y<tops.x){clear=0.;break;}
      // Approximate the CPU chord integral on the debug obstacle grid.
-     if(dist>5. && tops.y>pt.y){
+     if(tops.y>pt.y){
       clear-=length(step_v.xz)*.25*.22*mix(.3,1.,smoothstep(0.,.55,tops.y-pt.y));
       if(clear<=.12){clear=0.;break;}
      }
+    }
+    if(hiding && clear>0.){
+     // Estimate surrounding cover on the same coarse grid as the field.
+     float depth=0.;
+     for(int i=0;i<4;i++){
+      vec2 side=vec2(cos(float(i)*1.5707963),sin(float(i)*1.5707963));
+      float top=textureLod(obstacles,grid(origin.xz+side*.8),0.).g;
+      depth+=.25*smoothstep(.18,.62,top-origin.y);
+     }
+     clear*=1.-depth;
+     if(clear<=.12)clear=0.;
     }
    }
   }

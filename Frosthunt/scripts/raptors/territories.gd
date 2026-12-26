@@ -63,6 +63,15 @@ func ribs():
 				a=b
 	bone(st,Vector3(.12,.05,-.42),Vector3(.95,.04,-.68),.042)
 	bone(st,Vector3(-.17,.04,.51),Vector3(-.84,.04,.42),.036)
+	# Knuckles along the spine, a broken pelvis and a tapered jaw.
+	for i in 12:
+		var x=-.84+.13*i
+		bone(st,Vector3(x,.08,0),Vector3(x-.04,.17,0),.045)
+	for side in [-1,1]:
+		bone(st,Vector3(-.79,.08,0),Vector3(-.97,.13,.2*side),.072)
+		bone(st,Vector3(.74,.1,0),Vector3(.9,.21,.13*side),.086)
+		bone(st,Vector3(.9,.21,.13*side),Vector3(1.26,.085,.055*side),.064)
+		bone(st,Vector3(.83,.045,.1*side),Vector3(1.27,.04,.055*side),.036)
 	st.generate_normals()
 	return st.commit()
 
@@ -177,3 +186,30 @@ func waypoint(d,site,distance):
 			best=score
 			result=p
 	return result
+
+# Leftovers at the start of a survey trail are scenery, not hunter kills.
+func place_remains(points):
+	var skeleton=ribs()
+	var scraps=SphereMesh.new()
+	scraps.radial_segments=8
+	scraps.rings=4
+	scraps.material=StandardMaterial3D.new()
+	scraps.material.albedo_color=Color("622f24")
+	scraps.material.roughness=.87
+	for i in points.size():
+		var p=points[i]
+		var remains=MeshInstance3D.new()
+		remains.mesh=skeleton
+		remains.visibility_range_end=68.
+		var g=land.gradient(p)
+		var normal=Vector3(-g.x,1.,-g.y).normalized()
+		remains.transform=Transform3D(Basis(Quaternion(Vector3.UP,normal))*Basis(Vector3.UP,i*2.4),p)
+		land.add_child(remains)
+		for j in 4:
+			var meat=MeshInstance3D.new()
+			meat.mesh=scraps
+			meat.visibility_range_end=45.
+			meat.scale=Vector3(.48-.068*j,.24-.035*j,.42-.042*j)
+			meat.position=Vector3(-.64+j*.41,.055,.12*sin(j*4.+i))
+			meat.rotation.y=.43*j
+			remains.add_child(meat)

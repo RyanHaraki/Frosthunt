@@ -5,6 +5,16 @@ const LIFE=210.
 const LIMIT=12288
 const STRIDE=7
 var history=[]
+# Static pre-hunt impressions use -INF for age and never enter the live
+# history queue. Index by tile so ordinary refreshes skip distant tracks.
+var survey_marks={}
+func load_survey(data):
+	for i in range(0,data.size(),STRIDE):
+		var e=data.slice(i,i+STRIDE)
+		var tile=land.tile(Vector3(e[0],0.,e[1]))
+		if not survey_marks.has(tile):survey_marks[tile]=[]
+		survey_marks[tile].append(e)
+
 var first=0
 var pending=PackedFloat32Array()
 var rng=RandomNumberGenerator.new()
@@ -97,11 +107,16 @@ func refresh(pos,now):
 		if absf(e[0]-pos.x)>46. or absf(e[1]-pos.z)>46.:continue
 		if e[4]==3. and now-e[6]>46.:continue
 		nearby.append(e)
+	var tile=land.tile(pos)
+	for x in range(tile.x-1,tile.x+2):
+		for z in range(tile.y-1,tile.y+2):
+			for e in survey_marks.get(Vector2i(x,z),[]):
+				if absf(e[0]-pos.x)<=46. and absf(e[1]-pos.z)<=46.:nearby.append(e)
 	sign_reader.rebuild(land,pos,nearby,now)
 	if nearby.size()>multimesh.instance_count:multimesh.instance_count=nearest_po2(nearby.size())
 	for e in nearby:
 		var p=land.ground(e[0],e[1])
-		var age=now-e[6]
+		var age=now-e[6] if is_finite(e[6]) else 115.
 		var basis=Basis(Vector3.UP,e[2]).scaled(Vector3(e[3],1.,e[3]))
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
 		var variant=e[5]/63. if e[4]==0. else e[5]

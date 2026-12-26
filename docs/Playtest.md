@@ -1,6 +1,6 @@
-# Frosthunt 36 · Frostpine Valley
+# Frosthunt 37 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-36.app on Mac or Frosthunt-36.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-37.app on Mac or Frosthunt-37.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -81,7 +81,7 @@ The shaded areas sample terrain and cover. Narrow obstacles can differ from the 
 
 ## Find a raptor
 
-Press M to open the map. North is up. The gold dot marks your position. The arrow on the 160 m ring shows your heading. Blue dots mark friends. Each solid red dot marks a search area. The dot starts 60 to 150 m from the raptor’s starting position. All hunters get the same 24 estimates. The hunt continues with the map open.
+Press M to open the map. North is up. The gold dot marks your position. The arrow on the 160 m ring shows your heading. Blue dots mark friends. Each solid red dot marks a search area. Look for stripped ribs at the dot. Follow the line of old prints from the remains toward the raptor’s starting position. These prints stay for the entire hunt. They do not update as the animal moves. Look for fresher tracks along the way. All hunters get the same 24 estimates. The hunt continues with the map open.
 
 Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
 
@@ -99,7 +99,7 @@ Look down at a three-toed print within 3 m. Hold **E** to crouch and inspect it.
 
 Press **T** while holding **E** to save the direction of travel. Release **E** and follow the blue compass mark. Turn until it lines up with the gold pointer. Press **T** again to clear it. You can also save a new print over the old bearing.
 
-Each print records the gait, print size and blood at the time of contact. The angle varies slightly with each foot. Use the long toe to check the heading. Fresh prints are less than 35 seconds old. Recent prints are 35 to 105 seconds old. Old prints fade away after about 3½ minutes.
+Each print records the gait, print size and blood at the time of contact. The angle varies slightly with each foot. Use the long toe to check the heading. Fresh prints are less than 35 seconds old. Recent prints are 35 to 105 seconds old. Ordinary prints fade after about 3½ minutes. The old prints from the survey sites remain.
 
 Look for clearer prints in mud or snow when you lose a trail on rock. Running animals leave wider gaps. Stalking animals leave closer prints and disturb less vegetation. Bent grass, damaged ferns and torn leaves give you about 46 seconds to follow a crossing.
 
@@ -111,13 +111,13 @@ Look for old bones at feeding sites. Check nearby cover before you approach. Hun
 
 Follow the three-toed prints in the direction of the long middle toe. Look for dark red drops beside the prints. Gaps of several metres are normal. Larger, closer drops indicate heavier bleeding. Minor wounds can stop bleeding. Tracks fade over 3½ minutes and stop at water. All hunters share the trail.
 
-Listen for a rustle in tall grass, a twig snap or a loose stone. Raptors make these sounds when they cross the same ground objects as hunters. A stalk is quiet. A run is louder and carries farther. Follow the direction of the sound. A raptor can give a low grunt or rustle leaves while it waits. Sounds get quieter with distance. A stalking animal can crouch under ferns or lean around a tree. Look toward a stalking raptor through leaves. It can crouch in place or retreat into nearby brush. If you keep watching an exposed raptor, it can rush you.
+Listen for a rustle in tall grass or broad ferns, a twig snap or a loose stone. Raptors make these sounds when they cross the same ground objects as hunters. Raptors brush against leaves with their shoulders. A stalk is quiet. A run is louder and carries farther. Follow the direction of the sound. A raptor can give a low grunt or rustle leaves while it waits. Sounds get quieter with distance. A stalking animal can crouch under ferns or lean around a tree. Look toward a stalking raptor through leaves. It can crouch in place or retreat into nearby brush. If you keep watching an exposed raptor, it can rush you.
 
 ## Avoid detection
 
 Watch the head when you move across the edge of a raptor’s view. It turns toward visible movement before it identifies you. If you disappear behind cover, it looks briefly at the last visible point. During a sideways stalk, the raptor can turn its head up to 98 degrees toward visible prey. The sight cone follows the head. In the debug radar, the amber line shows the head direction. The shorter red line shows the body direction.
 
-A calm raptor checks for hunters ten times per second. Its normal field of view spans about 143 degrees on level ground. Within 3.5 m it checks all directions. Trees, rocks and terrain can block sight. Tall grass and ferns can block the line between your eyes and the raptor’s head. Beyond 5 m, the game measures how far the sight line passes through grass and ferns. A thin edge or the tips slow recognition slightly. The dense centre slows it more. Several clumps can block sight completely. At PARTIAL 50%, initial recognition takes about twice as long. A raptor can still follow you through partial cover after it identifies you. Dense cover can break contact. Sprinting can still reveal your position by sound. You also need more time to mark a partly hidden raptor on the map. Within 5 m, the raptor ignores grass and ferns. Solid obstacles still block sight. Standing near a bush does not reduce sight range on its own.
+A calm raptor checks for hunters ten times per second. Its normal field of view spans about 143 degrees on level ground. Within 3.5 m it checks all directions. Trees, rocks and terrain can block sight. Tall grass and ferns can block the line between your eyes and the raptor’s head. At all distances, the game measures how far the sight line passes through grass and ferns. A thin edge or the tips slow recognition slightly. The dense centre slows it more. Several clumps can block sight completely. At PARTIAL 50%, initial recognition takes about twice as long. A raptor can still follow you through partial cover after it identifies you. Dense cover can break contact. Sprinting can still reveal your position by sound. You also need more time to mark a partly hidden raptor on the map. Crouch and stay still in the centre of dense grass to let a raptor pass. This does not erase a previous sighting or sound. Solid obstacles still block sight. Standing near a bush does not reduce sight range on its own.
 
 A calm raptor can spot you at the same distance as your map sighting limit. This varies from 92 m in thick mist to 128 m in clear air. The central 60 degrees give the fastest recognition. At 125 m, a calm raptor facing a stationary, standing hunter needs about 1.3 seconds. At 67 degrees off centre, it needs about 3 seconds if it holds its heading. Actual times vary as the raptor turns. Crouching slows recognition. Movement speeds it up.
 
@@ -179,7 +179,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 36 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 37 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

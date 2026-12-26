@@ -2,28 +2,6 @@ extends RefCounted
 # Local to the hunter. The map gets value copies, never pack references.
 var pins={}
 var estimates={}
-# Create a single survey for the whole hunt. Do not sample moving animals
-# when opening the map, travelling, respawning or joining a hunt in progress.
-func survey(pack,land):
-	var rng=RandomNumberGenerator.new()
-	rng.randomize()
-	var points=PackedVector3Array()
-	for d in pack:
-		var best=d.p
-		var best_score=-INF
-		for attempt in 80:
-			var p=d.p+Vector3.FORWARD.rotated(Vector3.UP,rng.randf()*TAU)*rng.randf_range(60.,150.)
-			if maxf(absf(p.x),absf(p.z))>1940.:continue
-			var gap=110.
-			for other in points:gap=minf(gap,Vector2(p.x-other.x,p.z-other.z).length())
-			var score=gap+(20. if land.h(p.x,p.z)>20.35 else 0.)
-			if score>best_score:
-				best_score=score
-				best=p
-			if score>=130.:break
-		points.append(land.ground(best.x,best.z))
-	return points
-
 func load_survey(points):
 	for i in points.size():
 		if not pins.has(i):estimates[i]=points[i]

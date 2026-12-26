@@ -61,6 +61,28 @@ func _process(_dt):
 	if not d.hunt.sound_only:errors.append("hearing")
 	clump(12.,193.)
 	var near=d.p+Vector3.FORWARD*4.
-	if senses_at(d,near,false,0.,false,false)[5]!=1.:errors.append("close")
+	var partial=senses_at(d,near,false,0.,false,false)[5]
+	if partial<=0. or partial>=1.:errors.append("short sight line")
+	# Walk past a hunter one metre to the side, including a rear check.
+	clump(12.,191.85)
+	u.p=Vector3(0,190,12)
+	u.low=true
+	u.noise=0.
+	d=hunter_test()
+	for j in 81:
+		d.p=Vector3(1,190,18.-j*.15)
+		tick+=6
+		sense(d)
+		if d.hunt.quarry or d.look>0. or d.mem>0. or d.traces[1].weight>0.:
+			errors.append(["noticed still hunter",j])
+			break
+	d.p=Vector3(1,190,13.37)
+	if not senses_at(d,u.p,false,0.,false,false)[0]:errors.append("standing")
+	if not senses_at(d,u.p+Vector3.LEFT*2.,true,0.,false,false)[0]:errors.append("outside clump")
+	u.noise=STEP_NOISE[0]
+	for j in 3:
+		tick+=6
+		sense(d)
+	if d.hunt.mode!="search":errors.append("crouch steps")
 	print("recognition ticks (open/tips/deep/crouch/walk/sprint) ",[open,tips,stand,crouch,walk,sprint]," errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

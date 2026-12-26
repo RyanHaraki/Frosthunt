@@ -45,13 +45,13 @@ func update(game,live,dt):
 		reading=null
 	elif reading!=null:
 		var p=game.valley.ground(reading[0],reading[1])
-		if not Input.is_key_pressed(KEY_E) or now-reading[6]>game.trails.LIFE or eye.distance_to(p)>3.5 or axis.dot(eye.direction_to(p))<.72:
+		if not Input.is_key_pressed(KEY_E) or (is_finite(reading[6]) and now-reading[6]>game.trails.LIFE) or eye.distance_to(p)>3.5 or axis.dot(eye.direction_to(p))<.72:
 			reading=null
 	elif axis.y<-.19:
 		var best=.27
 		for e in local_marks:
 			var delta=game.valley.ground(e[0],e[1])-eye
-			if delta.length_squared()>10.24 or delta.dot(axis)<0. or now-e[6]>game.trails.LIFE-5.:continue
+			if delta.length_squared()>10.24 or delta.dot(axis)<0. or (is_finite(e[6]) and now-e[6]>game.trails.LIFE-5.):continue
 			var gap=delta.cross(axis).length()
 			if gap>=best or not game.valley.clear_line(eye,eye+delta+Vector3.UP*.04):continue
 			best=gap
