@@ -28,6 +28,29 @@ func _process(_dt):
 				if p.direction_to(next).dot(Vector3.FORWARD.rotated(UP,e[2]))<.99:errors.append("bearing")
 		last=p
 	if index!=23 or count<5:errors.append("missing trail")
+	if tracking.starts.size()!=24:errors.append("missing carcass targets")
+	for site in survey.points:
+		if not tracking.starts.has(site):continue
+		var mark=tracking.starts[site]
+		var foot=valley.ground(mark[0],mark[1])
+		pos=site+(site-foot).normalized()*1.4
+		cam.position=pos+UP*1.67
+		cam.look_at(site+UP*.22)
+		tracking.update(self,true,1./60.)
+		if tracking.carcass!=mark:
+			errors.append(["target",site])
+			continue
+		tracking.track(pos)
+		var expected=atan2(pos.x-foot.x,pos.z-foot.z)
+		if tracking.first_print!=mark or absf(angle_difference(tracking.bearing,expected))>.001:errors.append("guide")
+		tracking.guide(foot)
+		if tracking.first_print!=null or tracking.bearing!=mark[2]:errors.append("arrival")
+		tracking.carcass=null
+		tracking.track(foot)
+		if tracking.bearing!=null:errors.append("clear")
+		tracking.candidate=mark
+		tracking.track(foot)
+		if tracking.bearing!=mark[2]:errors.append("direct print")
 	var tested=false
 	valley.brush(Vector2i(-8,-4))
 	for b in valley.fern_sites:

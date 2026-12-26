@@ -7,6 +7,10 @@ const POINTS=["N","NE","E","SE","S","SW","W","NW"]
 var candidate=null
 var reading=null
 var bearing=null
+var starts={}
+var carcass=null
+var first_print=null
+var metres=0.
 var blend=0.
 var local_marks=[]
 var imprint=Image.create(128,128,false,Image.FORMAT_RGBA8)
@@ -36,11 +40,39 @@ func heading(angle):
 	var deg=posmod(roundi(-rad_to_deg(angle)),360)
 	return "%03d°  %s" % [deg,POINTS[roundi(deg/45.)%8]]
 
+func guide(pos):
+	if first_print==null:return
+	var delta=Vector2(first_print[0]-pos.x,first_print[1]-pos.z)
+	metres=delta.length()
+	if metres<=1.25:
+		bearing=first_print[2]
+		first_print=null
+	else:
+		bearing=atan2(-delta.x,-delta.y)
+
+func track(pos):
+	var mark=reading if reading!=null else candidate
+	if mark!=null:
+		first_print=null
+		bearing=mark[2]
+		return "Bearing saved   "+heading(bearing)
+	if carcass!=null:
+		first_print=carcass
+		guide(pos)
+		return "Follow the blue compass mark"
+	if bearing!=null:
+		first_print=null
+		bearing=null
+		return "Bearing cleared"
+	return "Look at a red-dot site or print"
+
 func update(game,live,dt):
 	var eye=game.cam.global_position
 	var axis=-game.cam.global_basis.z
 	var now=game.elapsed
 	candidate=null
+	carcass=null
+	guide(game.pos)
 	if not live or game.gear==2 or game.aim>.25 or game.nearest!=null:
 		reading=null
 	elif reading!=null:
@@ -56,6 +88,16 @@ func update(game,live,dt):
 			if gap>=best or not game.valley.clear_line(eye,eye+delta+Vector3.UP*.04):continue
 			best=gap
 			candidate=e
+	if live and reading==null and candidate==null and game.gear!=2 and game.aim<=.25 and game.nearest==null:
+		var closest=INF
+		for site in starts:
+			var target=site+Vector3.UP*.22
+			var delta=target-eye
+			if delta.length_squared()>36. or delta.dot(axis)<=0.:continue
+			var gap=delta.cross(axis).length()
+			if gap>1.25 or gap>=closest or not game.valley.clear_line(eye,target):continue
+			closest=gap
+			carcass=starts[site]
 	blend=move_toward(blend,1. if reading!=null else 0.,dt*4.5)
 
 func rebuild(land,pos,events,now):

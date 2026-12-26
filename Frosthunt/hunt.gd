@@ -755,8 +755,10 @@ func _input(event):
 			tracking.reading=tracking.candidate
 			return
 		if event.keycode==KEY_T:
-			if tracking.reading!=null:tracking.bearing=tracking.reading[2]
-			else:tracking.bearing=null
+			if nearest:overlay.notice="Press E to examine this kill"
+			elif gear==2 or aim>.25:overlay.notice="Lower optics to track"
+			else:overlay.notice=tracking.track(pos)
+			overlay.timeout=elapsed+1.8
 			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			var selected=event.keycode-KEY_1

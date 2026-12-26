@@ -53,6 +53,9 @@ func _draw():
 			draw_circle(pin,3.7,RED,false,1.9,true)
 		draw_circle(you,1.95,GOLD,true,-1,true)
 		return
+	if timeout>game.elapsed:
+		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
+		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
 	if game.gear==2:
 		var ink=Color("111a14e0")
 		for i in range(-8,9):
@@ -77,9 +80,6 @@ func _draw():
 		for i in 4:
 			var d=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
 			draw_line(c+d*7,c+d*15,GOLD,2,true)
-	if timeout>game.elapsed:
-		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
-		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
 
 func instrument(u):
 	var pos=Vector2(84,80)
@@ -133,10 +133,16 @@ func trail_readout():
 	if t.bearing!=null:
 		draw_rect(Rect2(30,144,108,25),Color("151612da"))
 		txt(42,162,t.heading(t.bearing),14,BLUE)
+		if t.first_print!=null:
+			draw_rect(Rect2(30,170,145,25),Color("151612da"))
+			txt(42,188,"First print   %.1f m" % t.metres,14,GOLD)
 	if t.reading==null:
-		if t.candidate!=null:
-			draw_rect(Rect2(537,537,206,33),Color("110f0bdf"))
-			txt(550,559,"Hold E   Inspect print",16,GOLD)
+		if t.candidate!=null or t.carcass!=null:
+			var hint="Hold E   Inspect print     /     T   Set compass" if t.candidate!=null else "T   Track from carcass"
+			if t.carcass!=null and t.first_print==t.carcass:hint="Tracking first print"
+			var width=ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30.
+			draw_rect(Rect2(640-width*.5,537,width,33),Color("110f0bdf"))
+			txt(655-width*.5,559,hint,16,GOLD)
 		return
 	var e=t.reading
 	var details=t.describe(e,game.elapsed)

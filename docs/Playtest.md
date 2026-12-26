@@ -1,6 +1,6 @@
-# Frosthunt 38 · Frostpine Valley
+# Frosthunt 39 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-38.app on Mac or Frosthunt-38.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-39.app on Mac or Frosthunt-39.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -54,7 +54,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | N | Open or close raptor debug controls |
 | Left click on map | Travel to a location |
 | Hold E | Crouch and inspect a print under the centre of the screen |
-| T | Save the print bearing during inspection or clear it after inspection |
+| T | Track from survey remains, save a print heading or clear the compass away from clues |
 | E | Examine a nearby carcass |
 | Tab | Hold to see scores |
 | Esc | Close the map or release the mouse |
@@ -97,7 +97,9 @@ Try the western jungle for cover. Dense pockets of young palms and broad ferns i
 
 Look down at a three-toed print within 3 m. Hold **E** to crouch and inspect it. The hunt continues during inspection. A nearby carcass takes priority.
 
-Press **T** while holding **E** to save the direction of travel. Release **E** and follow the blue compass mark. Turn until it lines up with the gold pointer. Press **T** again to clear it. You can also save a new print over the old bearing.
+Look at the stripped carcass at a solid red dot from within 6 m. Press **T** when the prompt appears. Align the blue compass mark with the gold pointer. The distance under the compass leads to the first print. Within 1.25 m, the compass switches to that print’s direction of travel.
+
+Press **T** over any footprint to save its heading. You can also do this during inspection. Look away from clues and press **T** to clear the bearing. Use **E** on a raptor you killed. Unmarked feeding bones have no starter trail.
 
 Each print records the gait, print size and blood at the time of contact. The angle varies slightly with each foot. Use the long toe to check the heading. Fresh prints are less than 35 seconds old. Recent prints are 35 to 105 seconds old. Ordinary prints fade after about 3½ minutes. The old prints from the survey sites remain.
 
@@ -179,7 +181,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 38 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 39 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

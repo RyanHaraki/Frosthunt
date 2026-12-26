@@ -11,6 +11,9 @@ var survey_marks={}
 func load_survey(data):
 	for i in range(0,data.size(),STRIDE):
 		var e=data.slice(i,i+STRIDE)
+		# The survey sends each rib site followed by its prints in travel order.
+		if e[4]==2. and i+2*STRIDE<=data.size() and data[i+STRIDE+4]==0.:
+			sign_reader.starts[land.ground(e[0],e[1])]=data.slice(i+STRIDE,i+2*STRIDE)
 		var tile=land.tile(Vector3(e[0],0.,e[1]))
 		if not survey_marks.has(tile):survey_marks[tile]=[]
 		survey_marks[tile].append(e)
