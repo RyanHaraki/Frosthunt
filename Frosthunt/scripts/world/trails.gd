@@ -9,10 +9,12 @@ var first=0
 var pending=PackedFloat32Array()
 var rng=RandomNumberGenerator.new()
 var land
+var sign_reader=preload("res://scripts/world/sign.gd").new()
 var next_update=0.
 var last=Vector3.INF
 func setup(valley):
 	land=valley
+	sign_reader.setup(land)
 	rng.randomize()
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://shaders/traces.gdshader")
@@ -30,9 +32,9 @@ func setup(valley):
 	multimesh.instance_count=512
 	multimesh.visible_instance_count=0
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-func put(p,yaw,size,blood,variant,now):
+func put(p,yaw,size,kind,variant,now):
 	if land.h(p.x,p.z)<20.02:return
-	var event=PackedFloat32Array([p.x,p.z,yaw,size,blood,variant,now])
+	var event=PackedFloat32Array([p.x,p.z,yaw,size,kind,variant,now])
 	history.append(event)
 	pending.append_array(event)
 func foot(d,now):
@@ -42,10 +44,24 @@ func foot(d,now):
 	if d.speed<.34 or d.lunge>0:return
 	if d.p.distance_squared_to(d.last_print)<d.print_gap*d.print_gap:return
 	d.last_print=d.p
-	d.print_gap=rng.randf_range(2.4,5.8)
 	var side=step%2
 	var p=d.p+Vector3(.206 if side else -.206,0.,-.36).rotated(Vector3.UP,d.a)
-	put(p,d.a+(.08 if side else -.08),rng.randf_range(.405,.46),0.,float(side),now)
+	var surface=sign_reader.soil(land,p)
+	var gait=2 if d.speed>=6. else (1 if d.hunt.mode=="stalk" else 0)
+	d.print_gap=rng.randf_range(2.5,4.4)*[1.,.78,1.52][gait]*[1.,.85,1.5,.87][surface]
+	if surface==2 and rng.randf()<.34:return
+	var flags=side|(gait<<1)|(int(d.get("bleeding",false))<<3)|(surface<<4)
+	var size=.39+.085*float((d.id*17+3)%24)/23.
+	put(p,d.a+(.055 if side else -.055),size,0.,float(flags),now)
+
+func disturb(d,now):
+	if d.hp<=0 or d.speed<.34 or d.lunge>0 or d.p.y<20.02:return
+	if d.p.distance_squared_to(d.get("last_bend",Vector3.INF))<1.44:return
+	d.last_bend=d.p
+	if not land.hidden(d.p):return
+	var force=1. if d.speed>6. else (.36 if d.hunt.mode=="stalk" else .63)
+	put(d.p,d.a,rng.randf_range(.69,1.13),3.,force,now)
+
 func bleed_mark(d,rate,side,dt,now):
 	if rate<=.0001:return
 	d.drip+=rate*dt
@@ -79,13 +95,17 @@ func refresh(pos,now):
 	for i in range(history.size()-1,first-1,-1):
 		var e=history[i]
 		if absf(e[0]-pos.x)>46. or absf(e[1]-pos.z)>46.:continue
+		if e[4]==3. and now-e[6]>46.:continue
 		nearby.append(e)
+	sign_reader.rebuild(land,pos,nearby,now)
 	if nearby.size()>multimesh.instance_count:multimesh.instance_count=nearest_po2(nearby.size())
 	for e in nearby:
 		var p=land.ground(e[0],e[1])
 		var age=now-e[6]
 		var basis=Basis(Vector3.UP,e[2]).scaled(Vector3(e[3],1.,e[3]))
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
-		multimesh.set_instance_custom_data(count,Color(e[4],e[5],1.-smoothstep(14.,LIFE,age),1.-smoothstep(LIFE*.8,LIFE,age)))
+		var variant=e[5]/63. if e[4]==0. else e[5]
+		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
+		multimesh.set_instance_custom_data(count,Color(e[4],variant,1.-smoothstep(14.,LIFE,age),fade))
 		count+=1
 	multimesh.visible_instance_count=count

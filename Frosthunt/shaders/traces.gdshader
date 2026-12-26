@@ -29,7 +29,12 @@ void fragment(){
  float rough=.004*sin(117.*p.x)+.004*cos(89.*p.y)+.016*(grit-.5);
  float opacity=1.;
  if(mark.x<.5){
-  if(mark.y>.5)p.x=-p.x;
+  int bits=int(round(mark.y*63.));
+  if((bits&1)==1)p.x=-p.x;
+  int soil=bits>>4;
+  float depth=soil==1?1.25:(soil==2?.52:(soil==3?1.08:.91));
+  depth*=mix(.88,1.1,smoothstep(.39,.475,length(MODEL_MATRIX[0].xyz)));
+  rough*=1.+1.8*(1.-mark.z)+(soil==2?1.7:0.);
   float d=length((p-vec2(.0,.19))*vec2(1.,.79))-.127;
   d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
   d=min(d,toe(p,vec2(.0,.13),vec2(.014,-.431),.078));
@@ -37,7 +42,23 @@ void fragment(){
   d+=rough;
   float rim=smoothstep(-.019,.008,d);
   ALBEDO=mix(vec3(.058,.036,.019),vec3(.39,.33,.23),rim)*(.73+.4*grit);
-  opacity=(1.-smoothstep(-.006,.032,d))*(.39+.22*grit);
+  if(soil==3)ALBEDO=mix(vec3(.14,.19,.22),vec3(.86,.9,.87),rim);
+  if((bits&8)!=0 && d<-.01 && grit>.28)ALBEDO=mix(ALBEDO,vec3(.24,.016,.009),.7*mark.z);
+  opacity=(1.-smoothstep(-.006,.032,d))*(.39+.22*grit)*depth*(.52+.48*mark.z);
+  if(soil==2)opacity*=smoothstep(.15,.55,grit);
+ }else if(mark.x>2.5){
+  // Torn leaflets and a broken stem scattered in the direction of travel.
+  float d=toe(p,vec2(-.16,.21),vec2(.03,-.08),.015);
+  d=min(d,toe(p,vec2(.06,-.11),vec2(.22,-.24),.014));
+  ALBEDO=vec3(.22,.14,.047);
+  for(int j=0;j<6;j++){
+   float k=float(j)+mark.y*8.+MODEL_MATRIX[3].x*.8;
+   vec2 c=vec2(.31*sin(k*4.),.33*cos(k*3.2));
+   vec2 v=vec2(cos(k),sin(k));
+   float leaf=length(vec2(dot(p-c,v)*.34,dot(p-c,vec2(-v.y,v.x))))-.029;
+   if(leaf<d){d=leaf;ALBEDO=mix(vec3(.053,.085,.014),vec3(.26,.31,.069),.5+.5*sin(k));}
+  }
+  opacity=(1.-smoothstep(-.003,.005,d+rough*.32))*.83*mark.y;
  }else{
   float seed=mark.y*17.31;
   float a=atan(p.y,p.x);

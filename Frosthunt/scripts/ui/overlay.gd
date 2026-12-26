@@ -69,6 +69,7 @@ func _draw():
 	var c=Vector2(640,360)
 	if game.players.has(multiplayer.get_unique_id()):
 		instrument(game.players[multiplayer.get_unique_id()])
+		trail_readout()
 	if game.aim>.8 and game.breath<.995:
 		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
 		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
@@ -91,6 +92,12 @@ func instrument(u):
 	draw_colored_polygon(PackedVector2Array([Vector2(0,31),Vector2(-6,0),Vector2(6,0)]),Color("f1e7bb"))
 	draw_circle(Vector2.ZERO,5,Color("4a301a"))
 	draw_circle(Vector2.ZERO,3,Color("d49e4c"))
+	if game.tracking.bearing!=null:
+		draw_set_transform(pos,game.yaw-game.tracking.bearing)
+		draw_arc(Vector2.ZERO,56.,-.5*PI-.21,-.5*PI+.21,12,DARK,7.,true)
+		draw_arc(Vector2.ZERO,56.,-.5*PI-.19,-.5*PI+.19,12,BLUE,4.,true)
+		draw_line(Vector2(0,-50),Vector2(0,-36),DARK,5.,true)
+		draw_line(Vector2(0,-50),Vector2(0,-36),BLUE,2.4,true)
 	draw_set_transform(pos)
 	draw_colored_polygon(PackedVector2Array([Vector2(-6,-56),Vector2(6,-56),Vector2(0,-44)]),Color("f9be61"))
 	draw_set_transform(Vector2.ZERO)
@@ -120,3 +127,26 @@ func instrument(u):
 		if j<u.ammo:draw_rect(Rect2(x+2,656,2,17),cream)
 	txt(286,657,"KILLS   %d" % u.score,14,cream)
 	txt(286,676,"M   MAP",13,Color("d1ac69"))
+
+func trail_readout():
+	var t=game.tracking
+	if t.bearing!=null:
+		draw_rect(Rect2(30,144,108,25),Color("151612da"))
+		txt(42,162,t.heading(t.bearing),14,BLUE)
+	if t.reading==null:
+		if t.candidate!=null:
+			draw_rect(Rect2(537,537,206,33),Color("110f0bdf"))
+			txt(550,559,"Hold E   Inspect print",16,GOLD)
+		return
+	var e=t.reading
+	var details=t.describe(e,game.elapsed)
+	var panel=Rect2(428,539,424,133)
+	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.57,.55,.48,.97))
+	draw_rect(panel,Color("211b0f"),false,3.)
+	draw_rect(panel.grow(-3),Color("ad9158"),false,1.)
+	txt(450,570,"UTAHRAPTOR",17,GOLD)
+	txt(716,570,t.heading(e[2]),17,LIGHT)
+	draw_line(Vector2(450,581),Vector2(830,581),Color("8d7952"))
+	txt(450,605,"%s   /   %s   /   %s print   /   %s" % details.slice(0,4),15,Color("f5ebd2"))
+	if details[4]:txt(450,642,"Blood in print",15,Color("f39572"))
+	txt(646,642,"Bearing saved" if t.bearing==e[2] else "T    Set compass",15,BLUE)

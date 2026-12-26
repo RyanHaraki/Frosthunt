@@ -30,6 +30,13 @@ For multiplayer, use the same build on a trusted local network. Select **Host a 
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
 | **Ctrl** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
 
+### Read a trail
+
+| Inspect a print | Find a feeding site |
+| --- | --- |
+| ![A fresh, bloodied print and a saved compass bearing](docs/screenshots/tracking/Footprint-33.png) | ![Old ribs near the lakeshore](docs/screenshots/valley/Feeding-site-33.png) |
+| Hold **E** over a print. Press **T** to save its bearing. Release **E** and follow the blue compass mark. | Check the grass around old bones. A hunting pair can return to the same feeding ground. |
+
 ### Watch a raptor notice you
 
 Press **N**, then **1** to show the sight cone. Move across the edge of its view. Watch the amber line turn with the head while the red line follows the body. Step on a twig behind the raptor. Watch the head turn first and the body follow. Switch on **5** to see where the raptor plans to go.
@@ -64,6 +71,6 @@ godot --headless --path Frosthunt --export-release Mac ../builds/current/Frosthu
 godot --headless --path Frosthunt --export-release Windows ../builds/current/Frosthunt.exe
 ```
 
-## Test vision and hearing
+## Test perception and tracking
 
-Run `python3 tests/run.py` from the repository root. Set the GODOT environment variable to the executable path if needed. The test imports a temporary copy of the project and checks head movement, sight direction, concealment, sound response and tree peeking.
+Run `python3 tests/run.py` from the repository root. Set the GODOT environment variable to the executable path if needed. The test imports a temporary copy of the project and checks head movement, sight direction, concealment, sound response, tree peeking, track history, plant recovery and territories.

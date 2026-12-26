@@ -7,7 +7,8 @@ func phase(speed):
 	return PI*speed/lerpf(.91,4.46,clampf((speed-1.38)/18.42,0.,1.))
 func pose(d,r,base,tilt,bank,valley,clock):
 	var h=d.hunt
-	h.crouch=move_toward(h.crouch,1. if h.posture!=0 else 0.,.15 if h.posture==1 else .085)
+	var feeding=d.activity>=3
+	h.crouch=move_toward(h.crouch,1. if h.posture!=0 or d.activity==1 or feeding else 0.,.15 if h.posture==1 else .085)
 	h.lean=move_toward(h.lean,float(h.posture)*.5 if abs(h.posture)==2 else 0.,.054)
 	var low=smoothstep(0.,1.,h.crouch)
 	var peek=smoothstep(-1.,1.,h.lean)*2.-1.
@@ -19,7 +20,9 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var coil=sin(PI*clampf(d.check/.10,0.,1.)) if d.charge>0 else 0.
 	jump-=snap*.9
 	var bite=clampf((d.cool-.83)/.31,0.,1.)
-	var pitch=tilt-.086*run-.14*bite+.048*jump-.085*snap+.065*coil-.067*clamp(d.stun*15.,0.,1.)
+	var dip=move_toward(d.get("dip",0.),1. if feeding else 0.,.055)
+	d.dip=dip
+	var pitch=tilt-dip*(.43+.1*sin(clock*3.+d.id))-.086*run-.14*bite+.048*jump-.085*snap+.065*coil-.067*clamp(d.stun*15.,0.,1.)
 	r.rotation=Vector3(pitch,d.a,bank)
 	var bounce=(-.028*cos(2.*d.phase-1.4)+.058*run*cos(2.*d.phase+1.2))*stride
 	r.position=base+Vector3.UP*(bounce-.15*d.sneak-.42*low+.08*abs(peek)+.25*jump-.15*coil-.095*run+.014*sin(clock*2.3))
@@ -64,7 +67,7 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	skull.position=core.position+core.basis*Vector3(0,.54,-1.39)
 	skull.rotation.y=h.head_yaw
 	skull.rotation.z=-.12*peek
-	skull.rotation.x=.07*low-pitch*.72-.045*cos(2.*d.phase)*stride+.105*jump-.18*snap-.15*bite
+	skull.rotation.x=-.68*dip+.07*low-pitch*.72-.045*cos(2.*d.phase)*stride+.105*jump-.18*snap-.15*bite
 	# Keep the horizontal bearing exact when the body banks on a slope.
 	var angles=skull.global_rotation
 	angles.y=d.a+h.head_yaw

@@ -391,6 +391,7 @@ func bleed(d,dt):
 		if rate>worst:
 			worst=rate
 			killer=w.owner
+	d.bleeding=flow>.001*dt
 	if flow>0.:trails.bleed_mark(d,flow/dt,weighted_side/flow,dt,elapsed)
 	if d.hp<=0:die(d,killer,"Blood loss")
 func _ready():
@@ -535,7 +536,9 @@ func coat(r,index):
 				m.albedo_color=[Color(.91,.99,.88),Color(.65,.86,.71),Color(1.15,.99,.84),Color(.94,1.12,1.31)][habitat]
 				coats[habitat]=m
 			piece.set_surface_override_material(j,coats[habitat])
+var territories=preload("res://scripts/raptors/territories.gd").new()
 func spawn_pack():
+	territories.setup(valley,DENS)
 	for i in 24:
 		var r=R.instantiate()
 		add_child(r)
@@ -566,12 +569,16 @@ const DENS=[
 	Vector2(-485,-826),Vector2(849,-1512),Vector2(-1535,-144),Vector2(490,437)]
 func beast(i):
 	var anchor=DENS[i]
+	var feed=territories.feeding[i]
+	if feed.is_finite() and (i>=12 or not valley.accessible(valley.ground(anchor.x,anchor.y))):
+		anchor=Vector2(feed.x,feed.z)
 	var p
 	for j in 80:
-		var radius=(16. if i<12 else 117.)+max(0,j-22)*6.
+		var radius=(16. if i<12 else 63.)+max(0,j-22)*6.
 		p=valley.walk(Vector3(anchor.x,0,anchor.y)+Vector3.FORWARD.rotated(UP,randf()*TAU)*randf_range(3,radius))
-		if p.y>20.34 and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
-	return {p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
+		if j<22 and feed.is_finite() and absf(p.y-feed.y)>24.:continue
+		if p.y>20.34 and valley.accessible(p) and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
+	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
 var survey_points=PackedVector3Array()
 @rpc("authority","call_remote","reliable")
 func initial_survey(points:PackedVector3Array):
@@ -737,6 +744,13 @@ func _input(event):
 		if event is InputEventMouseButton and event.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
+		if event.keycode==KEY_E and tracking.candidate!=null and not nearest:
+			tracking.reading=tracking.candidate
+			return
+		if event.keycode==KEY_T:
+			if tracking.reading!=null:tracking.bearing=tracking.reading[2]
+			else:tracking.bearing=null
+			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			var selected=event.keycode-KEY_1
 			if selected<weapons.size():equip(0 if gear==1 and slot==selected else 1,selected)
@@ -754,7 +768,7 @@ func _input(event):
 	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
 var reload_buffer=false
 func request(reload):
-	if pending_gear>=0 or gear!=1 or raised<1.:return
+	if pending_gear>=0 or gear!=1 or raised<1. or tracking.reading!=null:return
 	if reload and bolt_timer>0.:
 		reload_buffer=true
 		return
@@ -918,6 +932,7 @@ func raptor_surface(d,before):
 
 var debris=preload("res://scripts/world/litter.gd").new()
 var trails=preload("res://scripts/world/trails.gd").new()
+var tracking=trails.sign_reader
 @rpc("authority","call_remote","reliable",1)
 func receive_marks(data,host_time):
 	trails.batch(data,host_time,elapsed)
@@ -932,6 +947,7 @@ func send_history(id):
 func record_tracks(d):
 	if d.hp<=0:return
 	trails.foot(d,elapsed)
+	trails.disturb(d,elapsed)
 	var h=d.hunt
 	if h.mode!="stalk" or d.lunge>0:return
 	# Paused stalkers can breathe or shift in brush. Never fake a footfall.
@@ -1266,7 +1282,13 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 		d.check=signal9-2. if signal9>2. else 0.
 		d.charge=absf(signal9)
 		d.hunt.posture=0
-		if signal9>=5.:
+		d.activity=0
+		if signal9>=13.:
+			d.activity=roundi(signal9)-12
+			d.attack=-1
+			d.charge=0.
+			d.check=0.
+		elif signal9>=5.:
 			d.hunt.posture=roundi(signal9)-8
 			d.hunt.mode="stalk"
 			d.attack=-1
@@ -1403,9 +1425,9 @@ func turn_head(d,dt):
 	h.glance_left=maxf(0.,h.glance_left-dt)
 	var run=smoothstep(3.,13.,d.speed)
 	var goal=.11*sin(elapsed*1.57+d.id)*(1.-run)
-	var tracking=h.quarry and d.fresh>0.
-	if tracking or h.glance_left>0.:
-		var point=d.goal if tracking else h.glance_at
+	var focused=h.quarry and d.fresh>0.
+	if focused or h.glance_left>0.:
+		var point=d.goal if focused else h.glance_at
 		var offset=point-sight_eye(d)
 		if offset.x*offset.x+offset.z*offset.z>.01:
 			goal=angle_difference(d.a,atan2(-offset.x,-offset.z))
@@ -1418,7 +1440,7 @@ func turn_head(d,dt):
 		h.glance_left=0.
 		goal=0.
 	# A quick look toward movement, then a slower return to scanning.
-	var speed=5.6 if tracking or h.glance_left>0. or h.sound_left>0. else 2.45
+	var speed=5.6 if focused or h.glance_left>0. or h.sound_left>0. else 2.45
 	h.head_yaw=move_toward(h.head_yaw,clampf(goal,-limit,limit),dt*speed)
 
 func senses_at(d,p,low,noise,aware,fleeing):
@@ -1601,6 +1623,7 @@ func think(d,dt):
 	if d.hp>0.:turn_head(d,dt)
 
 func move_raptor(d,dt):
+	d.activity=0
 	# A stopped animal has no active waypoint, even if a previous plan remains.
 	d.waypoint=d.p
 	d.steering=Vector3.ZERO
@@ -1663,12 +1686,13 @@ func move_raptor(d,dt):
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	if tactical<0 and d.mem<=0:
-		if d.prey or d.p.distance_to(d.home)>95:
-			d.goal=d.home
-		elif d.p.distance_to(d.goal)<2 or tick%690==d.id:
-			d.goal=d.hunt.patrol(d,valley)
+		var resting=territories.roam(d,dt)
 		d.prey=0
 		d.steer=0.
+		if resting:return
+	elif d.has("range_plan"):
+		d.range_plan.next=0.
+		d.range_plan.pause=0.
 	var destination=d.hunt.point if tactical>=0 else d.goal
 	var to=destination-d.p
 	to.y=0.
@@ -1801,6 +1825,7 @@ func move_raptor(d,dt):
 				cue.rpc("roar",d.p,0)
 				break
 func attack_pose(d):
+	if d.activity>0:return 12.+d.activity
 	if d.hunt.mode=="stalk" and d.hunt.posture!=0:return 8.+d.hunt.posture
 	if d.charge<=0:return 0.
 	if d.attack==1:return -d.charge
@@ -1963,7 +1988,7 @@ func animate(dt):
 		for u in players.values():
 			if u.hp>0 and u.p.distance_to(pos)<205:tracks.append(Vector2(u.p.x,u.p.z))
 		for d in pack:
-			if d.hp>0 and d.p.distance_to(pos)<205 and tracks.size()<8:tracks.append(Vector2(d.p.x,d.p.z))
+			if d.hp>0 and d.speed>.2 and d.p.y<=20.18 and d.p.distance_to(pos)<205 and tracks.size()<8:tracks.append(Vector2(d.p.x,d.p.z))
 		while tracks.size()<8:tracks.append(Vector2(9999.,9999.))
 		valley.water.set_shader_parameter("tracks",tracks)
 func key(k):return float(Input.is_key_pressed(k))
@@ -2008,11 +2033,12 @@ func _physics_process(dt):
 	else:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
-	var low=live and key(KEY_CTRL)>0
+	tracking.update(self,live,dt)
+	var low=live and (key(KEY_CTRL)>0 or tracking.reading!=null)
 	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
-	var can_aim=live and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
+	var can_aim=live and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
@@ -2046,7 +2072,8 @@ func _physics_process(dt):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	last_hp=u.hp
 	damage.color.a=move_toward(damage.color.a,0,dt*.91)
-	cam.position=pos+UP*((1.04 if low else 1.67) if u.hp>0 else .45)
+	var crouch=1. if low and key(KEY_CTRL)>0 else smoothstep(0.,1.,tracking.blend)
+	cam.position=pos+UP*(lerpf(1.67,1.04,crouch) if u.hp>0 else .45)
 	moving=move_toward(moving,v.length(),dt*5.)
 	var steady=aim>.88 and key(KEY_SHIFT)>0 and not recovering
 	breath=clamp(breath+dt*(-.24 if steady else .155),0.,1.)
@@ -2058,7 +2085,7 @@ func _physics_process(dt):
 	cam.position+=cam.basis*(response.slide+Vector3(.008*sin(step*.5),.009*cos(step),0.)*moving*(1.-aim)*raised)
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
-	cam.fov=lerpf(74.,weapon.aim_fov,focus)
+	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
 	if gear==2:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
@@ -2091,7 +2118,7 @@ func _physics_process(dt):
 		shown_reload=clampf(shown_reload-dt,maxf(.001,remaining-.065),remaining)
 	reload_ammo=u.ammo
 	handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,sway,raised)
-	gun.position.y-=.49*(1.-smoothstep(.0,.98,raised))
+	gun.position.y-=.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
 	glass.visible=gear==2 and not overlay.opened
@@ -2119,6 +2146,7 @@ func _physics_process(dt):
 		center.text="%s    /    Kills  %d    /    Q   %s" % [result,u.score,action]
 	elif overlay.opened or debug_panel.opened:center.text=""
 	elif nearest and live:center.text="E    Examine Utahraptor"
+	elif tracking.reading!=null or tracking.candidate!=null:center.text=""
 	elif not live:center.text="Click to resume     /     Q   Leave hunt"
 	animate(dt)
 	valley.bend_grass(pack,pos)

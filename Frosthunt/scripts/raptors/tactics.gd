@@ -58,25 +58,6 @@ func shelter(land,p):
 		leaves=maxf(leaves,1.-pt.distance_squared_to(b)/25.)
 	return land.grove_weight(p.x,p.z)*.55+leaves*.45
 
-func patrol(d,land):
-	var radius=34. if d.partner>=0 else 73.
-	var fallback=land.walk(d.home+Vector3.FORWARD.rotated(UP,randf()*TAU)*randf_range(9,radius))
-	if land.zone(d.home.x,d.home.z).r<.34:return fallback
-	var best=-INF
-	var result=fallback
-	for i in 12:
-		var dir=Vector3.FORWARD.rotated(UP,i*2.4+timer)
-		var p=land.walk(d.p+dir*randf_range(8.,26.))
-		if d.home.distance_to(p)>radius or p.y<20.5 or absf(p.y-d.p.y)>8.:continue
-		if not land.clear_line(d.p+UP,p+UP):continue
-		var middle=d.p.lerp(p,.5)
-		var score=shelter(land,p)+.7*shelter(land,middle)+randf()*.28
-		if score>best:
-			best=score
-			result=p
-	timer=fmod(timer+1.7,TAU)
-	return result
-
 func watch(d,players,land):
 	var hiding=duck
 	watched=false
@@ -396,7 +377,6 @@ func plan(d,land,dt):
 		if timer<=0.:
 			mode="roam"
 			d.goal=d.p
-			d.home=d.p
 			d.look=1.4
 			d.pause9=1.4
 			return 0.
