@@ -1,6 +1,6 @@
-# Frosthunt 37 · Frostpine Valley
+# Frosthunt 38 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-37.app on Mac or Frosthunt-37.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-38.app on Mac or Frosthunt-38.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -111,7 +111,7 @@ Look for old bones at feeding sites. Check nearby cover before you approach. Hun
 
 Follow the three-toed prints in the direction of the long middle toe. Look for dark red drops beside the prints. Gaps of several metres are normal. Larger, closer drops indicate heavier bleeding. Minor wounds can stop bleeding. Tracks fade over 3½ minutes and stop at water. All hunters share the trail.
 
-Listen for a rustle in tall grass or broad ferns, a twig snap or a loose stone. Raptors make these sounds when they cross the same ground objects as hunters. Raptors brush against leaves with their shoulders. A stalk is quiet. A run is louder and carries farther. Follow the direction of the sound. A raptor can give a low grunt or rustle leaves while it waits. Sounds get quieter with distance. A stalking animal can crouch under ferns or lean around a tree. Look toward a stalking raptor through leaves. It can crouch in place or retreat into nearby brush. If you keep watching an exposed raptor, it can rush you.
+Listen for a rustle in tall grass or broad ferns, a twig snap or a loose stone. Raptors make these sounds when they cross the same ground objects as hunters. Raptors brush against leaves with their shoulders. A stalk is quiet. A run is louder and carries farther. Follow the direction of the sound. A raptor can give a low grunt or rustle leaves while it waits. Sounds get quieter with distance. A stalking animal can crouch under ferns or lean around a tree. A stalking raptor checks how much of its head, chest and shoulders you can see. If it sees you looking directly at its exposed head and chest, expect an immediate charge. A partly hidden raptor ducks first. If you keep watching, it moves sideways or back toward cover. If you follow that move and it still sees you watching, it can charge. A concealed animal can wait quietly. If it loses sight of you, it uses its last observation to search.
 
 ## Avoid detection
 
@@ -179,7 +179,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 37 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 38 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

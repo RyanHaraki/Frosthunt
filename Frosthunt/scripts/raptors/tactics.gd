@@ -61,48 +61,80 @@ func shelter(land,p):
 		leaves=maxf(leaves,1.-pt.distance_squared_to(b)/25.)
 	return land.grove_weight(p.x,p.z)*.55+leaves*.45
 
-func watch(d,players,land):
-	var hiding=duck
+# Only evaluate hunter posture on a fresh visual observation. An animal
+# behind solid cover can wait without reading the hunter's current aim.
+var partial_time=0.
+var observed_height=1.67
+var relocating=false
+var relocation_left=0.
+var moved_once=false
+
+func exposure(land,origin,p):
+	if not land.clear_line(origin,p):return 0.
+	return land.foliage_visibility(origin,p)
+
+func watch(d,players,land,tick):
+	var was_watched=watched
 	watched=false
 	exposed=false
-	duck=false
-	if not (quarry or sound_only) or not players.has(d.prey):return
-	var u=players[d.prey]
-	if u.hp<=0 or d.p.distance_squared_to(u.p)>land.IDENTIFY*land.IDENTIFY:return
-	# A glimpse through leaves can trigger concealment, but never supplies
-	# a fresh location. Ignore a hidden hunter who left the last contact.
-	if d.fresh<=0. and u.p.distance_squared_to(d.goal)>16.:return
-	var look=Vector3.FORWARD.rotated(UP,u.a)
-	if look.dot(flat(d.p-u.p))<.788:return
-	var origin=u.p+UP*(1.04 if u.low else 1.67)
-	if origin.distance_to(d.p)>land.spot_limit(origin,d.p):return
-	var chest=d.p+UP*1.25
-	var body=land.clear_line(origin,chest)
-	if not body and not land.clear_line(origin,eye(d)):return
-	var soft=land.hidden(d.p) or (body and land.foliage_visibility(origin,chest)<.9) or land.foliage_visibility(origin,eye(d))<.9
-	if d.fresh<=0. and not soft:return
-	watched=true
-	freeze=.12
-	if soft:
-		duck=true
-		if hiding:return
-		retreat_to=d.p
-		if land.hidden(d.p):return
-		# Drop immediately. Tuck sideways or back into a reachable bush.
-		var pt=Vector2(d.p.x,d.p.z)
-		var best=3.2
-		for b in land.cover_near(pt):
-			var gap=b.distance_to(pt)
-			if gap>=best:continue
-			var p=land.walk(Vector3(b.x,0,b.y))
-			if (p-d.p).dot(flat(d.goal-d.p))>.15 or absf(p.y-d.p.y)>.85:continue
-			if not land.clear_line(d.p+UP,p+UP):continue
-			best=gap
-			retreat_to=p
+	if not quarry or not players.has(d.prey):return
+	var trace=d.traces.get(d.prey)
+	if d.fresh<=0. or trace==null or trace.stamp!=tick:
+		# Dropping below the leaves can break mutual sight. Stay down
+		# briefly before resuming the search at the last observed point.
+		if was_watched and duck:freeze=1.6
+		partial_time=0.
 		return
-	if not body:return
-	var edge=flat(d.p-u.p).cross(UP)*.44
-	exposed=land.clear_line(origin,d.p+UP*.71+edge) and land.clear_line(origin,d.p+UP*.71-edge)
+	var u=players[d.prey]
+	observed_height=1.04 if u.low else 1.67
+	var origin=d.goal+UP*observed_height
+	var head=d.p+d.eye_offset.rotated(UP,d.a) if d.has("eye_offset") else eye(d)
+	var forward=Vector3.FORWARD.rotated(UP,d.a)
+	var chest=d.p+d.chest_offset.rotated(UP,d.a) if d.has("chest_offset") else d.p+UP*(1.25-.42*crouch)+forward*.65
+	var look=Vector3.FORWARD.rotated(Vector3.RIGHT,u.get("pitch",0.)).rotated(UP,u.a)
+	var alignment=maxf(look.dot(origin.direction_to(head)),look.dot(origin.direction_to(chest)))
+	if alignment<.788:
+		partial_time=0.
+		freeze=0.
+		return
+	watched=true
+	freeze=.15
+	# Being near a plant says nothing about which parts stick out of it.
+	var edge=forward.cross(UP)*.34
+	var face=exposure(land,origin,head)
+	var breast=exposure(land,origin,chest)
+	var left=exposure(land,origin,chest-edge)
+	var right=exposure(land,origin,chest+edge)
+	var direct=alignment>=.966
+	exposed=direct and face>=.45 and (breast>=.42 or minf(left,right)>=.48)
+	if exposed:
+		relocating=false
+		return
+	if direct and maxf(maxf(face,breast),maxf(left,right))>.22:
+		partial_time+=.1
+	else:
+		partial_time=0.
+
+func relocate(d,land):
+	# Prefer a short, screened sidestep. Test a retreat as well when both
+	# sides are blocked. Commit to one destination until the move finishes.
+	var back=flat(d.p-d.goal)
+	var best=-INF
+	retreat_to=d.p
+	for angle in [1.36,-1.36,.82,-.82,0.]:
+		for length_m in [2.6,4.2]:
+			var p=land.walk(d.p+back.rotated(UP,angle*flank)*length_m)
+			if p.y<20. or absf(p.y-d.p.y)>1.25 or d.p.distance_to(p)<1.8:continue
+			if not land.clear_line(d.p+UP,p+UP):continue
+			var score=1.-exposure(land,d.goal+UP*observed_height,p+UP*1.25)
+			score+=float(land.hidden(p))*.35+absf(angle)*.08
+			if score>best:
+				best=score
+				retreat_to=p
+	relocating=best>-INF
+	relocation_left=1.45
+	moved_once=true
+	partial_time=0.
 
 func rush(d):
 	mode="rush"
@@ -134,6 +166,10 @@ func begin(d,heading,sprint=false):
 	flank=d.side
 	freeze=0.
 	spotted=0.
+	duck=false
+	partial_time=0.
+	relocating=false
+	moved_once=false
 	exposed=false
 	tree=false
 	peek_time=0.
@@ -425,19 +461,34 @@ func plan(d,land,dt):
 	timer+=dt
 	var range_m=d.p.distance_to(d.goal)
 	var seen=d.fresh>0.
-	if duck:
+	duck=false
+	if exposed and seen:
+		spotted+=dt
+		if spotted>=.065:return rush(d)
+		stopped=true
+		return 0.
+	spotted=0.
+	if not watched and freeze<=0. and not relocating:
+		partial_time=0.
+		moved_once=false
+	if watched and partial_time>=.39 and not relocating:
+		if moved_once:return rush(d)
+		relocate(d,land)
+		if not relocating:return rush(d)
+	if relocating or watched or freeze>0.:
+		duck=true
 		posture=1
 		replan=0.
 		rest=0.
 		tree=false
-		if d.p.distance_to(retreat_to)>.45:
-			point=retreat_to
-			return 4.6
+		if relocating:
+			relocation_left-=dt
+			if d.p.distance_to(retreat_to)>.45 and relocation_left>0.:
+				point=retreat_to
+				return 4.6
+			relocating=false
+			partial_time=0.
 		return hold(d,dt)
-	# An exposed stalker commits without a separate wind-up. A deliberate
-	# wait for prey in cover ends immediately when an opportunity appears.
-	spotted=spotted+dt if exposed and seen else 0.
-	if (not sprint_clue or range_m<APPROACH_RANGE) and spotted>=.083:return rush(d)
 	var behind=facing.dot(flat(d.p-d.goal))<.12
 	var distracted=behind or d.track.dot(flat(d.goal-d.p))>2.
 	if seen and not watched and freeze<=0. and (not sprint_clue or range_m<APPROACH_RANGE):
@@ -468,11 +519,6 @@ func plan(d,land,dt):
 		peek_time=0.
 		replan=0.
 	var losing_ground=quarry and seen and range_m>19. and d.track.dot(flat(d.goal-d.p))>1.
-	if (watched or freeze>0.) and not losing_ground and not exposed:
-		if rest<=0.:
-			tree=false
-			replan=0.
-		return hold(d,dt)
 	if rest>0.:
 		rest-=dt
 		if rest>0. and not losing_ground:return hold(d,dt)

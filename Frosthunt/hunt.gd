@@ -1262,9 +1262,9 @@ func cue(key,p,id,index=0,rounds=0):
 			bolt_timer=w.interval
 			rack=w.eject_brass
 @rpc("any_peer","unreliable_ordered")
-func move(p:Vector3,a:float,noise:float,low:bool,life:int):
+func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int):
 	var id=multiplayer.get_remote_sender_id()
-	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(noise):return
+	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
 	if u.hp<=0 or life!=u.life:return
 	var now=Time.get_ticks_msec()
@@ -1272,6 +1272,7 @@ func move(p:Vector3,a:float,noise:float,low:bool,life:int):
 	u.p=valley.hunter_move(before,before.move_toward(p,clamp((now-u.stamp)*.009,.27,2.)))
 	u.stamp=now
 	u.a=a
+	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
 	check_debris(id,u,before)
@@ -1687,8 +1688,8 @@ func move_raptor(d,dt):
 	d.fresh-=dt
 	if (tick+d.id)%6==0:sense(d)
 	if d.hunt.turn_to_sound(d,dt):return
-	if d.hunt.mode=="stalk" and (tick+d.id)%3==0:
-		d.hunt.watch(d,players,valley)
+	if d.hunt.mode=="stalk" and (tick+d.id)%6==0:
+		d.hunt.watch(d,players,valley,tick)
 	var tactical=d.hunt.plan(d,valley,dt)
 	if d.hunt.stopped:
 		d.speed=0.
@@ -1957,6 +1958,8 @@ func animate(dt):
 				play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
 		var skull=r.get_node("Skull")
 		if playing:
+			var chest=r.get_node("Core").global_transform*Vector3(0.,0.,-.65)
+			d.chest_offset=(chest-base).rotated(UP,-d.a)
 			d.eye_offset=(skull.global_transform*Vector3(0.,.03,-.16)-base).rotated(UP,-d.a)
 		var jaw=r.get_node("Jaw")
 		if not playing:
@@ -2081,11 +2084,12 @@ func _physics_process(dt):
 		var from_p=u.p
 		u.p=pos
 		u.a=yaw
+		u.pitch=pitch
 		u.low=low
 		u.noise=noise
 		check_debris(id,u,from_p)
 		server(dt)
-	elif tick%2==0:move.rpc_id(1,pos,yaw,noise,low,epoch)
+	elif tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
