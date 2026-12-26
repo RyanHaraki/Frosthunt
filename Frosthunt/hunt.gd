@@ -82,6 +82,9 @@ func load_view(profile):
 		view.queue_free()
 	view=weapon.view_model.instantiate()
 	gun.add_child(view)
+	# Camera-relative arms and weapons must not project onto the terrain.
+	for part in view.find_children("*","GeometryInstance3D",true,false):
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bolt_part=null if weapon.action_node.is_empty() else view.get_node_or_null(weapon.action_node)
 	if bolt_part:bolt_rest=bolt_part.transform
 	view.scale=Vector3.ONE*weapon.model_scale

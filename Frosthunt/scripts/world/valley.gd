@@ -247,12 +247,13 @@ func setup():
 	sun.light_color=Color("ffdfab")
 	sun.light_energy=.84
 	sun.shadow_enabled=true
-	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	# One texel scale across the forest floor. The old split changed leaf
+	# coverage as the camera crossed 5.9 m from a patch of ground.
+	sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance=59
 	sun.shadow_bias=.035
 	sun.shadow_normal_bias=.68
 	sun.shadow_blur=2.55
-	sun.directional_shadow_blend_splits=false
 	sun.directional_shadow_fade_start=.79
 	light_at(Vector3.ZERO)
 	add_child(horizon)
