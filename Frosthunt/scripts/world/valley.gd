@@ -515,14 +515,21 @@ func hidden(p):
 		if pt.distance_squared_to(b)<2.6:return true
 	return false
 func screened(a,b):
-	# Visit only the bins along this line. Test the exact chord at each clump.
+	return foliage_visibility(a,b)<=0.
+
+# Integrate the length inside each clump. Tips transmit more light than
+# the dense base. Clip both ends so standing inside cover also counts.
+const COVER_RADIUS=1.45
+func foliage_visibility(a,b):
+	var tested={}
+	var visibility=1.
 	var ray=b-a
 	var start=Vector2(a.x,a.z)
 	var delta=Vector2(ray.x,ray.z)
 	var length2=maxf(.001,delta.length_squared())
 	var steps=maxi(1,ceili(sqrt(length2)/4.))
 	var last_key=Vector2i(9999,9999)
-	var length3=ray.length()
+	var length_m=sqrt(length2)
 	var lo=tile(a.min(b)-Vector3(2,0,2))
 	var hi=tile(a.max(b)+Vector3(2,0,2))
 	for x in range(lo.x,hi.x+1):
@@ -535,10 +542,20 @@ func screened(a,b):
 		if not cover_bins.has(key):continue
 		for bush in cover_bins[key]:
 			var diff=bush-start
-			var t=clampf(diff.dot(delta)/length2,0.,1.)
-			if t*length3<1.25 or (diff-delta*t).length_squared()>2.1:continue
-			if a.y+ray.y*t<h(bush.x,bush.y)+canopy[bush]:return true
-	return false
+			var t=diff.dot(delta)/length2
+			var chord2=COVER_RADIUS*COVER_RADIUS-(diff-delta*t).length_squared()
+			if chord2<=0. or tested.has(bush):continue
+			var half_span=sqrt(chord2)/length_m
+			var entry=maxf(0.,t-half_span)
+			var exit=minf(1.,t+half_span)
+			if exit<=entry:continue
+			# Neighbouring bins can contain the same clump.
+			tested[bush]=true
+			var depth=h(bush.x,bush.y)+canopy[bush]-(a.y+ray.y*(entry+exit)*.5)
+			if depth<=0.:continue
+			visibility-=(exit-entry)*length_m*.22*lerpf(.3,1.,smoothstep(0.,.55,depth))
+			if visibility<=.12:return 0.
+	return visibility
 func update_view(p):
 	light_at(p)
 	horizon.position=p

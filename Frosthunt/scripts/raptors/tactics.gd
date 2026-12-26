@@ -79,7 +79,7 @@ func watch(d,players,land):
 	var chest=d.p+UP*1.25
 	var body=land.clear_line(origin,chest)
 	if not body and not land.clear_line(origin,eye(d)):return
-	var soft=land.hidden(d.p) or (body and land.screened(origin,chest)) or land.screened(origin,eye(d))
+	var soft=land.hidden(d.p) or (body and land.foliage_visibility(origin,chest)<.9) or land.foliage_visibility(origin,eye(d))<.9
 	if d.fresh<=0. and not soft:return
 	watched=true
 	freeze=.12

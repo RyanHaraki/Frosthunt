@@ -1,6 +1,6 @@
-# Frosthunt 35 · Frostpine Valley
+# Frosthunt 36 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-35.app on Mac or Frosthunt-35.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-36.app on Mac or Frosthunt-36.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -67,7 +67,7 @@ Press N during a hunt. Click a switch or press its number. Press N again to resu
 
 | Key | What you see |
 |---|---|
-| 1 | Bright amber shows fast recognition ahead. Dim amber shows peripheral vision. The outer line shows the limit in the open. Gaps in the fill show where cover blocks sight. |
+| 1 | Bright amber shows fast recognition ahead. Dim amber shows peripheral vision or partial cover. The outer line shows the limit in the open. The field estimates cover. PARTIAL shows the visual recognition rate through foliage at your position. |
 | 2 | Cyan rings show crouch-walking, walking and sprinting. The active ring follows your movement. A dashed purple ring shows gunshot range with your current weapon. |
 | 3 | Press M to see current positions and headings for all living raptors. Switch this off to restore your survey and sightings. |
 | 4 | Pink silhouettes show raptors through trees, hills and fog. Each label gives an ID and distance. |
@@ -117,7 +117,7 @@ Listen for a rustle in tall grass, a twig snap or a loose stone. Raptors make th
 
 Watch the head when you move across the edge of a raptor’s view. It turns toward visible movement before it identifies you. If you disappear behind cover, it looks briefly at the last visible point. During a sideways stalk, the raptor can turn its head up to 98 degrees toward visible prey. The sight cone follows the head. In the debug radar, the amber line shows the head direction. The shorter red line shows the body direction.
 
-A calm raptor checks for hunters ten times per second. Its normal field of view spans about 143 degrees on level ground. Within 3.5 m it checks all directions. Trees, rocks and terrain can block sight. Tall grass and ferns can block the line between your eyes and the raptor’s head. Beyond 5 m, one clump can block the entire sight line. Within 5 m, the raptor ignores grass and ferns. Solid obstacles still block sight. Standing near a bush does not reduce sight range on its own.
+A calm raptor checks for hunters ten times per second. Its normal field of view spans about 143 degrees on level ground. Within 3.5 m it checks all directions. Trees, rocks and terrain can block sight. Tall grass and ferns can block the line between your eyes and the raptor’s head. Beyond 5 m, the game measures how far the sight line passes through grass and ferns. A thin edge or the tips slow recognition slightly. The dense centre slows it more. Several clumps can block sight completely. At PARTIAL 50%, initial recognition takes about twice as long. A raptor can still follow you through partial cover after it identifies you. Dense cover can break contact. Sprinting can still reveal your position by sound. You also need more time to mark a partly hidden raptor on the map. Within 5 m, the raptor ignores grass and ferns. Solid obstacles still block sight. Standing near a bush does not reduce sight range on its own.
 
 A calm raptor can spot you at the same distance as your map sighting limit. This varies from 92 m in thick mist to 128 m in clear air. The central 60 degrees give the fastest recognition. At 125 m, a calm raptor facing a stationary, standing hunter needs about 1.3 seconds. At 67 degrees off centre, it needs about 3 seconds if it holds its heading. Actual times vary as the raptor turns. Crouching slows recognition. Movement speeds it up.
 
@@ -179,7 +179,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 35 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 36 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

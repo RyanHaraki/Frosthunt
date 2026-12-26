@@ -55,8 +55,12 @@ void vertex(){
      if(float(j)*.25>=len)break;
      vec3 pt=origin+step_v*(float(j)*.25);
      vec2 tops=textureLod(obstacles,grid(pt.xz),0.).rg;
-     float top=(dist>5. && j>=5)?max(tops.x,tops.y):tops.x;
-     if(top>0. && pt.y<top){clear=0.;break;}
+     if(tops.x>0. && pt.y<tops.x){clear=0.;break;}
+     // Approximate the CPU chord integral on the debug obstacle grid.
+     if(dist>5. && tops.y>pt.y){
+      clear-=length(step_v.xz)*.25*.22*mix(.3,1.,smoothstep(0.,.55,tops.y-pt.y));
+      if(clear<=.12){clear=0.;break;}
+     }
     }
    }
   }
@@ -74,7 +78,7 @@ void fragment(){
  float direct=smoothstep(vision.z,vision.y,facing);
  float rim=vision.x>0. && d<=vision.x && !fleeing ? max(edge*step(0.,side),1.-smoothstep(.02,.21,abs(side))) : 0.;
  bool radar=PROJECTION_MATRIX[3][3]>.5;
- float v=max(rim*.84,smoothstep(.24,.71,clear)*(radar?.69:.28)*mix(.48,1.,direct));
+ float v=max(rim*.84,clear*(radar?.69:.28)*mix(.48,1.,direct));
  float ring=max(band(audio_radii.x,d,.11),max(band(audio_radii.y,d,.15),band(audio_radii.z,d,.19)));
  float active=band(audio_radii.w,d,.23);
  float h=max(ring*(radar?.97:.72),max(active*.98,step(d,audio_radii.w)*(radar?.32:.17)));

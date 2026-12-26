@@ -46,16 +46,20 @@ func in_lens(game,point):
 	return Vector2(px.x/365.,px.y/237.).length_squared()<1.
 
 func clear(game,p):
-	if not in_lens(game,p):return false
+	return visibility(game,p)>0.
+
+func visibility(game,p):
+	if not in_lens(game,p):return 0.
 	var origin=game.cam.global_position
-	if not game.valley.clear_line(origin,p):return false
-	return not game.valley.screened(origin,p)
+	if not game.valley.clear_line(origin,p):return 0.
+	return game.valley.foliage_visibility(origin,p)
 
 func observe(game,active):
 	if not active:
 		dwell.clear()
 		return
 	if game.elapsed<next_scan:return
+	var scan_dt=minf(.15,game.elapsed-next_scan+.066)
 	next_scan=game.elapsed+.066
 	for i in game.pack.size():
 		var r=game.models[i]
@@ -65,16 +69,18 @@ func observe(game,active):
 			continue
 		var chest=r.get_node("Core").global_transform*Vector3(0.,0.,-.39)
 		var head=r.get_node("Skull").global_transform*Vector3(0.,.03,-.16)
-		var body_visible=clear(game,chest)
-		var head_visible=clear(game,head)
+		var body_visible=visibility(game,chest)
+		var head_visible=visibility(game,head)
 		var zoomed=game.glass.visible or game.optic.visible
-		if not body_visible and not head_visible:
+		var quality=maxf(body_visible,head_visible)
+		if quality<=0.:
 			dwell.erase(i)
 			continue
 		var needed=.2 if zoomed else .33
-		if not body_visible:needed+=.18
+		if body_visible<=0.:needed+=.18
 		needed+=smoothstep(72.,game.valley.IDENTIFY,dist)*(.45 if zoomed else .95)
-		if not dwell.has(i):dwell[i]=game.elapsed
-		if game.elapsed-dwell[i]>=needed:
+		if not dwell.has(i):dwell[i]=0.
+		else:dwell[i]+=quality*scan_dt
+		if dwell[i]>=needed:
 			estimates.erase(i)
 			pins[i]=r.global_position

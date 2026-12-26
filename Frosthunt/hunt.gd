@@ -1460,12 +1460,12 @@ func senses_at(d,p,low,noise,aware,fleeing):
 	var eye=hunter_eye(p,low)
 	var reach=sight_limit(p,low,d.p)
 	var seen=eye.distance_squared_to(d.p)<reach*reach and (dist<3.5 or facing>sight_dot(aware))
+	var visibility=0.
 	if seen:
-		# Match the hunter's ray direction too. Foliage sampling skips the
-		# first 1.25 m and would otherwise disagree at the two endpoints.
 		var head=sight_eye(d)
-		seen=valley.clear_line(eye,head) and (dist<=5. or not valley.screened(eye,head))
-	return [seen,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach]
+		if valley.clear_line(eye,head):
+			visibility=1. if dist<=5. else valley.foliage_visibility(eye,head)
+	return [visibility>0.,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach,visibility]
 
 func sense(d):
 	var fleeing=d.hunt.mode=="escape"
@@ -1522,7 +1522,10 @@ func sense(d):
 			trace.p=u.p
 			trace.stamp=tick
 			var duration=recognition_time(dist,reach,facing,u.low,u.noise)
-			trace.weight=1. if urgent or sprint else minf(1.,trace.weight+.1/duration)
+			# A loud sprint still gives away the sound source immediately.
+			# Accumulate visual evidence through foliage even during a sprint.
+			var instant=(urgent or sprint) and sample[5]>=.999
+			trace.weight=1. if instant else minf(1.,trace.weight+.1*sample[5]/duration)
 		elif heard:
 			trace.weight=minf(.48,trace.weight+(.25 if stepped and impact.level==1 else (.26 if urgent else .11)))
 		else:trace.weight=maxf(0.,trace.weight-.085)
@@ -1535,13 +1538,14 @@ func sense(d):
 			sound_clue=heard
 		if aware and not seen:continue
 		var investigating=d.hunt.mode=="search" or d.hunt.sound_only
-		if not sprint and (not seen or (not aware and not investigating and trace.weight<1.)):continue
+		var recognized=seen and (aware or trace.weight>=1. or (investigating and sample[5]>=.999))
+		if not sprint and not recognized:continue
 		if d.fury>0 and d.prey!=id:continue
 		var cost=dist*(.25 if urgent else (.54 if aware else 1.))
 		if cost<best:
 			best=cost
 			hunter=id
-			visual=seen
+			visual=recognized
 			loud=sprint
 			heard_at=source
 	if glance_id and not hunter:

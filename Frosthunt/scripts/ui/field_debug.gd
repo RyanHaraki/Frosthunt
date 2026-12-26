@@ -134,7 +134,7 @@ func obstacles(origin):
 			var key=Vector2i(x,z)
 			var rect=Rect2(Vector2(key)*125.,Vector2.ONE*125.)
 			if not rect.intersects(Rect2(corner,Vector2.ONE*384.)):continue
-			for b in land.brush(key):stamp(tex,(b-corner)/.375,sqrt(2.6)/.375,-(land.h(b.x,b.y)+land.canopy[b]))
+			for b in land.brush(key):stamp(tex,(b-corner)/.375,land.COVER_RADIUS/.375,-(land.h(b.x,b.y)+land.canopy[b]))
 			for cap in land.columns(key):
 				var p=cap[0]
 				stamp(tex,(p-corner)/.375,cap[1]*sqrt(.77)/.375,land.h(p.x,p.y)+cap[2])
@@ -255,7 +255,10 @@ func refresh(u,movement,crouched):
 		var s=game.senses_at(focus,game.pos,low,noise,aware(focus),focus.hunt.mode=="escape")
 		nearest="#%02d    %d m" % [focus.id+1,roundi(best)]
 		if flags[0] and aware(focus):nearest+="     "+("SEARCHING" if focus.hunt.mode=="search" else "HUNTING")
-		if flags[0]:nearest+="     "+("IN SIGHT" if s!=null and s[0] else "UNSEEN")
+		if flags[0]:
+			var label="UNSEEN"
+			if s!=null and s[0]:label="IN SIGHT" if s[5]>=.999 else "PARTIAL %d%%" % roundi(100.*s[5])
+			nearest+="     "+label
 		if flags[1]:
 			var snap=game.elapsed<pulse_end and focus.p.distance_to(noise_point)<=pulse_radius and focus.hunt.mode!="escape"
 			nearest+="     "+("HEARD" if snap or (s!=null and s[1]) else "SILENT" if step_radius()==0. else "UNHEARD")
