@@ -28,6 +28,9 @@ var flank=1
 var covered=false
 var last_volley=-1
 var escape=Vector3.ZERO
+var flight_start=Vector3.ZERO
+var flight_range=0.
+var flight_step=Vector3.ZERO
 var patience=9.
 var posture=0 # 1 crouched, +/-2 looking around a trunk
 var watched=false
@@ -147,6 +150,22 @@ func flat(v):
 	return Vector3(v.x,0,v.z).normalized()
 
 func route(d,land,flee):
+	if flee:
+		# Turn along the boundary or around a snag before choosing cover.
+		var probe=d.p+escape*20.
+		if absf(probe.x)>1998. or absf(probe.z)>1998. or d.p.distance_squared_to(flight_step)<4.:
+			var best_exit=-INF
+			var exit_dir=escape
+			for angle in [1.25,-1.25,1.75,-1.75,2.35,-2.35,PI]:
+				var candidate=escape.rotated(UP,angle*flank)
+				var end=d.p+candidate*20.
+				if absf(end.x)>1998. or absf(end.z)>1998.:continue
+				var score=end.distance_to(flight_start)-absf(angle)*3.
+				if score>best_exit:
+					best_exit=score
+					exit_dir=candidate
+			escape=exit_dir
+		flight_step=d.p
 	var direct=escape if flee else flat(d.goal-d.p)
 	var ahead=direct.rotated(UP,flank*(.26 if flee else .69))
 	var distance=d.p.distance_to(d.goal)
@@ -224,8 +243,10 @@ func route(d,land,flee):
 			edge_wait=true
 	replan=clampf(d.p.distance_to(point)/3.6+.72,1.55,5.1) if not flee else 1.45
 
-func flee_from(d,land,incoming,shot):
-	if last_volley==shot:return
+func flee_from(d,land,incoming,shot,wounded):
+	# passing_shot runs before wound resolution for the same projectile.
+	# A later near miss must not shorten an existing wound escape.
+	if not wounded and (last_volley==shot or (mode=="escape" and flight_range>0.)):return
 	last_volley=shot
 	escape=flat(incoming)
 	if escape.is_zero_approx():escape=Vector3.FORWARD.rotated(UP,d.a)
@@ -233,7 +254,12 @@ func flee_from(d,land,incoming,shot):
 	quarry=false
 	sound_only=false
 	sprint_clue=false
-	timer=randf_range(3.8,5.2)
+	flight_start=d.p
+	flight_step=d.p-escape*10.
+	flight_range=land.sight+randf_range(20.,45.) if wounded else 0.
+	# Allow for injury and detours. The timeout only guards against traps.
+	timer=flight_range*2.5/(16.4*d.mobility) if wounded else randf_range(3.8,5.2)
+	rest=0.
 	flank=1 if randf()>.5 else -1
 	d.goal=d.p-escape*24.
 	d.mem=0.
@@ -374,13 +400,16 @@ func plan(d,land,dt):
 	if rest<=0.:replan-=dt
 	if mode=="escape":
 		timer-=dt
-		if timer<=0.:
+		var remaining=flight_range-Vector2(d.p.x-flight_start.x,d.p.z-flight_start.z).length()
+		if timer<=0. or (flight_range>0. and remaining<=0.):
+			flight_range=0.
 			mode="roam"
 			d.goal=d.p
 			d.look=1.4
 			d.pause9=1.4
 			return 0.
 		if replan<=0. or d.p.distance_to(point)<2.:route(d,land,true)
+		if flight_range>0.:return 16.4 if remaining>15. else 10.8
 		return 16.4 if timer>1.2 else 10.8
 	# Losing visual contact also leaves a last known point. Never resume
 	# a patrol mid-pursuit unless the hunter left or respawned.

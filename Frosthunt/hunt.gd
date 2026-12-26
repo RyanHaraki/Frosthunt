@@ -981,7 +981,7 @@ func startled(d,id,incoming,shot,wounded):
 		alert(d,id,7.,wounded)
 		d.goal=d.traces[id].p
 	else:
-		d.hunt.flee_from(d,valley,incoming,shot)
+		d.hunt.flee_from(d,valley,incoming,shot,wounded)
 		if wounded:d.stun=.075
 
 func passing_shot(b,end):
@@ -1439,6 +1439,10 @@ func turn_head(d,dt):
 	elif h.mode=="stalk" and d.mem>0.:
 		goal=clampf(angle_difference(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z)),-.48,.48)
 	var limit=lerpf(1.12,.38,run)
+	# Keep the skull and sight cone on the observed prey during a lateral
+	# stalk. Full-speed pursuit still needs the neck aligned for a leap.
+	if focused and h.mode=="stalk":
+		limit=lerpf(deg_to_rad(98.),.38,smoothstep(7.,14.,d.speed))
 	if d.lunge>0. or d.stun>0. or h.mode=="escape":
 		h.glance_left=0.
 		goal=0.
