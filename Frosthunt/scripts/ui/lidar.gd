@@ -16,6 +16,14 @@ var dismissed=false
 var held=false
 var screen
 var chirp
+const BURSTS=[
+	preload("res://audio/scanner/burst1.wav"),
+	preload("res://audio/scanner/burst2.wav"),
+	preload("res://audio/scanner/burst3.wav"),
+	preload("res://audio/scanner/burst4.wav"),
+]
+var burst_bag=[]
+var last_burst=-1
 var sweep_audio:AudioStreamPlayer
 var sounded=false
 var display_clock=0.
@@ -39,7 +47,6 @@ func setup(_land,trails):
 	# One local voice per reader. A rapid second sweep replaces the echo.
 	sweep_audio=AudioStreamPlayer.new()
 	add_child(sweep_audio)
-	sweep_audio.stream=preload("res://audio/scanner/sweep.wav")
 	sweep_audio.volume_db=-9.
 	chirp=AudioStreamWAV.new()
 	chirp.format=AudioStreamWAV.FORMAT_16_BITS
@@ -109,6 +116,15 @@ func resolve(radius):
 		if samples==3:break
 	if samples>0:direction=axis.angle()
 
+func next_burst():
+	if burst_bag.is_empty():
+		burst_bag=range(BURSTS.size())
+		burst_bag.shuffle()
+		if burst_bag.back()==last_burst:
+			burst_bag.push_front(burst_bag.pop_back())
+	last_burst=burst_bag.pop_back()
+	return BURSTS[last_burst]
+
 func pulse(game):
 	var t=game.tracking
 	if t.reading!=null or t.candidate!=null or t.carcass!=null:
@@ -126,7 +142,9 @@ func pulse(game):
 	collect(game.valley,game.trails.marks_in_area(origin,game.elapsed,RANGE),game.cam.global_position,game.elapsed)
 	resolve(0.)
 	game.trails.next_update=0.
-	if sweep_audio:sweep_audio.play()
+	if sweep_audio:
+		sweep_audio.stream=next_burst()
+		sweep_audio.play()
 
 func lower():
 	held=false

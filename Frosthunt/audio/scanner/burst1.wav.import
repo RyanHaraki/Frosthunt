@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://cpe3qc1s0i3yw"
-path="res://.godot/imported/sweep.wav-0d7216ddc614f7c0b860103b7c08c6ea.sample"
+uid="uid://but1rkoou076g"
+path="res://.godot/imported/burst1.wav-c7bb5cc19ff14b46c99e34ed18851bcb.sample"
 
 [deps]
 
-source_file="res://audio/scanner/sweep.wav"
-dest_files=["res://.godot/imported/sweep.wav-0d7216ddc614f7c0b860103b7c08c6ea.sample"]
+source_file="res://audio/scanner/burst1.wav"
+dest_files=["res://.godot/imported/burst1.wav-c7bb5cc19ff14b46c99e34ed18851bcb.sample"]
 
 [params]
 
