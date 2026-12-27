@@ -178,15 +178,47 @@ def irons(rear,front,height,deck,dot=18):
     slab(front,front+.024,(deck+height)/2,.008,height-deck,14,14,14)
     tube(front-.002,front+.003,height-.004,.0028,dot,6,end=dot)
 
+def fit_pistol_glove():
+    # The source rifle glove curls around a narrower grip. Move its separate
+    # finger and knuckle islands around the front strap of the pistol.
+    glove=b.data.objects['Grip'].data
+    bm=bmesh.new()
+    bm.from_mesh(glove)
+    pending=set(bm.verts)
+    while pending:
+        group=[pending.pop()]
+        for vert in group:
+            for edge in vert.link_edges:
+                other=edge.other_vert(vert)
+                if other in pending:
+                    pending.remove(other)
+                    group.append(other)
+        if min(v.co.y for v in group)<-.012:
+            continue
+        index=max(v.co.z for v in group)>.02
+        for vert in group:
+            co=vert.co
+            curl=max(0,min(1,(.097-co.x)/.063))
+            if index:
+                co.y+=.01+curl*.072
+            else:
+                co.y+=.007+curl*.042-.022*max(0,1-co.x/.024)
+            co.x-=.023*curl
+            co.z-=.009 if index else .042
+    bm.to_mesh(glove)
+    bm.free()
+
 def pistol():
+    fit_pistol_glove()
     # Slim full-length steel slide over a checkered grip.
-    slab(-.035,.088,-.093,.064,.18,10,12,10,cut=.009)
-    slab(-.036,.278,-.009,.073,.039,2,14,14,cut=.008)
+    # Taper the backstrap into the palm. Keep the magazine inside the socket.
+    slab(-.032,.079,-.099,.061,.165,10,12,10,cut=.009)
+    slab(-.035,.278,-.013,.071,.03,2,14,14,cut=.006)
     for a,c in [((0,.074,-.024),(0,.09,-.091)),((0,.09,-.091),(0,.177,-.09)),((0,.177,-.09),(0,.202,-.028)),((0,.102,-.024),(0,.126,-.071))]:
         rod(a,c,.006,0,5)
     body('Frame')
-    slab(-.028,.082,-.14,.056,.116,9,14,12,cut=.004)
-    slab(-.039,.087,-.188,.071,.023,0,14,12,cut=.004)
+    slab(-.023,.069,-.117,.044,.134,9,14,12,cut=.004)
+    slab(-.035,.082,-.19,.063,.017,0,14,12,cut=.004)
     body('Magazine')
     tube(.092,.364,.031,.023,4,10,end=16)
     tube(.331,.362,.031,.025,0,10,end=16)
@@ -194,8 +226,10 @@ def pistol():
     tube(.239,.326,.003,.013,4,8)
     body('Receiver')
     slab(-.036,.344,.03,.074,.055,2,14,12,cut=.01)
-    slab(-.03,.018,.029,.076,.044,9,13,16,cut=.006)
-    slab(.084,.18,.055,.042,.006,14,4,12)
+    # Side serrations do not cross the slide bevel or the sight base.
+    for side in (-1,1):
+        slab(-.029,.031,.03,.004,.032,9,13,16,.037*side)
+    slab(.084,.18,.057,.042,.005,14,4,12)
     tube(-.044,-.031,.03,.014,4,8,end=16)
     irons(-.018,.304,.074,.055)
     body('Bolt')

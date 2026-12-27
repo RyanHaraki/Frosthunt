@@ -167,19 +167,20 @@ func box_reload(t,k,p):
 	var reach=window(t,.07,.25,.72,.91)
 	var out=window(t,.26,.43,.5,.705)
 	var press=window(t,.66,.707,.71,.755)
-	mag.position=Vector3(.102*out*out,-.58*out+.011*press,.075*out)
-	mag.rotation.z=.11*out
+	var clear_mag=smoothstep(.27,1.,out) if pistol_grip else out
+	mag.position=Vector3(.102*clear_mag*clear_mag,-.58*out+.011*press,.075*clear_mag)
+	mag.rotation.z=.11*clear_mag
 	support.position=Vector3(-.004,-.116,.335)*reach+mag.position+Vector3(-.125,-.095,0.)*sin(PI*reach)
 	var rack=window(t,.75,.815,.82,.89) if start_ammo==0 else 0.
 	move_action(sin(PI*minf(p*1.85,1.))+rack,0.)
 	var touch=window(t,.67,.76,.87,.98) if start_ammo==0 else 0.
 	if pistol_grip:
 		# Brace the shooting hand and feed the short magazine through the grip.
-		grip.position=Vector3(.014,-.059,-.054)
-		var brace=Vector3(.04,-.069,.58)
+		grip.position=w.grip_offset
+		var brace=w.brace_offset
 		var seat=Vector3(.03,-.16,.573)
 		support.position=brace.lerp(seat,reach)+mag.position+Vector3(-.086,-.048,0.)*sin(PI*reach)
-		var rack_hand=Vector3(.025,.024,.58)+Vector3(0.,0.,w.action_travel.z*rack)
+		var rack_hand=w.rack_offset+w.action_travel*rack
 		support.position=support.position.lerp(rack_hand,touch)+Vector3(-.095,0.,0.)*sin(PI*touch)
 	else:
 		grip.position=grip.position.lerp(bolt.position+Vector3(.073,0.,.002),touch)

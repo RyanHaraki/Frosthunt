@@ -27,5 +27,14 @@ func _process(_dt):
 					if not mat or mat.resource_name!=("Manta56" if gun=="plasma" else "Field46"):errors.append([path,part,"finish"])
 			if triangles<=0 or triangles>900:errors.append([path,triangles])
 			model.free()
+	draw_gear(1,3)
+	handling.start_ammo=0
+	for frame in 121:
+		handling.box_reload(frame/120.,1.,1.)
+		var mag=handling.mag
+		# The magazine top is 13.15 cm above the grip opening when seated.
+		if mag.position.y>-.132 and (absf(mag.position.x)+absf(mag.position.z)+absf(mag.rotation.z))>.0001:
+			errors.append(["magazine intersects grip",frame])
+	if not handling.mag.transform.is_equal_approx(Transform3D.IDENTITY):errors.append("magazine not seated")
 	print("weapon mesh errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

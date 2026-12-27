@@ -31,6 +31,10 @@ extends Resource
 @export_range(1,100,1) var capacity=5
 @export_range(.08,3.,.01) var interval=.91
 @export var pistol_grip=false
+## Hand anchors in the unscaled view model for grip-fed weapons.
+@export var grip_offset=Vector3(.014,-.059,-.054)
+@export var brace_offset=Vector3(.04,-.069,.58)
+@export var rack_offset=Vector3(.025,.024,.58)
 @export var manual_action=true
 @export var eject_brass=true
 @export var automatic=false

@@ -1,6 +1,6 @@
-# Frosthunt 58 · Frostpine Valley
+# Frosthunt 59 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-58.app on Mac or Frosthunt-58.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-59.app on Mac or Frosthunt-59.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -200,7 +200,7 @@ Each raptor hears the shot separately. An animal that cannot identify the shoote
 
 Watch the feet. A raptor can leap early, make a low intercept or slow down before a rush. Change direction as it commits. It cannot steer during the leap.
 
-The 10-round pistol stops at the skull. Each pistol hit can wound one organ and cause up to 28 HP of blood loss. A healthy raptor survives a single pistol hit.
+The pistol and Thompson both penetrate up to 12 cm of tissue. Their rounds stop at the skull and can wound one organ each. Blood loss stops at 28 HP per pistol hit or 14 HP per Thompson hit. Each round in a burst can cause a separate wound.
 
 Each raptor starts with 100 HP. Each kill gives you one point. A brain hit kills immediately. A hit elsewhere on the head can leave the animal able to attack. A heart wound causes rapid blood loss. A wounded raptor can still bite before it dies. Lung, spine and leg wounds can slow it down.
 
@@ -223,7 +223,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 58 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 59 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 
