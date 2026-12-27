@@ -121,10 +121,9 @@ func pose(gun,dt,remaining,ammo,progress,aim,run,strafe,step,moving,raised):
 	running=lerpf(running,moving if run else 0.,ease)
 	var stride=running*free*(1.-window(progress,0.,.015,.26,.71))
 	gun.position+=offset+Vector3(-.095,-.048,.048)*stride
-	gun.rotation+=turn+Vector3(0.,0.,-.39)*stride
+	gun.rotation+=turn+Vector3(-.13,w.sprint_yaw,-.39)*stride
 	gun.rotation.z-=cant*.042*free
 	gun.rotation.z+=sin(step)*stride*.037+.47*(1.-smoothstep(.03,.94,raised))
-	return stride
 func internal(t,k,ammo,p,loading):
 	var wrist=window(p,.07,.24,.76,.99)
 	var lift=window(p,.19,.32,.69,.79)

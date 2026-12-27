@@ -69,17 +69,12 @@ func _draw():
 		txt(580,572,str(game.zoom)+"×",18,GOLD)
 		txt(644,572,("%03d m" % game.range_m) if game.range_m else "— m",17,LIGHT)
 		return
-	var c=Vector2(640,360)
 	if game.players.has(multiplayer.get_unique_id()):
 		instrument(game.players[multiplayer.get_unique_id()])
 		trail_readout()
 	if game.aim>.8 and game.breath<.995:
 		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
 		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
-	if game.hit_time>0 and game.aim>.8:
-		for i in 4:
-			var d=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
-			draw_line(c+d*7,c+d*15,GOLD,2,true)
 
 func instrument(u):
 	var pos=Vector2(84,80)

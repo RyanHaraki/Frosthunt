@@ -15,9 +15,9 @@
 
 Weight changes draw speed, aim time, sway, recoil and recovery. Power changes kick, sound, penetration and damage. Recoil Gain and Shake Gain tune the two effects independently. Set Shake Gain to zero to remove the vibration. The game uses approximate values for play balance.
 
-## Free aim
+## Shot direction
 
-Set Hip Spread and Sight Spread in radians. These control the spread around the current aim direction. Free aim applies the same angular displacement to the resting weapon pose and the projectile direction. Keep Rest Rotation for visual alignment. Sprint Yaw also changes the shot direction during a sprint. Mouse input turns the camera directly. The hip offset persists after a turn. Only the temporary spread penalty fades. Set the horizontal and vertical limits in radians with TRAVEL in free_aim.gd. Raising the sights removes the offset progressively. Lowering them keeps the new direction. The shotgun keeps its pellet cone.
+Set Hip Spread and Sight Spread in radians. Both apply around the camera direction. Sprint Yaw changes the weapon animation only. The shotgun adds its pellet cone around each shot direction.
 
 ## Impact settings
 
