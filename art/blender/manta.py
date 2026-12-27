@@ -12,7 +12,7 @@ def band(d,r):
     return np.clip(.5+(r-abs(d))*72,0,1)
 
 for i in range(6):
-    tone = np.array([(33,55,88),(33,51,79),(27,33,48),(124,75,32),(23,31,42),(56,242,181)][i])
+    tone = np.array([(173,155,116),(56,59,54),(36,42,40),(152,72,31),(23,31,42),(56,242,181)][i])
     noise = rng.normal(0,5,x.shape)
     paint = tone*(.72+.44*np.cos(6*y))[:,:,None]+noise[:,:,None]
     def overlay(mask,colour):
@@ -20,23 +20,28 @@ for i in range(6):
     def groove(d,width):
         overlay(band(d-.014,width+.007),[148,162,178])
         overlay(band(d,width),[16,14,37])
-    if i<2:
-        # Indigo at the spine, petrol-blue flank with one broken flowing line.
-        line=y-.22+.055*np.sin(x*6+i)
-        paint += (np.exp(-120*line**2)[:,:,None]*[2,33,26]
-                  +np.exp(-180*(y-.08)**2)[:,:,None]*[21,8,36])
-        paint += (4*np.sin(77*y+3*np.sin(10*x))+6*np.cos(x*19+44*y))[:,:,None]
-        overlay(band(line,.01)*band(x-.37,.29),[62,137,150])
-        overlay(band(y-.31,.088)*band(x-.31,.085),[19,22,29])
-        overlay(band(y-.31,.027)*band(x-.31,.025),[176,81,30])
+    if i==0:
+        paint+= (10*np.cos(27*y)+4*np.sin(x*26+y*8))[:,:,None]
+        overlay(band(x-.67,.088),[164,67,25])
+        overlay(band(x-.54,.012),[82,46,27])
+        groove(x-.84,.009)
+        groove(y-.19,.012)
+        for j in range(3):
+            groove(x-.18-j*.04+.24*y,.011*band(y-.137,.036))
+        overlay(band(y-.24,.038)*band(x-.4,.11),[36,42,39])
+        overlay(band(y-.24,.01)*band(x-.4,.072),[68,221,154])
+    if i==1:
+        paint += (16*np.sin(y*13)+6*np.cos(15*x))[:,:,None]
+        overlay(band(x-.085,.03),[159,144,104])
     if i==2:
         paint += (7*np.sin(19*y+x*2))[:,:,None]
         overlay(band(y,.033)*band(x-.46,.22),[16,19,23])
         for j in range(3):
             overlay(band(y,.017)*band(x-.34-.11*j,.031),[49,209,153])
     if i==3:
-        overlay(band(np.sin(x*12),.62),[27,33,40])
+        paint += (13*np.cos(20*y)+6*np.sin(9*x))[:,:,None]
     if i==4:
-        groove(np.hypot(x-.5,y)-.34,.04)
+        paint += (5*np.cos(58*y)+3*np.sin(31*x))[:,:,None]
+        overlay(band(y-.27,.015),[65,65,55])
     sheet.paste(Image.fromarray(np.clip(paint,0,255).astype('uint8')),(256*(i%2),64*(i//2)))
 sheet.save(Path(__file__).resolve().parents[2]/'Frosthunt/weapons/manta.png')

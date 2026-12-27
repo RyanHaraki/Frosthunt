@@ -6,6 +6,10 @@ func _process(_dt):
 	var u=players[1]
 	for i in weapons.size():
 		draw_gear(1,i)
+		if weapon.energy_bolt:
+			if not weapon.rest_rotation.is_zero_approx():errors.append("plasma rest alignment")
+			var centre=weapon.sight_position+emitter.position*weapon.model_scale
+			if Vector2(centre.x,centre.y).length()>.0001:errors.append("coil sight offset")
 		raised=1.
 		var motion=Vector2(.4,.06)
 		var initial=Vector2(-yaw,pitch)

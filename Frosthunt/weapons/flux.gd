@@ -5,7 +5,7 @@ var shell
 var remaining=0.
 var duration=.13
 
-func mount(model,at,diameter,fx):
+func mount(model,at,diameter):
 	name="Flux"
 	mesh=QuadMesh.new()
 	mesh.size=Vector2.ONE*diameter
@@ -19,11 +19,6 @@ func mount(model,at,diameter,fx):
 		if finish and finish.get_shader_parameter("arc_cell"):
 			if not shell:shell=finish.duplicate()
 			part.set_surface_override_material(0,shell)
-	# Keep a faint halo at each electrode even between shots.
-	for side in [-1.,1.]:
-		var halo=fx.glow(model,diameter*.18)
-		halo.position=at+Vector3(0.,.04*side,.032-.014*side)*diameter
-		halo.modulate=Color(.45,1.,.76,.72)
 	hide()
 	model.add_child(self)
 
@@ -32,11 +27,12 @@ func discharge(charged):
 	remaining=duration
 	surface.set_shader_parameter("surge",float(charged))
 
-func advance(dt,level):
+func advance(dt,level,aim=0.):
 	var burst=remaining/duration
 	remaining=maxf(0.,remaining-dt)
 	visible=burst>0. or level>.01
 	if shell:shell.set_shader_parameter("excitation",level+burst*1.6)
 	if visible:
+		surface.set_shader_parameter("aim",aim)
 		surface.set_shader_parameter("fill",level)
 		surface.set_shader_parameter("burst",burst)

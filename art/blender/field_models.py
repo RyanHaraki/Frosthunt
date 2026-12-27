@@ -227,29 +227,35 @@ def thompson():
     body('Bolt')
 
 def plasma():
-    # One negative space between two hooked electrodes. +Y is downrange.
-    lathe([(-.048,-.063,.022,.093),(.018,-.059,.049,.122),
-           (.088,-.041,.042,.116),(.145,-.036,.023,.099)],2,8,end=4)
-    lathe([(.094,-.041,.021,.098),(.141,-.04,.037,.111),
-           (.168,-.042,.031,.105)],3,6,end=3)
+    # Compact field projector with one hollow induction collar. +Y is downrange.
+    lathe([(-.051,-.062,.025,.08),(.015,-.07,.046,.107),
+           (.084,-.056,.04,.093),(.111,-.032,.029,.048)],2,8,end=4)
+    rod((0,.101,-.012),(0,.116,-.051),.009,3)
     body('Frame')
-    lathe([(-.048,-.162,.031,.034),(.04,-.157,.053,.047),
-           (.107,-.149,.038,.032)],2,8,end=4)
+    lathe([(-.05,-.161,.031,.031),(.024,-.156,.052,.044),
+           (.092,-.146,.04,.028)],3,8,end=4)
     body('Magazine')
-    # Smooth dorsal shell and smaller lower jaw. Broad surfaces carry the colour.
-    lathe([(-.079,.015,.028,.022),(-.004,.045,.066,.053),
-           (.121,.08,.084,.052),(.327,.084,.071,.044),
-           (.425,.076,.059,.044),(.471,.056,.045,.031)],0,10,end=4)
-    lathe([(.044,-.146,.026,.023),(.142,-.137,.059,.044),
-           (.324,-.111,.065,.041),(.413,-.079,.053,.035),
-           (.452,-.053,.037,.021)],1,8,end=4)
-    for y,z in [(.449,.043),(.43,-.048)]:
-        tube(y-.013,y+.024,z,.023,5,8,end=5)
-    tube(.287,.312,.132,.005,5,6,end=5)
+    # Broad shell tapers into the collar's foot.
+    lathe([(-.047,.018,.052,.036),(.021,.015,.081,.06),
+           (.129,.008,.086,.063),(.247,-.004,.065,.049),
+           (.355,-.002,.047,.036),(.399,.006,.032,.029)],0,10,end=2)
+    # Each tuple defines axial position, radius and finish of the next band.
+    profile=[(.308,.095,3),(.323,.111,1),(.376,.111,3),
+             (.393,.095,2),(.393,.078,5),(.374,.072,2),
+             (.334,.072,5),(.315,.074,2),(.308,.079,1)]
+    n=12
+    rings=[]
+    for depth,radius,_ in profile:
+        rings.append([point((radius*sin(tau*i/n),depth,.126-radius*cos(tau*i/n))) for i in range(n)])
+    for j,(_,_,skin) in enumerate(profile):
+        a,c=rings[j],rings[(j+1)%len(profile)]
+        for i in range(n):
+            k=(i+1)%n
+            t=5 if j==8 and i in (0,5,8) else skin
+            face((a[i],c[i],c[k],a[k]),t)
     body('Receiver')
-    lathe([(-.06,.046,.021,.012),(.015,.087,.044,.024),
-           (.119,.114,.053,.021),(.246,.117,.04,.015),
-           (.289,.118,.026,.009)],2,8,end=4)
+    lathe([(-.049,.038,.024,.018),(.018,.054,.042,.027),
+           (.142,.048,.037,.026),(.248,.025,.018,.014)],2,8,end=4)
     body('Bolt')
 
 # Optionally supply weapon keys after -- to regenerate selected models.

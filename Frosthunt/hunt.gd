@@ -101,7 +101,7 @@ func load_view(profile):
 	emitter=null
 	if weapon.energy_bolt:
 		emitter=FLUX.new()
-		emitter.mount(view,weapon.muzzle/weapon.model_scale,.76,plasma_fx)
+		emitter.mount(view,weapon.muzzle/weapon.model_scale,.76)
 func prepare_weapons():
 	add_child(plasma_fx)
 	weapons=weapons.duplicate()
@@ -2346,7 +2346,7 @@ func animate(dt):
 				if peer_profile.energy_bolt:
 					var flux=FLUX.new()
 					# World GLB bakes the hunter hand offset into its vertices.
-					flux.mount(prop,Vector3(.108,1.289,-.064)+peer_profile.muzzle,.76*peer_profile.model_scale,plasma_fx)
+					flux.mount(prop,Vector3(.108,1.289,-.064)+peer_profile.muzzle,.76*peer_profile.model_scale)
 				prop.name="Held"
 				other.add_child(prop)
 			other.set_meta("slot",u.slot)
@@ -2478,8 +2478,7 @@ func _physics_process(dt):
 	blink.scale=Vector3.ONE*max(.01,kick*sqrt(weapon.power))
 	flash.light_energy=kick*8*weapon.power if kick>.71 else charge_level*1.4
 	if emitter:
-		emitter.scale=Vector3.ONE*lerpf(1.,.46,aim)
-		emitter.advance(dt,charge_level)
+		emitter.advance(dt,charge_level,aim)
 		flash.light_color=Color("56ffb1")
 	bolt_timer-=dt
 	if reload_buffer and bolt_timer<=-.025:
