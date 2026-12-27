@@ -29,7 +29,6 @@ var interrupted_grip
 var interrupted_bolt
 var offset=Vector3.ZERO
 var turn=Vector3.ZERO
-var drift=Vector2.ZERO
 func bind(view,profile,action):
 	model=view
 	left_arm=view.get_node_or_null("LeftArm")
@@ -68,7 +67,6 @@ func reset():
 	blend=0.
 	start_ammo=-1
 	recovery=0.
-	drift=Vector2.ZERO
 	running=0.
 	cant=0.
 func window(t,a,b,c,d):
@@ -77,7 +75,7 @@ func move_action(slide,lift):
 	if bolt:
 		bolt.transform=home.translated_local(w.action_travel*slide)
 		bolt.basis=home.basis*Basis.from_euler(w.action_rotation*lift)
-func pose(gun,dt,remaining,ammo,progress,aim,run,strafe,step,moving,sway,raised):
+func pose(gun,dt,remaining,ammo,progress,aim,run,strafe,step,moving,raised):
 	var loading=remaining>0.
 	if loading and previous<=0.:start_ammo=ammo
 	first=ammo==start_ammo
@@ -119,14 +117,14 @@ func pose(gun,dt,remaining,ammo,progress,aim,run,strafe,step,moving,sway,raised)
 	gun.position+=Vector3(-.26,.19,1.)*close_up
 	var free=(1.-aim)*(1.-tilt)
 	var ease=1.-exp(-dt*11./w.inertia())
-	drift=drift.lerp(sway,ease)
 	cant=lerpf(cant,strafe,ease)
 	running=lerpf(running,moving if run else 0.,ease)
 	var stride=running*free*(1.-window(progress,0.,.015,.26,.71))
-	gun.position+=offset+Vector3(-.095,-.048,.048)*stride+Vector3(-drift.x,drift.y,0.)*free
-	gun.rotation+=turn+Vector3(-.13,w.sprint_yaw,-.39)*stride
-	gun.rotation+=Vector3(drift.y*.87,drift.x*.96,-cant*.042+drift.x*1.45)*free
+	gun.position+=offset+Vector3(-.095,-.048,.048)*stride
+	gun.rotation+=turn+Vector3(0.,0.,-.39)*stride
+	gun.rotation.z-=cant*.042*free
 	gun.rotation.z+=sin(step)*stride*.037+.47*(1.-smoothstep(.03,.94,raised))
+	return stride
 func internal(t,k,ammo,p,loading):
 	var wrist=window(p,.07,.24,.76,.99)
 	var lift=window(p,.19,.32,.69,.79)

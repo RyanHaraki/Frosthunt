@@ -76,7 +76,7 @@ func _draw():
 	if game.aim>.8 and game.breath<.995:
 		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
 		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
-	if game.hit_time>0:
+	if game.hit_time>0 and game.aim>.8:
 		for i in 4:
 			var d=Vector2.RIGHT.rotated(PI*.25+i*PI*.5)
 			draw_line(c+d*7,c+d*15,GOLD,2,true)

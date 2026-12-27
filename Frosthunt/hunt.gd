@@ -27,8 +27,8 @@ var aim=0.
 var blink=MeshInstance3D.new()
 var bolt_part
 var kick=0.
-var bolt_timer=0.
 var hit_time=0.
+var bolt_timer=0.
 var tick=0
 var elapsed=0.
 var closing=false
@@ -56,7 +56,7 @@ var debug_panel=preload("res://scripts/ui/field_debug.gd").new()
 var overlay=preload("res://scripts/ui/overlay.gd").new()
 var breath=1.
 var recovering=false
-var sway=Vector2.ZERO
+var free_aim=preload("res://weapons/free_aim.gd").new()
 var hud_bg=ColorRect.new()
 var moving=0.
 var projectiles=[]
@@ -670,6 +670,7 @@ func draw_gear(next,index):
 	shell_count=0
 	gear=next
 	handling.reset()
+	free_aim.reset()
 	shown_reload=0.
 	cancel_foley(multiplayer.get_unique_id())
 	reload_buffer=false
@@ -784,11 +785,15 @@ func _input(event):
 		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=max(3,zoom-1)
 	if event is InputEventMouseMotion:
 		var speed=.0023*cam.fov/74.
-		sway=(sway+event.relative*.00018*weapon.inertia()).limit_length(.036)
-		yaw-=event.relative.x*speed
-		pitch=clamp(pitch-event.relative.y*speed,-1.38,1.38)
-	if event is InputEventMouseButton and event.button_index==1 and event.pressed:request(false)
+		var delta=event.relative*Vector2(speed,-speed)
+		if gear==1 and raised>=1. and pending_gear<0 and me and me.reload<=0 and scanner.lift<.08 and tracking.reading==null:
+			delta=free_aim.steer(delta,aim)
+		turn_view(delta)
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:request(false)
 	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
+func turn_view(delta:Vector2):
+	yaw-=delta.x
+	pitch=clampf(pitch+delta.y,-1.38,1.38)
 var reload_buffer=false
 func request(reload):
 	if scanner.lift>.08:
@@ -802,10 +807,12 @@ func request(reload):
 	if not reload and weapon.automatic:
 		if auto_wait>0:return
 		auto_wait=weapon.interval
-	var spread=lerpf(weapon.hip_spread*(1.+moving),weapon.sight_spread+moving*.006,smoothstep(0.,1.,aim))
+	var accuracy=smoothstep(.24,1.,aim)
+	var turn_penalty=free_aim.offset.length()*.18
+	var spread=lerpf(weapon.hip_spread*(1.+moving)+turn_penalty,weapon.sight_spread+moving*.006,accuracy)
 	spread*=1.+.55*handling.running*(1.-aim)+.39*response.shake
 	if players.has(multiplayer.get_unique_id()) and players[multiplayer.get_unique_id()].low:spread*=.82
-	var dir=(-cam.global_basis.z+cam.global_basis.x*randf_range(-spread,spread)+cam.global_basis.y*randf_range(-spread,spread)).normalized()
+	var dir=free_aim.shot(cam.global_basis,spread)
 	if multiplayer.is_server():fire(1,dir,reload)
 	else:trigger.rpc_id(1,dir,reload)
 @rpc("any_peer","reliable")
@@ -2167,6 +2174,7 @@ func _physics_process(dt):
 		epoch=u.life
 		pos=u.p
 		valley.update_view(pos)
+		free_aim.reset()
 		pitch=0.
 		if overlay.opened:toggle_map(false)
 	if u.hp<=0 or last_hp<=0:
@@ -2193,6 +2201,10 @@ func _physics_process(dt):
 	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
+	if live and gear==1:
+		turn_view(free_aim.settle(dt,weapon.inertia(),aim))
+	else:
+		free_aim.reset()
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
 	var noise=0.
 	if v.length()>0:
@@ -2246,7 +2258,6 @@ func _physics_process(dt):
 	blink.visible=kick>.71
 	blink.scale=Vector3.ONE*max(.01,kick*sqrt(weapon.power))
 	flash.light_energy=kick*8*weapon.power if kick>.71 else 0.
-	sway=sway.lerp(Vector2.ZERO,min(1.,dt*10/weapon.inertia()))
 	bolt_timer-=dt
 	if reload_buffer and bolt_timer<=-.025:
 		reload_buffer=false
@@ -2270,7 +2281,12 @@ func _physics_process(dt):
 	else:
 		shown_reload=clampf(shown_reload-dt,maxf(.001,remaining-.065),remaining)
 	reload_ammo=u.ammo
-	handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,sway,raised)
+	var stride=handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,raised)
+	free_aim.pose(elapsed,step,moving,low,t,stride,weapon.sprint_yaw)
+	# Rotate the authored hip pose around the camera, preserving the sight zero.
+	var swing=free_aim.rotation()
+	gun.position=swing*gun.position
+	gun.basis=swing*gun.basis
 	gun.position.y-=.54*scanner.lift+.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
@@ -2289,9 +2305,8 @@ func _physics_process(dt):
 	hud.visible=not hud.text.is_empty() and not overlay.opened
 	hud_bg.visible=hud.visible
 	hud_bg.size=Vector2(hud.get_minimum_size().x+34,47)
-	center.text="·" if gear==1 and aim<.8 else ""
+	center.text=""
 	hit_time-=dt
-	if hit_time>0:center.text=""
 	if u.hp<=0:
 		var survivors=players.values().any(func(other):return other.hp>0)
 		var result="You're out" if survivors else "Hunt over"

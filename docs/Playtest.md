@@ -1,6 +1,6 @@
-# Frosthunt 48 · Frostpine Valley
+# Frosthunt 49 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-48.app on Mac or Frosthunt-48.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-49.app on Mac or Frosthunt-49.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -31,6 +31,8 @@ Press a number key to draw a weapon. Press the same key again to stow it. Switch
 | 1 | Rifle | 5 | 0.28 s | Bolt action with iron sights. Reload individual rounds. |
 | 2 | Barrett .50 | 10 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
 | 3 | Double 12G | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
+
+There is no dot when you fire from the hip. The weapon leads the camera as you turn. Walking and breathing move the muzzle. Sprinting lowers it. Hip shots follow that movement. Crouch to reduce sway. Hold the right mouse button until the iron sights or scope line up for a precise shot. Hold Shift while aiming to steady your breathing.
 
 Aim times start after you draw the weapon. Crouch to reduce recoil. General fog starts at 60 m. Low mist forms earlier in valleys and along waterways. It completely obscures the terrain and animals at 160 m, including through the scope and binoculars. The map records your sightings during each hunt.
 
@@ -194,7 +196,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 48 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 49 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

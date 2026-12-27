@@ -15,6 +15,10 @@
 
 Weight changes draw speed, aim time, sway, recoil and recovery. Power changes kick, sound, penetration and damage. Recoil Gain and Shake Gain tune the two effects independently. Set Shake Gain to zero to remove the vibration. The game uses approximate values for play balance.
 
+## Free aim
+
+Set Hip Spread and Sight Spread in radians. These control the spread around the current aim direction. Free aim applies the same angular displacement to the resting weapon pose and the projectile direction. Keep Rest Rotation for visual alignment. Sprint Yaw also changes the shot direction during a sprint. Heavier weapons take longer to settle. The displacement reaches zero at full aim. The shotgun keeps its pellet cone.
+
 ## Impact settings
 
 Set Projectile Grams for one bullet or one pellet. Set Drag Per Metre to tune momentum loss with distance. The game uses the remaining penetration budget to estimate momentum carried out by an exiting projectile. Each impact acts on the first body part it hits.
