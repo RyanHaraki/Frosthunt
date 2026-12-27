@@ -248,12 +248,13 @@ func rounded(where,size,mat):
 	piece.scale=size
 	return piece
 
+var arms
 func build():
 	var rubber=material("252621")
-	var glove=material("37332b",true)
+	var glove=arms.surface("glove",true)
 	var steel=material("8d8972")
 	var field=material("636648",true)
-	var cloth=material("61543e",true)
+	var cloth=arms.surface("binding",true)
 	var amber=material("e69936")
 	amber.emission_enabled=true
 	amber.emission=Color("c47c18")
@@ -285,7 +286,7 @@ func build():
 	block(Vector3(.072,.141,-.008),Vector3(.024,.006,.024),steel)
 	# The right hand wraps the housing. Carry the sleeve past the frame.
 	rounded(Vector3(.126,-.041,-.014),Vector3(.123,.186,.145),cloth)
-	rounded(Vector3(.183,-.21,-.018),Vector3(.154,.37,.165),field).rotation.z=.34
+	rounded(Vector3(.183,-.21,-.018),Vector3(.154,.37,.165),arms.surface("sleeve",true)).rotation.z=.34
 	rounded(Vector3(.142,-.125,-.002),Vector3(.14,.085,.153),rubber).rotation.z=.34
 	for j in 3:
 		rounded(Vector3(.12,.04-j*.032,.025),Vector3(.059,.041,.069),glove)

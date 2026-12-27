@@ -6,9 +6,9 @@ const GRAIN=preload("res://weapons/finish.png")
 const FIELD=preload("res://weapons/field46.png")
 const MANTA=preload("res://weapons/manta.png")
 const PALETTE={
- "Manta56":"ffffff","Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
- "sleeve":"67634a","brass":"d6a350","case":"b89156","bronzed":"826343","bronze":"655541"}
+ "Manta56":"ffffff","Field46":"ffffff","brass":"d6a350","case":"b89156","bronzed":"826343","bronze":"655541"}
 var materials={}
+var arms=preload("res://scripts/hunters/arms.gd").new()
 var w
 var model
 var bolt
@@ -49,11 +49,18 @@ func bind(view,profile,action):
 
 func apply_finish(root):
 	for part in root.get_children():
+		if part==left_arm or part==right_arm:
+			part.mesh=arms.forearm_mesh()
+			part.material_override=arms.surface("sleeve")
+			continue
 		if not part is MeshInstance3D:continue
 		for i in part.mesh.get_surface_count():
 			var original=part.mesh.surface_get_material(i)
 			if not original:continue
 			var key=original.resource_name
+			if part.name in ["Hand","Grip"] and key in arms.PARTS:
+				part.set_surface_override_material(i,arms.surface(key))
+				continue
 			if not PALETTE.has(key):continue
 			if not materials.has(key):
 				var data=PALETTE[key]

@@ -21,7 +21,7 @@ def paint(index):
         n=gaussian_filter(rng.normal(size=x.shape),size)
         return n/n.std()
     for j,key in enumerate(keys):
-        c=rgb((colors+colors[2:3]*2+[colors[1],'c2b596',colors[3],'334b4b','45362a'])[j])
+        c=rgb((colors+colors[2:3]*2+[colors[1],'c2b596',colors[3],'334b4b',('604432','65391f','343940','414330')[index]])[j])
         tex=3*noise(.3)+4*noise(2)+5*noise(6)
         tex+=7*np.cos((x-64)*.098)+5*np.sin(y*.09)
         if key in ('coat','sleeve','pants','hat','calf','trousers','cuff'):

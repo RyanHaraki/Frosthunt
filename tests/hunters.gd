@@ -10,6 +10,16 @@ func _process(_dt):
 			players[i+1]=players[1].duplicate(true)
 			players[i+1].outfit=next
 		var u=players[i+1]
+		handling.arms.select(i)
+		for profile in weapons:
+			load_view(profile)
+			var sheet=handling.arms.SHEETS[i]
+			for node in [handling.left_arm,handling.right_arm]:
+				if node.material_override.get_shader_parameter("outfit")!=sheet:errors.append("sleeve")
+			for node in [handling.grip,handling.support]:
+				for surface in node.mesh.get_surface_count():
+					if node.get_surface_override_material(surface).get_shader_parameter("outfit")!=sheet:errors.append("glove")
+			if scanner.arms.surface("glove",true).get_shader_parameter("outfit")!=sheet:errors.append("scanner glove")
 		var actor=HUNTER.new()
 		add_child(actor)
 		actor.setup(i)

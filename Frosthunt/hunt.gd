@@ -553,6 +553,7 @@ func _ready():
 	add_child(cam)
 	cam.near=.025
 	cam.add_child(scanner)
+	scanner.arms=handling.arms
 	scanner.setup(valley,trails)
 	trails.scanner=scanner
 	cam.position=valley.ground(0,15.7)+UP*1.20
@@ -2608,6 +2609,7 @@ func _physics_process(dt):
 	var id=multiplayer.get_unique_id()
 	if not players.has(id):return
 	var u=players[id]
+	handling.arms.select(u.outfit)
 	if elapsed>=overlay.inventory_until:preview=-1
 	if not Input.is_mouse_button_pressed(1):consumed_click=false
 	if epoch!=u.life or u.hp<=0:
