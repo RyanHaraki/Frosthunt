@@ -18,22 +18,36 @@ func _process(_dt):
 		fire(1,(core-u.p-UP*1.67).normalized(),false)
 		for frame in 40:ballistics(1./60.)
 		if practice.hits!=1:errors.append("rifle at %d m"%practice.DISTANCES[i])
-	# Same broadside aim at both distances, including the near thigh.
+	# Fire through the posed mesh, then let the wound settle for a minute.
 	draw_gear(1,3)
-	for metres in [15,75]:
+	for metres in [5,15,25,75]:
 		practice.lane=practice.DISTANCES.find(metres)
-		practice.spawn()
-		var core=models[0].get_node("Core").global_position
-		u.cd=0.
-		fire(1,(core-u.p-UP*1.67).normalized(),false)
-		for frame in 48:ballistics(1./60.)
-		if pack[0].wounds.is_empty():
-			errors.append("pistol miss at %d m"%metres)
-			continue
-		var wound=pack[0].wounds[0]
-		if metres==15 and (wound.damage<15 or wound.damage>25 or not "Gut" in wound.organs):
-			errors.append("pistol close damage or penetration")
-		if metres==75 and wound.damage>=15:errors.append("pistol distance falloff")
+		for region in ["centre","lung","heart","brain"]:
+			practice.spawn()
+			var point=models[0].get_node("Core").global_position
+			match region:
+				"lung":point=models[0].get_node("Core").to_global(Vector3(0,.105,-.57))
+				"heart":point=models[0].get_node("Core").to_global(Vector3(0,-.14,-.78))
+				"brain":point=models[0].get_node("Skull").to_global(Vector3(0,.093,-.125))
+			u.cd=0.
+			u.ammo=10
+			fire(1,(point-u.p-UP*1.67).normalized(),false)
+			for frame in 48:ballistics(1./60.)
+			var d=pack[0]
+			if d.wounds.is_empty():
+				errors.append([metres,region,"pistol miss"])
+				continue
+			var wound=d.wounds[0]
+			if wound.depth>.12 or wound.organs.size()>1 or "Brain" in wound.organs or "Heart" in wound.organs:
+				errors.append([metres,region,"excess penetration",wound.organs])
+			if region=="centre" and (wound.organs or (metres==15 and wound.damage<11) or (metres==75 and wound.damage>=11)):
+				errors.append([metres,"centre damage or depth"])
+			if region=="lung" and metres<=25 and wound.organs!=["Left lung"]:
+				errors.append([metres,"near lung",wound.organs])
+			for step_index in 120:server(.5)
+			if d.hp<=0 or d.bleeding or wound.lost>28.001:
+				errors.append([metres,region,"unbounded bleed"])
+			if region=="lung" and metres<=25 and wound.lost<27.99:errors.append("lung bleed")
 	practice.lane=0
 	for i in weapons.size():
 		practice.spawn()

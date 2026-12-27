@@ -1,6 +1,6 @@
-# Frosthunt 57 · Frostpine Valley
+# Frosthunt 58 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-57.app on Mac or Frosthunt-57.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-58.app on Mac or Frosthunt-58.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -45,7 +45,7 @@ Press a number key to draw a weapon. Press the same key again to stow it. Switch
 | 1 | Rifle | 5 | 0.28 s | Bolt action with iron sights. Reload individual rounds. |
 | 2 | Barrett .50 | 5 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
 | 3 | Double 12G | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
-| 4 | Pistol | 10 | 0.13 s | One shot per click. Quick draw. A broadside centre hit can reach the gut at 15 m. Damage drops with distance. |
+| 4 | Pistol | 10 | 0.13 s | One shot per click. Quick draw. A well-placed broadside shot can reach the near lung. Maximum tissue depth is 12 cm. |
 | 5 | Thompson | 30 | 0.28 s | One three-round burst per click. Later rounds climb. A short magazine fires only the remaining rounds. |
 | 6 | Plasma | 100 energy | 0.19 s | Tap for a 5-unit bolt. Hold for 1.4 seconds and release for a 25-unit surge. |
 
@@ -200,6 +200,8 @@ Each raptor hears the shot separately. An animal that cannot identify the shoote
 
 Watch the feet. A raptor can leap early, make a low intercept or slow down before a rush. Change direction as it commits. It cannot steer during the leap.
 
+The 10-round pistol stops at the skull. Each pistol hit can wound one organ and cause up to 28 HP of blood loss. A healthy raptor survives a single pistol hit.
+
 Each raptor starts with 100 HP. Each kill gives you one point. A brain hit kills immediately. A hit elsewhere on the head can leave the animal able to attack. A heart wound causes rapid blood loss. A wounded raptor can still bite before it dies. Lung, spine and leg wounds can slow it down.
 
 The game calculates the shot path through the moving mesh. Range, tissue depth and body part affect penetration. The model uses approximate organ volumes and game damage rates. Minor bleeding from soft tissue slows and stops. The shot that causes fatal impact earns the point. For a delayed death, the shooter responsible for the strongest active bleed earns the point.
@@ -221,7 +223,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 57 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 58 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

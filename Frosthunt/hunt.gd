@@ -387,6 +387,9 @@ func bleed(d,dt):
 		var rate=w.bleed
 		if w.organs.is_empty():rate*=1.-smoothstep(3.,14.,w.age)
 		var lost=minf(d.hp,rate*dt)
+		if w.get("bleed_limit",-1.)>=0.:
+			lost=minf(lost,maxf(0.,w.bleed_limit-w.lost))
+			if lost<=0.:continue
 		var external=.56 if not w.organs.is_empty() else 1.
 		if w.exit:external+=.32
 		if "Heart" in w.organs:external=.88
@@ -1289,7 +1292,7 @@ func ballistics(dt):
 		elif fallen_hit!=null:
 			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
 			passing_shot(b,endpoint)
-			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile.wound_power(),b.profile.penetration)
+			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
 			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
 			moved[fallen_hit.serial].append(impact_data(b,trace,w))
 			finish_projectile(i)
@@ -1297,8 +1300,7 @@ func ballistics(dt):
 			passing_shot(b,endpoint)
 			var metres=b.limit-b.left+dist
 			var id=b.owner
-			var w=anatomy.wound(trace,metres,id,b.profile.wound_power(),b.profile.penetration)
-			w.bleed*=b.profile.bleed_scale
+			var w=anatomy.wound(trace,metres,id,b.profile)
 			w.stagger=b.profile.stagger_seconds
 			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,hit.id)
 			w.contact=impact_data(b,trace,w)

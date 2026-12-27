@@ -53,7 +53,9 @@ func organ_crossing(part,pose,p,ray):
 	var det=b*b-a*(delta.length_squared()-1.)
 	if det<=0:return Vector2(INF,INF)
 	return Vector2((-b-sqrt(det))/a,(-b+sqrt(det))/a)
-func wound(t,metres,owner,power=1.,penetration=1.):
+func wound(t,metres,owner,profile):
+	var power=profile.wound_power()
+	var penetration=profile.penetration
 	var budget=maxf(.005,penetration*sqrt(power)*lerp(.82,.38,smoothstep(9.,78.,metres)))
 	var initial=budget
 	var end=t.start
@@ -66,6 +68,10 @@ func wound(t,metres,owner,power=1.,penetration=1.):
 		if s[1]<=start:continue
 		var drag=1.12 if s[2]=="Skull" else (1.2 if s[2].begins_with("Thigh") else 1.)
 		var length=minf(s[1]-start,budget/drag)
+		if profile.soft_round and s[2]=="Skull":
+			# Spend the remaining energy on the skull surface.
+			length=minf(length,.012)
+			budget=0.
 		var kind="Torso" if s[2]=="Core" else s[2]
 		if kind not in regions:regions.append(kind)
 		depth+=length
@@ -77,9 +83,10 @@ func wound(t,metres,owner,power=1.,penetration=1.):
 			break
 	var names=[]
 	var hits=[]
-	var damage=clampi(roundi(4+44*tissue),4,39)
+	var damage=clampi(roundi(4+44*tissue*profile.tissue_damage_scale),4,39)
 	var rate=minf(tissue*1.6,.84)
 	for part in ORGANS:
+		if profile.soft_round and part[1]=="Skull":continue
 		var cross=organ_crossing(part,t.pose,t.p,t.ray)
 		var first=maxf(cross.x,t.start)
 		if first>=minf(end,cross.y):continue
@@ -87,12 +94,15 @@ func wound(t,metres,owner,power=1.,penetration=1.):
 		for span in t.spans:
 			if span[2]==part[1] and maxf(first,span[0])<minf(minf(end,cross.y),span[1]):inside=true
 		if not inside:continue
-		hits.append([first,part[0]])
+		hits.append([first,part])
+	hits.sort_custom(func(a,b):return a[0]<b[0])
+	for hit in hits:
+		var part=hit[1]
+		names.append(part[0])
 		damage+=part[5]
 		rate+=part[6]
-	hits.sort_custom(func(a,b):return a[0]<b[0])
-	for hit in hits:names.append(hit[1])
+		if profile.soft_round:break
 	if "Brain" in names:rate=0.
 	# Remaining penetration budget approximates remaining kinetic energy.
 	var transfer=1.-sqrt(clampf(budget/initial,0.,1.))
-	return {transfer=transfer,pose=t.pose,entry=t.p+t.ray*t.start,stop=t.p+t.ray*end,depth=depth,exit=exits,parts=regions,organs=names,damage=100 if "Brain" in names else clampi(roundi(damage*sqrt(power)),1,85),bleed=rate,lost=0.,age=0.,distance=metres,owner=owner}
+	return {transfer=transfer,pose=t.pose,entry=t.p+t.ray*t.start,stop=t.p+t.ray*end,depth=depth,exit=exits,parts=regions,organs=names,damage=100 if "Brain" in names else clampi(roundi(damage*sqrt(power)),1,85),bleed=rate*profile.bleed_scale,bleed_limit=profile.bleed_limit,lost=0.,age=0.,distance=metres,owner=owner}

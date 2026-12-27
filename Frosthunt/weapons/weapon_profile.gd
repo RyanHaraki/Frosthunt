@@ -102,6 +102,12 @@ func fresh_ammo()->int:
 @export var energy_bolt=false
 @export var gravity_scale=1.
 @export var bleed_scale=1.
+## Tissue damage can be tuned independently of depth and organ bonuses.
+@export var tissue_damage_scale=1.
+## Soft rounds stop at the skull and can wound only the first organ.
+@export var soft_round=false
+## Maximum HP lost to bleeding per wound. Negative means unlimited.
+@export var bleed_limit=-1.
 @export var stagger_seconds=0.
 ## A negative value preserves the traditional power-based calculation.
 @export var damage_power=-1.
