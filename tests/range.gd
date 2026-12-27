@@ -18,6 +18,22 @@ func _process(_dt):
 		fire(1,(core-u.p-UP*1.67).normalized(),false)
 		for frame in 40:ballistics(1./60.)
 		if practice.hits!=1:errors.append("rifle at %d m"%practice.DISTANCES[i])
+	# Same broadside aim at both distances, including the near thigh.
+	draw_gear(1,3)
+	for metres in [15,75]:
+		practice.lane=practice.DISTANCES.find(metres)
+		practice.spawn()
+		var core=models[0].get_node("Core").global_position
+		u.cd=0.
+		fire(1,(core-u.p-UP*1.67).normalized(),false)
+		for frame in 48:ballistics(1./60.)
+		if pack[0].wounds.is_empty():
+			errors.append("pistol miss at %d m"%metres)
+			continue
+		var wound=pack[0].wounds[0]
+		if metres==15 and (wound.damage<15 or wound.damage>25 or not "Gut" in wound.organs):
+			errors.append("pistol close damage or penetration")
+		if metres==75 and wound.damage>=15:errors.append("pistol distance falloff")
 	practice.lane=0
 	for i in weapons.size():
 		practice.spawn()
