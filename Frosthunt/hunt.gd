@@ -808,7 +808,7 @@ func request(reload):
 		if auto_wait>0:return
 		auto_wait=weapon.interval
 	var accuracy=smoothstep(.24,1.,aim)
-	var turn_penalty=free_aim.offset.length()*.18
+	var turn_penalty=free_aim.turn_spread
 	var spread=lerpf(weapon.hip_spread*(1.+moving)+turn_penalty,weapon.sight_spread+moving*.006,accuracy)
 	spread*=1.+.55*handling.running*(1.-aim)+.39*response.shake
 	if players.has(multiplayer.get_unique_id()) and players[multiplayer.get_unique_id()].low:spread*=.82
@@ -2201,10 +2201,6 @@ func _physics_process(dt):
 	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
-	if live and gear==1:
-		free_aim.settle(dt,weapon.inertia(),aim)
-	else:
-		free_aim.reset()
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
 	var noise=0.
 	if v.length()>0:
@@ -2282,7 +2278,7 @@ func _physics_process(dt):
 		shown_reload=clampf(shown_reload-dt,maxf(.001,remaining-.065),remaining)
 	reload_ammo=u.ammo
 	var stride=handling.pose(gun,dt,shown_reload,u.ammo,progress,t,run,v.dot(cam.basis.x),step,moving,raised)
-	free_aim.pose(elapsed,step,moving,low,t,stride,weapon.sprint_yaw)
+	free_aim.pose(dt,step,moving,low,t,stride,weapon.sprint_yaw)
 	# Rotate the authored hip pose around the camera, preserving the sight zero.
 	var swing=free_aim.rotation()
 	gun.position=swing*gun.position

@@ -1,25 +1,32 @@
 extends RefCounted
 # Angular displacement in radians. Positive X points right, positive Y up.
+const TRAVEL=Vector2(.22,.15)
 var lead=Vector2.ZERO
 var offset=Vector2.ZERO
+var previous_aim=0.
+var turn_spread=0.
 
 func reset():
 	lead=Vector2.ZERO
 	offset=Vector2.ZERO
+	previous_aim=0.
+	turn_spread=0.
 
-# The camera consumes the full mouse delta. Only the gun retains a lead.
 func steer(delta:Vector2,aim:float)->void:
-	lead=(lead+delta*.30*(1.-smoothstep(0.,.9,aim))).limit_length(.08)
+	# Independent stops let the player move vertically at either horizontal edge.
+	var motion=delta*.78*(1.-smoothstep(0.,.9,aim))
+	lead=(lead+motion).clamp(-TRAVEL,TRAVEL)
+	turn_spread=minf(.015,turn_spread+motion.length()*.075)
 
-func settle(dt:float,inertia:float,aim:float)->void:
-	# Lose 95% of turn displacement in about 110–155 ms for the field weapons.
-	lead*=exp(-dt*(27./sqrt(inertia)+18.*aim))
-	if aim>=.99 or lead.length_squared()<.00000001:lead=Vector2.ZERO
-
-func pose(time,step,moving,low,aim,stride,sprint_yaw):
-	var breath=Vector2(.013*sin(time*1.43)+.006*sin(time*2.51),.014*cos(time*1.97))
+func pose(dt,step,moving,low,aim,stride,sprint_yaw):
+	# Only the extra spread from a fast turn decays when the mouse stops.
+	turn_spread=move_toward(turn_spread,0.,dt*.10)
+	# Consume the offset as the sights rise. Lowering them never restores it.
+	if aim>previous_aim:
+		lead*=(1.-aim)/(1.-previous_aim)
+	previous_aim=aim
 	var walk=Vector2(.033*sin(step*.5),.023*cos(step))*moving
-	offset=(lead+(breath+walk)*(.64 if low else 1.))*(1.-aim)
+	offset=lead+walk*(.64 if low else 1.)*(1.-aim)
 	offset+=Vector2(-sprint_yaw,-.13)*stride
 
 func rotation()->Basis:
