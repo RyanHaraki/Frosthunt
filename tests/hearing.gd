@@ -4,6 +4,39 @@ func _process(_dt):
 	checked=true
 	var u=players[1]
 	var errors=[]
+	# A stationary, crouched hunter scans behind two listeners. Nearby
+	# animals get a search point, never an automatic prey lock.
+	u.p=valley.ground(0,15)
+	u.low=true
+	u.noise=0.
+	var site=u.p
+	record_scan(1,u.life-1)
+	if u.get("scan_noise")!=null:errors.append("stale scan")
+	record_scan(1,u.life)
+	u.p+=Vector3.RIGHT*3.
+	record_scan(1,u.life)
+	if u.scan_noise.origin!=site:errors.append("duplicate scan moved source")
+	for i in 3:
+		var listener=beast(i)
+		listener.a=0.
+		listener.p=site+Vector3.FORWARD*[25.,45.,45.1][i]
+		sense(listener)
+		if i==2:
+			if listener.hunt.mode=="search":errors.append("out of range")
+			listener.p=site+Vector3.FORWARD*44.
+			elapsed+=1.
+			sense(listener)
+		if listener.hunt.mode!="search" or listener.goal!=site or listener.hunt.quarry or listener.hunt.head_lead<=0.:
+			errors.append(["scanner investigation",i])
+		listener.hunt.sound_left=.3
+		sense(listener)
+		if listener.hunt.sound_left>.31:errors.append("repeated scan reaction")
+	elapsed+=scanner.SWEEP
+	var late=beast(3)
+	late.a=0.
+	late.p=site+Vector3.FORWARD*40.
+	sense(late)
+	if late.hunt.mode=="search":errors.append("expired scan")
 	var turns=0
 	for angle in [-170,-115,115,170,180]:
 		for level in [1,2]:

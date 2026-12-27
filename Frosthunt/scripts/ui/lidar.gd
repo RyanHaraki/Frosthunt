@@ -132,7 +132,7 @@ func pulse(game):
 		game.overlay.timeout=game.elapsed+1.5
 	dismissed=false
 	held=true
-	if age<SWEEP+.25:return
+	if age<SWEEP+.25:return false
 	origin=game.pos
 	cloud.material_override.set_shader_parameter("source",origin)
 	cloud.material_override.set_shader_parameter("eye_height",game.cam.global_position.y-origin.y)
@@ -145,6 +145,7 @@ func pulse(game):
 	if sweep_audio:
 		sweep_audio.stream=next_burst()
 		sweep_audio.play()
+	return true
 
 func lower():
 	held=false

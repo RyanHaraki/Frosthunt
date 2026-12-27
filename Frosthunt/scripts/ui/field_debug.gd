@@ -37,7 +37,7 @@ func contact_noise(at,radius,kind):
 	noise_point=at
 	pulse_end=game.elapsed+.85
 	pulse_radius=radius
-	pulse_kind=["TWIG","STONE","GRASS"][kind]
+	pulse_kind=["TWIG","STONE","GRASS","LIDAR"][kind]
 func step_radius():
 	return maxf(game.audible_steps(noise),pulse_radius if game.elapsed<pulse_end else 0.)
 var count=0

@@ -763,7 +763,10 @@ func _input(event):
 			if nearest:overlay.notice="Press E to examine this kill"
 			elif gear==2 or aim>.25:overlay.notice="Lower optics to track"
 			else:
-				scanner.pulse(self)
+				if scanner.pulse(self):
+					debug_panel.contact_noise(pos,SCAN_HEARING,3)
+					if multiplayer.is_server():record_scan(1,players[1].life)
+					else:report_scan.rpc_id(1,epoch)
 				return
 			overlay.timeout=elapsed+1.8
 			return
@@ -1371,6 +1374,19 @@ func alert(d,id,duration,wounded):
 		d.charge=0.
 		d.cry=1.6
 # Preserve the movement codes on the wire. Only hearing uses the larger radius.
+const SCAN_HEARING=45.
+@rpc("any_peer","reliable")
+func report_scan(life:int):
+	if multiplayer.is_server():record_scan(multiplayer.get_remote_sender_id(),life)
+
+func record_scan(id,life):
+	var u=players.get(id)
+	if u==null or u.hp<=0 or u.life!=life:return
+	# The host owns the position and range. Keep this separate from footfalls.
+	var previous=u.get("scan_noise")
+	if previous!=null and previous.life==life and elapsed<previous.until:return
+	u.scan_noise={origin=u.p,until=elapsed+scanner.SWEEP,life=life,listeners={}}
+
 const SPRINT_HEARING=80.
 const SOUND_MEMORY=6.5
 func audible_steps(noise):
@@ -1572,6 +1588,16 @@ func sense(d):
 			watch=evidence
 			clue=source
 			sound_clue=heard
+		# A scan gives away one fixed clue per listener. It adds no visual
+		# evidence and cannot trigger the close sprint attack.
+		var pulse=u.get("scan_noise")
+		if pulse!=null and pulse.life==u.life and elapsed<pulse.until and not fleeing and not pulse.listeners.has(d.id):
+			if d.p.distance_squared_to(pulse.origin)<=SCAN_HEARING*SCAN_HEARING:
+				pulse.listeners[d.id]=true
+				if not sprint and not (aware and seen) and (watch<.5 or aware):
+					watch=.5
+					clue=pulse.origin
+					sound_clue=true
 		if aware and not seen:continue
 		var investigating=d.hunt.mode=="search" or d.hunt.sound_only
 		var recognized=seen and (aware or trace.weight>=1. or (investigating and sample[5]>=.999))
