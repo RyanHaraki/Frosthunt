@@ -1,9 +1,18 @@
 extends RefCounted
-# Trail samples share the existing seven-float network record. The print's
+# Trail samples share the existing eight-float network record. The print's
 # variant stores the foot, gait, blood and soil at the time of contact.
 const SOIL=["Earth","Mud","Rock","Snow"]
 const GAIT=["Walking","Stalking","Running"]
 const POINTS=["N","NE","E","SE","S","SW","W","NW"]
+var trails
+var bearing_mark=null
+func forget_retired():
+	if bearing_mark!=null and not trails.active(bearing_mark):
+		first_print=null
+		bearing=null
+		bearing_mark=null
+	if carcass!=null and not trails.active(carcass):carcass=null
+
 var candidate=null
 var reading=null
 var bearing=null
@@ -53,10 +62,14 @@ func guide(pos):
 func track(pos):
 	var mark=reading if reading!=null else candidate
 	if mark!=null:
+		if not trails.active(mark):return "No active trail"
 		first_print=null
+		bearing_mark=mark
 		bearing=mark[2]
 		return "Bearing saved   "+heading(bearing)
 	if carcass!=null:
+		if not trails.active(carcass):return "No active trail"
+		bearing_mark=carcass
 		first_print=carcass
 		guide(pos)
 		return "Follow the blue compass mark"
@@ -91,6 +104,7 @@ func update(game,live,dt):
 	if live and reading==null and candidate==null and game.gear!=2 and game.aim<=.25 and game.nearest==null:
 		var closest=INF
 		for site in starts:
+			if not trails.active(starts[site]):continue
 			var target=site+Vector3.UP*.22
 			var delta=target-eye
 			if delta.length_squared()>36. or delta.dot(axis)<=0.:continue

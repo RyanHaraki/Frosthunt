@@ -27,6 +27,7 @@ func _process(_dt):
 		[1.,0.,0.,.43,1.,0.,10.],
 		[2.,0.,0.,.43,0.,0.,-220.],
 		[-121.,0.,0.,.43,0.,0.,10.]]
+	for mark in marks:mark.append(0)
 	scanner.origin=Vector3.ZERO
 	scanner.collect(TestLand.new(),marks,UP,25.)
 	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
@@ -36,8 +37,36 @@ func _process(_dt):
 		if scanner.samples!=i:errors.append(["confidence",i])
 		if i==0 and scanner.direction!=null:errors.append("empty")
 		if i>0 and absf(angle_difference(PI,scanner.direction))>.05:errors.append("bearing")
-	var distant=[-120.,0.,.85,.43,0.,0.,10.]
-	scanner.collect(TestLand.new(),[distant,[-120.,1.,.85,.43,0.,0.,10.]],UP,25.)
+	# A death during the sweep removes queued and confirmed returns.
+	scanner.age=1.
+	tracking.candidate=marks[0]
+	tracking.track(pos)
+	scanner.pending.append([3.,marks[0],Vector3.ZERO])
+	trails.retire(0)
+	if scanner.samples or scanner.direction!=null or scanner.hits or scanner.pending or scanner.visible_hits:
+		errors.append("retired scan")
+	if tracking.bearing!=null or trails.active(tracking.starts[survey.points[0]]):errors.append("retired survey")
+	tracking.track(pos)
+	if tracking.bearing!=null:errors.append("retired compass")
+	# Crossing a dead animal's prints must leave an active guide intact.
+	tracking.candidate=null
+	tracking.carcass=tracking.starts[survey.points[1]]
+	tracking.track(Vector3(3000.,0.,3000.))
+	var guide=tracking.first_print
+	var heading=tracking.bearing
+	tracking.candidate=marks[0]
+	tracking.track(pos)
+	if guide==null or tracking.first_print!=guide or tracking.bearing!=heading:errors.append("retired crossing lost active guide")
+	tracking.candidate=null
+	tracking.carcass=null
+	tracking.track(pos)
+	var replacement=marks[1].duplicate()
+	replacement[7]=pack.size()
+	scanner.collect(TestLand.new(),marks+[replacement],UP,25.)
+	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
+	if scanner.hits.size()!=1 or scanner.hits[0][1]!=replacement:errors.append("old prints revived")
+	var distant=[-120.,0.,.85,.43,0.,0.,10.,1]
+	scanner.collect(TestLand.new(),[distant,[-120.,1.,.85,.43,0.,0.,10.,1]],UP,25.)
 	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
 	if scanner.hits.size()!=1:errors.append("120 m boundary")
 	scanner.resolve(119.)

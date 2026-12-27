@@ -18,7 +18,7 @@ func build(pack,land,reader,feeding):
 			d.waypoint=d.p
 			path=route(d,land)
 		points.append(path[-1])
-		prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF]))
+		prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF,d.id]))
 		# The last point holds the ribs. Alternate feet heading away from them.
 		for i in range(path.size()-2,0,-1):
 			var p=path[i]
@@ -27,7 +27,7 @@ func build(pack,land,reader,feeding):
 			var side=i%2
 			var flags=side|(reader.soil(land,p)<<4)
 			var size=.39+.085*float((d.id*17+3)%24)/23.
-			prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF]))
+			prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF,d.id]))
 
 func route(d,land):
 	var best=[]

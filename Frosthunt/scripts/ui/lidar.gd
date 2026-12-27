@@ -29,6 +29,7 @@ var sounded=false
 var display_clock=0.
 var cloud=MeshInstance3D.new()
 var traces
+var records
 
 func setup(_land,trails):
 	# Draw before transparent footprints, after opaque terrain and foliage.
@@ -41,6 +42,7 @@ func setup(_land,trails):
 	cloud.material_override.render_priority=-120
 	cloud.hide()
 	get_parent().add_child(cloud)
+	records=trails
 	traces=trails.multimesh.mesh.material
 	hide()
 	if DisplayServer.get_name()=="headless":return
@@ -80,7 +82,7 @@ func collect(land,marks,eye,now):
 	hits.clear()
 	visible_hits.clear()
 	for e in marks:
-		if e[4]!=0. or (is_finite(e[6]) and now-e[6]>PRINT_LIFE):continue
+		if e[4]!=0. or not records.active(e) or (is_finite(e[6]) and now-e[6]>PRINT_LIFE):continue
 		var offset=Vector2(e[0]-origin.x,e[1]-origin.z)
 		if offset.length_squared()>RANGE*RANGE:continue
 		var ground=land.ground(e[0],e[1])
@@ -88,6 +90,18 @@ func collect(land,marks,eye,now):
 		pending.append([ground.distance_to(origin),e,ground])
 	pending.sort_custom(func(a,b):return a[0]>b[0])
 	check_returns(land)
+
+func forget_retired():
+	pending=pending.filter(func(hit):return records.active(hit[1]))
+	hits=hits.filter(func(hit):return records.active(hit[1]))
+	visible_hits.clear()
+	if age<LIFE:
+		for hit in hits:visible_hits[Vector2(hit[1][0],hit[1][1])]=true
+	resolve(sweep_radius())
+
+func sweep_radius():
+	var progress=clampf((age-.18)/SWEEP,0.,1.)
+	return RANGE*progress*(.22+.78*progress)
 
 # Process closest first during the lift and sweep. Limit line tests per
 # frame even when a pack has left hundreds of tracks in the same valley.
@@ -142,8 +156,9 @@ func pulse(game):
 	collect(game.valley,game.trails.marks_in_area(origin,game.elapsed,RANGE),game.cam.global_position,game.elapsed)
 	resolve(0.)
 	game.trails.next_update=0.
+	var burst=next_burst()
 	if sweep_audio:
-		sweep_audio.stream=next_burst()
+		sweep_audio.stream=burst
 		sweep_audio.play()
 	return true
 
@@ -161,8 +176,7 @@ func advance(game,live,dt):
 		age=LIFE
 		if sweep_audio and sweep_audio.playing:sweep_audio.stop()
 	age=minf(LIFE,age+dt)
-	var progress=clampf((age-.18)/SWEEP,0.,1.)
-	var radius=RANGE*progress*(.22+.78*progress)
+	var radius=sweep_radius()
 	var reveal=1.-smoothstep(4.3,LIFE,age)
 	if age<LIFE:
 		if not pending.is_empty():check_returns(game.valley)

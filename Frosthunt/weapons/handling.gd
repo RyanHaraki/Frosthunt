@@ -3,16 +3,10 @@ extends RefCounted
 # contact point between thumb and index finger, relative to the moving part.
 const FINISH=preload("res://weapons/finish.gdshader")
 const GRAIN=preload("res://weapons/finish.png")
+const FIELD=preload("res://weapons/field46.png")
 const PALETTE={
- "chestnut":["864532",.0,2],"ebony":["191a23",.59],
- "cut":["717983",.5],"gunmetal":["383b47",.61],
- "blue":["343e43",.84], "iron":["25282a",.72], "silver":["92928a",.84],
- "knurl":["343331",.67], "steel":["666a67",.86], "black":["171817",.4],
- "tan":["625d48",.49], "bronze":["655541",.6], "oxide":["494d43",.62],
- "bronzed":["826343",.77],"patina":["8a673c",.68],"brass":["d6a350",.74],
- "case":["b89156",.73],"inlay":["b08b51",.77],"stitch":["b79662",.0],
- "wood":["98502b",.04,2],"binding":["64432b",.0,3],"glove":["392f26",.0,3],
- "sleeve":["565437",.0,3],"lens":["102328",.24,4]}
+ "Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
+ "sleeve":"67634a","brass":"d6a350","case":"b89156","bronzed":"826343","bronze":"655541"}
 var materials={}
 var w
 var model
@@ -49,7 +43,10 @@ func bind(view,profile,action):
 	round_mesh=view.get_node_or_null("Round")
 	if round_mesh:round_mesh.hide()
 	reset()
-	for part in view.get_children():
+	apply_finish(view)
+
+func apply_finish(root):
+	for part in root.get_children():
 		if not part is MeshInstance3D:continue
 		for i in part.mesh.get_surface_count():
 			var original=part.mesh.surface_get_material(i)
@@ -61,9 +58,9 @@ func bind(view,profile,action):
 				var m=ShaderMaterial.new()
 				m.shader=FINISH
 				m.set_shader_parameter("patina",GRAIN)
-				m.set_shader_parameter("pigment",Color(data[0]))
-				m.set_shader_parameter("polish",data[1])
-				m.set_shader_parameter("type_id",data[2] if data.size()>2 else 1)
+				m.set_shader_parameter("pigment",Color(data))
+				m.set_shader_parameter("atlas",key=="Field46")
+				m.set_shader_parameter("field",FIELD)
 				materials[key]=m
 			part.set_surface_override_material(i,materials[key])
 func reset():

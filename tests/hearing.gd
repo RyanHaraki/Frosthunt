@@ -10,11 +10,11 @@ func _process(_dt):
 	u.low=true
 	u.noise=0.
 	var site=u.p
-	record_scan(1,u.life-1)
+	record_scan(1,u.life-1,0)
 	if u.get("scan_noise")!=null:errors.append("stale scan")
-	record_scan(1,u.life)
+	record_scan(1,u.life,0)
 	u.p+=Vector3.RIGHT*3.
-	record_scan(1,u.life)
+	record_scan(1,u.life,0)
 	if u.scan_noise.origin!=site:errors.append("duplicate scan moved source")
 	for i in 3:
 		var listener=beast(i)
@@ -37,6 +37,31 @@ func _process(_dt):
 	late.p=site+Vector3.FORWARD*40.
 	sense(late)
 	if late.hunt.mode=="search":errors.append("expired scan")
+	# Start outside earshot. Enter warning range well before leap distance.
+	var attacker=beast(4)
+	attacker.p=site
+	attacker.a=0.
+	attacker.prey=1
+	attacker.life=u.life
+	attacker.mem=4.
+	attacker.hunt.mode="rush"
+	u.p=site+Vector3.FORWARD*120.
+	attacker.goal=u.p
+	tick=0
+	move_raptor(attacker,1./60.)
+	if attacker.cry>0.:errors.append("distant warning wasted")
+	u.p=site+Vector3.FORWARD*36.
+	attacker.goal=u.p
+	move_raptor(attacker,1./60.)
+	if attacker.cry<=0. or attacker.charge>0.:errors.append("missing early roar")
+	attacker.cry=0.
+	rush_warning(attacker,true)
+	if attacker.cry>0.:errors.append("repeated roar")
+	rush_warning(attacker,false)
+	rush_warning(attacker,true)
+	if attacker.cry<=0.:errors.append("missing second rush")
+	if not (run_gain(2.)>run_gain(20.) and run_gain(20.)>run_gain(50.) and RUN_REACH>65.):
+		errors.append("running footfall range")
 	var turns=0
 	for angle in [-170,-115,115,170,180]:
 		for level in [1,2]:

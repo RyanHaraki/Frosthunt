@@ -23,8 +23,9 @@ func _process(_dt):
 			if last.distance_to(p)>5.6:errors.append("gap")
 			if count<=5 and p.distance_to(survey.points[index])>50.:errors.append("far")
 			if tracking.describe(e,elapsed)[0]!="Old":errors.append("age")
-			if j+7<survey.prints.size() and survey.prints[j+11]==0.:
-				var next=Vector3(survey.prints[j+7],p.y,survey.prints[j+8])
+			var k=j+trails.STRIDE
+			if k<survey.prints.size() and survey.prints[k+4]==0.:
+				var next=Vector3(survey.prints[k],p.y,survey.prints[k+1])
 				if p.direction_to(next).dot(Vector3.FORWARD.rotated(UP,e[2]))<.99:errors.append("bearing")
 		last=p
 	if index!=23 or count<5:errors.append("missing trail")
@@ -67,5 +68,5 @@ func _process(_dt):
 		tested=true
 		break
 	if not tested:errors.append("no ferns")
-	print("sites ",index+1," signs ",survey.prints.size()/7," errors ",errors.slice(0,5))
+	print("sites ",index+1," signs ",survey.prints.size()/trails.STRIDE," errors ",errors.slice(0,5))
 	get_tree().quit(0 if errors.is_empty() else 1)

@@ -93,15 +93,6 @@ func load_view(profile):
 	rack=false
 	kick=0.
 	bolt_timer=0.
-	for piece in view.get_children():
-		if not piece is MeshInstance3D:continue
-		for index in piece.mesh.get_surface_count():
-			var metal=piece.mesh.surface_get_material(index)
-			if not metal is StandardMaterial3D:continue
-			if metal.resource_name in ["ruby","ivory"]:
-				metal.emission_enabled=true
-				metal.emission=Color("ff3712") if metal.resource_name=="ruby" else Color("d0bb85")
-				metal.emission_energy_multiplier=1.9 if metal.resource_name=="ruby" else .63
 	handling.bind(view,weapon,bolt_part)
 func prepare_weapons():
 	weapons=weapons.duplicate()
@@ -369,6 +360,7 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 		if sightings.dwell.has(index) and not overlay.opened and not exam.visible and sightings.clear(self,r.get_node("Core").global_position):
 			sightings.clear_marker(index)
 		sightings.dwell.erase(index)
+		trails.retire(index)
 		pack[index].hp=0.
 		models[index].hide()
 		if at.origin.distance_to(pos)<35:play_clip("foot",at.origin,false,-1,.57)
@@ -587,11 +579,12 @@ func beast(i):
 	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
 var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
-func initial_survey(points:PackedVector3Array,prints:PackedFloat32Array):
+func initial_survey(points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
 	if not trails.survey_marks.is_empty() or points.size()!=pack.size():return
 	survey.points=points
 	survey.prints=prints
 	sightings.load_survey(points)
+	trails.owners=owners.duplicate()
 	trails.load_survey(prints)
 	territories.place_remains(points)
 func start(mode):
@@ -611,7 +604,7 @@ func start(mode):
 			return
 	pack[0]=beast(0)
 	survey.build(pack,valley,tracking,territories.feeding)
-	initial_survey(survey.points,survey.prints)
+	initial_survey(survey.points,survey.prints,PackedInt32Array(range(pack.size())))
 	connected(1)
 	begin()
 func connected(id):
@@ -619,7 +612,7 @@ func connected(id):
 		players[id]={p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
-			initial_survey.rpc_id(id,survey.points,survey.prints)
+			initial_survey.rpc_id(id,survey.points,survey.prints,trails.owners)
 			send_history(id)
 			for body in remains:
 				var pose={}
@@ -765,8 +758,8 @@ func _input(event):
 			else:
 				if scanner.pulse(self):
 					debug_panel.contact_noise(pos,SCAN_HEARING,3)
-					if multiplayer.is_server():record_scan(1,players[1].life)
-					else:report_scan.rpc_id(1,epoch)
+					if multiplayer.is_server():record_scan(1,players[1].life,scanner.last_burst)
+					else:report_scan.rpc_id(1,epoch,scanner.last_burst)
 				return
 			overlay.timeout=elapsed+1.8
 			return
@@ -1144,6 +1137,7 @@ func ballistics(dt):
 			startled(hit,id,w.contact[2],w.group,true)
 			if id==1:confirm(2 if "Skull" in w.parts else 1,false,int(w.distance))
 			else:confirm.rpc_id(id,2 if "Skull" in w.parts else 1,false,int(w.distance))
+		hit.cry=1.6
 		cue.rpc("roar",hit.p,0)
 @rpc("authority","call_local","unreliable")
 func blood_spray(entry,incoming,severity):
@@ -1206,12 +1200,15 @@ func confirm(power,killed,metres):
 	hit_time=.18
 func play_clip(key,p,local,vol,rate):
 	sample_sound(sounds.pick_random() if key=="foot" else clips[key],p,local,vol,rate,110.,key=="foot")
-func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false):
+func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false):
 	if not stream or DisplayServer.get_name()=="headless":return
 	var a=AudioStreamPlayer.new() if local else AudioStreamPlayer3D.new()
 	add_child(a)
 	if not local:
 		a.position=p if grounded else p+UP
+		if linear:
+			# Keep panning. max_distance supplies a linear fade to silence.
+			a.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
 		a.unit_size=9.
 		a.max_distance=maxf(1.,reach)
 	a.stream=stream
@@ -1238,6 +1235,9 @@ func play_due():
 @rpc("authority","call_local","reliable")
 func cue(key,p,id,index=0,rounds=0):
 	var own=id==multiplayer.get_unique_id()
+	if key=="rush":
+		sample_sound(clips.roar,p,false,-3.,randf_range(.96,1.09),112.,false,true)
+		return
 	if key=="roar":
 		play_clip(key,p,own,-8,randf_range(.84,1.03))
 		return
@@ -1376,16 +1376,24 @@ func alert(d,id,duration,wounded):
 # Preserve the movement codes on the wire. Only hearing uses the larger radius.
 const SCAN_HEARING=45.
 @rpc("any_peer","reliable")
-func report_scan(life:int):
-	if multiplayer.is_server():record_scan(multiplayer.get_remote_sender_id(),life)
+func report_scan(life:int,burst:int):
+	if multiplayer.is_server():record_scan(multiplayer.get_remote_sender_id(),life,burst)
 
-func record_scan(id,life):
+@rpc("authority","call_local","reliable")
+func scanner_sound(id:int,source:Vector3,burst:int):
+	# Local playback already started on the trigger frame.
+	if id==multiplayer.get_unique_id():return
+	sample_sound(scanner.BURSTS[burst],source,false,-9.,1.,SCAN_HEARING)
+
+func record_scan(id,life,burst):
+	if burst<0 or burst>=scanner.BURSTS.size():return
 	var u=players.get(id)
 	if u==null or u.hp<=0 or u.life!=life:return
 	# The host owns the position and range. Keep this separate from footfalls.
 	var previous=u.get("scan_noise")
 	if previous!=null and previous.life==life and elapsed<previous.until:return
 	u.scan_noise={origin=u.p,until=elapsed+scanner.SWEEP,life=life,listeners={}}
+	if players.size()>1:scanner_sound.rpc(id,u.p,burst)
 
 const SPRINT_HEARING=80.
 const SOUND_MEMORY=6.5
@@ -1688,9 +1696,17 @@ func choose_attack(d):
 	d.check=.10 if d.attack==2 else 0.
 	d.commit=[8.8,5.15,6.8][d.attack]+randf_range(-.55,.55)
 	d.charge=1.48
-	if d.cry<=0:
-		d.cry=4.4
-		cue.rpc("roar",d.p,0)
+# Trigger before the leap, including close ambushes that skip the windup.
+func rush_warning(d,closing):
+	if not closing:
+		d.warned=false
+		return
+	# A long pursuit can start outside audible range. Keep the warning
+	# pending until it carries to the target and any wound call has ended.
+	if not d.get("warned",false) and d.cry<=0. and d.p.distance_to(d.goal)<=RUN_REACH:
+		cue.rpc("rush",d.p,0)
+		d.cry=3.
+		d.warned=true
 func think(d,dt):
 	move_raptor(d,dt)
 	if d.hp>0.:turn_head(d,dt)
@@ -1737,6 +1753,7 @@ func move_raptor(d,dt):
 	if d.hunt.mode=="stalk" and (tick+d.id)%6==0:
 		d.hunt.watch(d,players,valley,tick)
 	var tactical=d.hunt.plan(d,valley,dt)
+	rush_warning(d,tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0)
 	if d.hunt.stopped:
 		d.speed=0.
 		return
@@ -1895,7 +1912,7 @@ func move_raptor(d,dt):
 				d.cool=1.14
 				d.charge=0.
 				d.side*=-1
-				cue.rpc("roar",d.p,0)
+				if d.cry<=0.:cue.rpc("roar",d.p,0)
 				break
 func attack_pose(d):
 	if d.activity>0:return 12.+d.activity
@@ -1972,6 +1989,11 @@ func server(dt):
 		for peer in multiplayer.get_peers():
 			if players.has(peer) and multiplayer.multiplayer_peer.get_peer(peer).get_state()==ENetPacketPeer.STATE_CONNECTED:
 				snapshot.rpc_id(peer,PackedInt64Array(players.keys()),data)
+const RUN_STEPS=[preload("res://audio/raptors/stride0.wav"),preload("res://audio/raptors/stride1.wav"),preload("res://audio/raptors/stride2.wav")]
+const RUN_REACH=78.
+func run_gain(distance):
+	return -1.-12.*smoothstep(2.,54.,distance)
+
 func animate(dt):
 	for i in pack.size():
 		var d=pack[i]
@@ -1999,9 +2021,12 @@ func animate(dt):
 		if playing and (d.speed>.45 or d.cool>.71) and int(d.phase/PI)!=r.get_meta("stride",0):
 			var contact=int(d.phase/PI)
 			r.set_meta("stride",contact)
-			if distance<minf(42.,valley.sight) and d.lunge<=0:
+			if distance<(RUN_REACH if d.speed>=6. else 42.) and d.lunge<=0:
 				var plant=r.get_node("FootL" if contact%2 else "FootR").global_position
-				play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
+				if d.speed>=6.:
+					sample_sound(RUN_STEPS[contact%3],plant,false,run_gain(distance),cue_rng.randf_range(.94,1.06),RUN_REACH,true,true)
+				else:
+					play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
 		var skull=r.get_node("Skull")
 		if playing:
 			var chest=r.get_node("Core").global_transform*Vector3(0.,0.,-.65)
@@ -2049,6 +2074,7 @@ func animate(dt):
 				old.queue_free()
 			if peer_profile.world_model:
 				var prop=peer_profile.world_model.instantiate()
+				handling.apply_finish(prop)
 				prop.name="Held"
 				other.add_child(prop)
 			other.set_meta("slot",u.slot)

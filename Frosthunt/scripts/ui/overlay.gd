@@ -139,6 +139,7 @@ func trail_readout():
 	if t.reading==null:
 		if t.candidate!=null or t.carcass!=null:
 			var hint="Hold E   Inspect print     /     T   Set compass" if t.candidate!=null else "T   Scan from carcass"
+			if t.candidate!=null and not game.trails.active(t.candidate):hint="Hold E   Inspect print"
 			if t.carcass!=null and t.first_print==t.carcass:hint="Tracking first print"
 			var width=ThemeDB.fallback_font.get_string_size(hint,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+30.
 			draw_rect(Rect2(640-width*.5,537,width,33),Color("110f0bdf"))
@@ -155,4 +156,4 @@ func trail_readout():
 	draw_line(Vector2(450,581),Vector2(830,581),Color("8d7952"))
 	txt(450,605,"%s   /   %s   /   %s print   /   %s" % details.slice(0,4),15,Color("f5ebd2"))
 	if details[4]:txt(450,642,"Blood in print",15,Color("f39572"))
-	txt(646,642,"Bearing saved" if t.bearing==e[2] else "T    Set compass",15,BLUE)
+	txt(646,642,("Bearing saved" if t.bearing==e[2] else "T    Set compass") if game.trails.active(e) else "No active trail",15,BLUE)

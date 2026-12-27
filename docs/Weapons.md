@@ -21,9 +21,15 @@ Set Projectile Grams for one bullet or one pellet. Set Drag Per Metre to tune mo
 
 The game uses 350 kg for the full ragdoll. This is a tuning choice. A hit away from the centre can rotate a body part. The animal’s running speed contributes most of its forward motion during the fall.
 
-## First-person animation in version 17
+## Weapon art in version 46
 
-Use the Blender files in art/blender/Models-17 for the new first-person meshes. Keep each moving part separate when you export the GLB. Keep the node names and origins. The game applies materials and movement in weapons/handling.gd. The Blender files contain the meshes. Godot animates them at runtime.
+Run `python3 art/blender/finish46.py` with Pillow and NumPy to build the 512 × 512 atlas. Run `blender -b --python-exit-code 1 --python art/blender/field_models.py` with Blender 5.3. The generator uses the pivots and arm rigs from Models-17. It exports all six first-person and multiplayer GLBs. Import the project in Godot after both steps.
+
+Keep the Field46 material on the weapon surfaces. The atlas supplies grooves, worn edges, wood grain and sight markings. The unshaded finish.gdshader uses local normals for fixed shading. Keep the silhouettes and moving parts in the mesh. The rifle uses 808 triangles, the Barrett uses 748 and the shotgun uses 692. Counts exclude arms and the loose rifle cartridge.
+
+## Animation
+
+Keep all node names and origins when you change the meshes. Godot animates them in weapons/handling.gd.
 
 - Use Grip for the right hand and Hand for the support hand.
 - Keep LeftArm and RightArm separate. Their local positive Z axes in Godot point from the wrist to the elbow.

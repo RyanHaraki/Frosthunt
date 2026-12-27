@@ -1,6 +1,6 @@
-# Frosthunt 45 · Frostpine Valley
+# Frosthunt 46 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-45.app on Mac or Frosthunt-45.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-46.app on Mac or Frosthunt-46.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -96,11 +96,11 @@ Try the western jungle for cover. Dense pockets of young palms and broad ferns i
 
 ## Sweep for prints
 
-Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all directions. It crosses the landscape in 2.4 seconds. A low pulse rises and fades with the wave. The scanner cycles through four sounds in random order. A short, high tone confirms the first footprint. Raptors within 45 m can hear the sweep in any direction, even through cover. Crouching does not quiet the scanner. A raptor can investigate where you started the scan. Move quietly to leave that spot. Lowering the scanner does not silence the pulse. Turn to see the points on the ground and trees. Watch for three-toed prints that glow amber as the wave reaches them. The highlights fade after a few seconds. Rocks, trunks and terrain can block the scan.
+Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all directions. It crosses the landscape in 2.4 seconds. A low pulse rises and fades with the wave. The scanner cycles through four sounds in random order. A short, high tone confirms the first footprint. Other hunters hear the same burst in 3D. Its volume drops with distance and reaches zero at 45 m. Only you hear the footprint confirmation. Raptors within 45 m can hear the sweep in any direction, even through cover. Crouching does not quiet the scanner. A raptor can investigate where you started the scan. Move quietly to leave that spot. Lowering the scanner does not silence the pulse. Turn to see the points on the ground and trees. Watch for three-toed prints that glow amber as the wave reaches them. The highlights fade after a few seconds. Rocks, trunks and terrain can block the scan.
 
 Hold **T** to study the last scan. The top of the dial points forward. The amber fan shows the estimated direction of travel. Each bar represents one matching footprint, up to three. One print gives a wide estimate. Two or three matching prints narrow it. The scanner starts with the closest print. At a crossing, check the age and size of the prints before you follow them.
 
-The scanner only reads tracks. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
+The scanner ignores tracks from dead raptors, including prints near feeding sites. You can still inspect those prints by hand. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
 
 ## Follow a trail
 
@@ -161,6 +161,8 @@ Once a raptor identifies you, it keeps you as prey while it can see you. A rapto
 
 Break sight behind a ridge, a rock or dense grass. The raptor continues toward the last sighting for about 4.5 seconds. It then searches from the last known location for 15 seconds after arrival. It checks your last direction of travel and both sides where terrain permits. New sounds can redirect or extend the search. A fresh sighting resumes the hunt immediately.
 
+Listen for a low, rattling roar when a raptor commits to a rush. A distant attacker gives the warning within 78 m. Running footsteps get louder as it closes. Listen for the direction of each footfall, especially behind you. A fleeing raptor also makes heavy footsteps.
+
 ## Survive a charge
 
 Expect little warning when an exposed animal starts a charge. Move behind cover before the animal identifies you. Listen for movement on either side. A raptor can approach through brush, wait behind a trunk or rock, and rush when you turn away. Close encounters can still trigger an immediate attack.
@@ -190,9 +192,15 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 45 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 46 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
+
+The Utahraptor calls are speculative. [Research on birds and crocodilians](https://news.utexas.edu/2016/07/11/dinosaurs-may-have-cooed-like-doves/) suggests some dinosaurs could produce low calls with a closed mouth. The game mixes filtered, pitch-shifted excerpts of three public domain recordings.
+
+- [Alligator bellow](https://commons.wikimedia.org/wiki/File:27alligator2bellow.ogg), U.S. Fish and Wildlife Service
+- [Common raven](https://commons.wikimedia.org/wiki/File:Common_Raven_Grand_Teton_National_Park.ogg), National Park Service, Grand Teton National Park
+- [Sandhill crane](https://commons.wikimedia.org/wiki/File:Yellowstone_sound_library_-_Sandhill_Crane_-_001.mp3), Jennifer Jerrett, Yellowstone National Park and MSU Acoustic Atlas
 
 Twig snaps use six edited takes from [Twig being snapped (multiple takes)](https://freesound.org/people/ZoshP/sounds/552006/) by ZoshP, CC0.
 

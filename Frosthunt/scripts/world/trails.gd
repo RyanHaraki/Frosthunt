@@ -1,9 +1,22 @@
 extends MultiMeshInstance3D
-# Each event stores x, z, yaw, width, type, variation and creation time.
+# Each event stores x, z, yaw, width, type, variation, time and owner token.
 # Only the host chooses the location and amount. The clients draw the same trail.
 const LIFE=210.
 const LIMIT=12288
-const STRIDE=7
+const STRIDE=8
+# Each life gets a distinct token, including after a pack slot is reused.
+# Late joiners receive the current tokens alongside the initial survey.
+var owners=PackedInt32Array()
+func active(mark):
+	var token=int(mark[7])
+	return token>=0 and not owners.is_empty() and owners[token%owners.size()]==token
+
+func retire(index):
+	owners[index]+=owners.size()
+	sign_reader.forget_retired()
+	scanner.forget_retired()
+	next_update=0.
+
 var history=[]
 var scanner
 
@@ -29,6 +42,7 @@ var next_update=0.
 var last=Vector3.INF
 func setup(valley):
 	land=valley
+	sign_reader.trails=self
 	sign_reader.setup(land)
 	rng.randomize()
 	var mat=ShaderMaterial.new()
@@ -47,9 +61,9 @@ func setup(valley):
 	multimesh.instance_count=512
 	multimesh.visible_instance_count=0
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-func put(p,yaw,size,kind,variant,now):
+func put(p,yaw,size,kind,variant,now,token=-1):
 	if land.h(p.x,p.z)<20.02:return
-	var event=PackedFloat32Array([p.x,p.z,yaw,size,kind,variant,now])
+	var event=PackedFloat32Array([p.x,p.z,yaw,size,kind,variant,now,token])
 	history.append(event)
 	pending.append_array(event)
 func foot(d,now):
@@ -67,7 +81,7 @@ func foot(d,now):
 	if surface==2 and rng.randf()<.34:return
 	var flags=side|(gait<<1)|(int(d.get("bleeding",false))<<3)|(surface<<4)
 	var size=.39+.085*float((d.id*17+3)%24)/23.
-	put(p,d.a+(.055 if side else -.055),size,0.,float(flags),now)
+	put(p,d.a+(.055 if side else -.055),size,0.,float(flags),now,owners[d.id])
 
 func disturb(d,now):
 	if d.hp<=0 or d.speed<.34 or d.lunge>0 or d.p.y<20.02:return
@@ -137,7 +151,7 @@ func refresh(pos,now):
 		var variant=e[5]/63. if e[4]==0. else e[5]
 		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
 		var kind=e[4]
-		if kind==0. and scanner!=null and scanner.visible_hits.has(Vector2(e[0],e[1])):kind=-1.
+		if kind==0. and scanner!=null and active(e) and scanner.visible_hits.has(Vector2(e[0],e[1])):kind=-1.
 		multimesh.set_instance_custom_data(count,Color(kind,variant,1.-smoothstep(14.,LIFE,age),fade))
 		count+=1
 	multimesh.visible_instance_count=count
