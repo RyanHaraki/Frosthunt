@@ -7,19 +7,14 @@ func reset():
 	lead=Vector2.ZERO
 	offset=Vector2.ZERO
 
-# Divide mouse motion between the barrel and the view. Excess travel
-# always turns the view, including at the edge of the free-aim zone.
-func steer(delta:Vector2,aim:float)->Vector2:
-	var previous=lead
-	lead=(lead+delta*.38*(1.-smoothstep(0.,.9,aim))).limit_length(.105)
-	return delta-(lead-previous)
+# The camera consumes the full mouse delta. Only the gun retains a lead.
+func steer(delta:Vector2,aim:float)->void:
+	lead=(lead+delta*.30*(1.-smoothstep(0.,.9,aim))).limit_length(.08)
 
-# Return the stored motion to the view as it catches up with the weapon.
-func settle(dt:float,inertia:float,aim:float)->Vector2:
-	var previous=lead
-	lead*=exp(-dt*(6.8/inertia+18.*aim))
-	if aim>=.99:lead=Vector2.ZERO
-	return previous-lead
+func settle(dt:float,inertia:float,aim:float)->void:
+	# Lose 95% of turn displacement in about 110–155 ms for the field weapons.
+	lead*=exp(-dt*(27./sqrt(inertia)+18.*aim))
+	if aim>=.99 or lead.length_squared()<.00000001:lead=Vector2.ZERO
 
 func pose(time,step,moving,low,aim,stride,sprint_yaw):
 	var breath=Vector2(.013*sin(time*1.43)+.006*sin(time*2.51),.014*cos(time*1.97))

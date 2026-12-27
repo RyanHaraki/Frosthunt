@@ -787,7 +787,7 @@ func _input(event):
 		var speed=.0023*cam.fov/74.
 		var delta=event.relative*Vector2(speed,-speed)
 		if gear==1 and raised>=1. and pending_gear<0 and me and me.reload<=0 and scanner.lift<.08 and tracking.reading==null:
-			delta=free_aim.steer(delta,aim)
+			free_aim.steer(delta,aim)
 		turn_view(delta)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:request(false)
 	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
@@ -2202,7 +2202,7 @@ func _physics_process(dt):
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
 	if live and gear==1:
-		turn_view(free_aim.settle(dt,weapon.inertia(),aim))
+		free_aim.settle(dt,weapon.inertia(),aim)
 	else:
 		free_aim.reset()
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO

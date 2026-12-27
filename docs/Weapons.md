@@ -17,7 +17,7 @@ Weight changes draw speed, aim time, sway, recoil and recovery. Power changes ki
 
 ## Free aim
 
-Set Hip Spread and Sight Spread in radians. These control the spread around the current aim direction. Free aim applies the same angular displacement to the resting weapon pose and the projectile direction. Keep Rest Rotation for visual alignment. Sprint Yaw also changes the shot direction during a sprint. Heavier weapons take longer to settle. The displacement reaches zero at full aim. The shotgun keeps its pellet cone.
+Set Hip Spread and Sight Spread in radians. These control the spread around the current aim direction. Free aim applies the same angular displacement to the resting weapon pose and the projectile direction. Keep Rest Rotation for visual alignment. Sprint Yaw also changes the shot direction during a sprint. Mouse input turns the camera directly. Only the weapon retains a turn offset. Heavier weapons take longer to settle. The displacement reaches zero at full aim. The shotgun keeps its pellet cone.
 
 ## Impact settings
 
