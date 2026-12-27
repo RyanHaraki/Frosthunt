@@ -12,6 +12,11 @@ func _process(_dt):
 	var mouse=InputEventMouseButton.new()
 	mouse.pressed=true
 	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	zoom=5
+	mouse.button_mask=MOUSE_BUTTON_MASK_RIGHT
+	hunt_input(mouse)
+	if zoom!=4 or preview!=-1:errors.append("binocular zoom")
+	mouse.button_mask=0
 	hunt_input(mouse)
 	if gear!=2 or preview!=0:errors.append("preview wrap")
 	for i in 4:hunt_input(mouse)
@@ -24,7 +29,16 @@ func _process(_dt):
 	_input(mouse)
 	mouse.pressed=true
 	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
+	mouse.button_mask=MOUSE_BUTTON_MASK_RIGHT
 	hunt_input(mouse)
+	if preview!=-1:errors.append("wheel while raising sights")
+	mouse.button_mask=0
+	aim=1.
+	hunt_input(mouse)
+	if preview!=-1:errors.append("wheel while aiming")
+	aim=0.
+	hunt_input(mouse)
+	if preview!=3:errors.append("wheel after aim")
 	mouse.button_index=MOUSE_BUTTON_RIGHT
 	hunt_input(mouse)
 	if preview!=-1 or overlay.inventory_until>elapsed or not consumed_aim or selected_item()!=4:

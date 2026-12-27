@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rpm137xbit72"
-path="res://.godot/imported/equipment.png-4c063ae0f534827f78cd06da4b4ba955.ctex"
+uid="uid://cny4ywfg6gjyg"
+path="res://.godot/imported/double.png-dd0d63d214b93b7c28a1f850ff133ec5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/ui/equipment.png"
-dest_files=["res://.godot/imported/equipment.png-4c063ae0f534827f78cd06da4b4ba955.ctex"]
+source_file="res://textures/ui/gear/double.png"
+dest_files=["res://.godot/imported/double.png-dd0d63d214b93b7c28a1f850ff133ec5.ctex"]
 
 [params]
 
@@ -23,7 +23,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

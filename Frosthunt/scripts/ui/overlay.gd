@@ -1,8 +1,15 @@
 extends Control
 const MAP=Rect2(449,169,382,382)
 const CONFIRM=Rect2(850,338,152,44)
-const ICONS=preload("res://textures/ui/equipment.png")
-const ORDER=["carbine","barrett","double","pistol","thompson","plasma","binoculars"]
+const ICONS={
+	"carbine":preload("res://textures/ui/gear/carbine.png"),
+	"barrett":preload("res://textures/ui/gear/barrett.png"),
+	"double":preload("res://textures/ui/gear/double.png"),
+	"pistol":preload("res://textures/ui/gear/pistol.png"),
+	"thompson":preload("res://textures/ui/gear/thompson.png"),
+	"plasma":preload("res://textures/ui/gear/plasma.png"),
+	"binoculars":preload("res://textures/ui/gear/binoculars.png"),
+}
 var inventory_until=0.
 var destination=null
 var travel_until=0.
@@ -130,9 +137,7 @@ func instrument(u):
 	draw_set_transform(Vector2.ZERO)
 	var plasma=game.gear==1 and game.weapon.charge_profile!=null
 	var panel=Rect2(28,633,355+(184 if plasma else 0),59)
-	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.61,.61,.56,.95))
-	draw_rect(panel,Color("281f14"),false,3)
-	draw_rect(panel.grow(-3),Color("b49353"),false,1)
+	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
 	txt(46,657,"STANCE",13,cream)
 	txt(46,676,"CROUCHED" if u.low else "STANDING",12,GOLD)
@@ -212,23 +217,40 @@ func countdown():
 func centered(rect,title,size,ink):
 	draw_string(ThemeDB.fallback_font,Vector2(rect.position.x,rect.get_center().y+size*.35),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,ink)
 
+func field_plate(panel,fade):
+	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.61,.61,.56,.95*fade))
+	draw_rect(panel,Color(Color("281f14"),fade),false,3)
+	draw_rect(panel.grow(-3),Color(Color("b49353"),fade),false,1)
+
 func inventory():
 	var fade=smoothstep(0.,.25,inventory_until-game.elapsed)
 	var total=game.weapons.size()+1
-	var stride=minf(87.,610./total)
+	var stride=floorf(minf(86.,602./total))
+	var panel=Rect2(635-total*stride*.5,15,total*stride+10,78)
+	field_plate(panel,fade)
+	var active=game.selected_item()
+	var brass=Color(GOLD,fade)
+	var cream=Color(Color("f3dfa9"),fade)
 	for i in total:
-		var selected=game.selected_item()==i
-		var rect=Rect2(642+(i-total*.5)*stride,16 if selected else 21,stride-4,65)
-		var ink=Color(GOLD if selected else LIGHT,fade)
-		draw_rect(rect,Color(Color("493921") if selected else DARK,.91*fade))
-		draw_rect(rect,Color(GOLD if selected else Color("857858"),fade),false,2. if selected else 1.)
+		var selected=active==i
+		var rect=Rect2(panel.position.x+5+i*stride,20,stride,68)
+		if selected:
+			draw_rect(rect,Color(.93,.52,.09,.28*fade))
+			draw_rect(rect,brass,false,1.5)
+			var tip=Vector2(rect.get_center().x,20)
+			draw_colored_polygon(PackedVector2Array([tip+Vector2(-6,0),tip+Vector2(6,0),tip+Vector2(0,6)]),brass)
+		elif i>0 and i!=active+1:
+			draw_line(rect.position+Vector2(0,5),rect.position+Vector2(0,63),Color(Color("766043"),fade))
 		var bino=i==total-1
 		var name_key="binoculars" if bino else game.weapons[i].resource_path.get_basename().get_file()
-		var icon=ORDER.find(name_key)
-		if icon>=0:
-			draw_texture_rect_region(ICONS,Rect2(rect.position+Vector2(6,9),Vector2(rect.size.x-12,30)),Rect2(icon*96,0,96,40),ink)
-		txt(rect.position.x+5,rect.position.y+14,str(i+1),11,ink)
-		centered(Rect2(rect.position+Vector2(0,40),Vector2(rect.size.x,19)),"Binoculars" if bino else game.weapons[i].title,12,ink)
-	if game.preview>=0:
-		draw_rect(Rect2(530,86,220,22),Color(DARK,.94*fade))
-		centered(Rect2(530,86,220,22),"LMB  Equip     /     RMB  Cancel",13,Color(GOLD,fade))
+		var icon=ICONS.get(name_key)
+		if icon:
+			var size=icon.get_size()
+			size=(size*minf((stride-9)/size.x,37./size.y)).round()
+			var pos=(rect.position+Vector2(stride*.5,28)-size*.5).round()
+			draw_texture_rect(icon,Rect2(pos+Vector2(1,2),size),false,Color(0,0,0,.85*fade))
+			var light=1.6 if selected else 1.23
+			draw_texture_rect(icon,Rect2(pos,size),false,Color(light,light,light,fade))
+		txt(rect.position.x+5,32,str(i+1),11,brass if selected else cream)
+		var title="Binoculars" if bino else game.weapons[i].title
+		centered(Rect2(rect.position+Vector2(0,48),Vector2(stride,18)),title.to_upper(),11,brass if selected else cream)

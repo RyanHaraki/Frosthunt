@@ -883,6 +883,8 @@ func hunt_input(event):
 			var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
 			if gear==2 and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
 				zoom=clampi(zoom-step,3,8)
+			elif gear==1 and (aim>0. or (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
+				return
 			else:cycle_item(step)
 			return
 		if event.button_index==MOUSE_BUTTON_LEFT and preview>=0 and elapsed<overlay.inventory_until:
