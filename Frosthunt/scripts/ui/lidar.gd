@@ -3,6 +3,8 @@ extends Node3D
 # access to animal positions, map pins, or the host's perception state.
 const PRINT_LIFE=preload("res://scripts/world/trails.gd").LIFE
 const RANGE=120.
+const COOLDOWN=10.
+var ready_at=0.
 const SWEEP=2.4
 const LIFE=6.
 var age=LIFE
@@ -146,7 +148,8 @@ func pulse(game):
 		game.overlay.timeout=game.elapsed+1.5
 	dismissed=false
 	held=true
-	if age<SWEEP+.25:return false
+	if game.elapsed<ready_at:return false
+	ready_at=game.elapsed+COOLDOWN
 	origin=game.pos
 	cloud.material_override.set_shader_parameter("source",origin)
 	cloud.material_override.set_shader_parameter("eye_height",game.cam.global_position.y-origin.y)

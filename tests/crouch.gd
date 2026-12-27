@@ -6,11 +6,10 @@ func _process(_dt):
 	var button=InputEventKey.new()
 	button.keycode=KEY_C
 	button.pressed=true
-	Input.parse_input_event(button)
-	Input.flush_buffered_events()
-	if not crouch_held():errors.append("hold C")
+	hunt_input(button)
+	if not crouched:errors.append("hold C")
 	var u=players[1]
-	u.low=crouch_held()
+	u.low=crouched
 	for i in weapons.size():
 		draw_gear(1,i)
 		raised=1.
@@ -28,8 +27,14 @@ func _process(_dt):
 				errors.append([i,focus,"height"])
 	button=button.duplicate()
 	button.pressed=false
-	Input.parse_input_event(button)
-	Input.flush_buffered_events()
-	if crouch_held():errors.append("release C")
+	hunt_input(button)
+	if not crouched:errors.append("release C")
+	button.pressed=true
+	button.echo=true
+	hunt_input(button)
+	if not crouched:errors.append("key repeat")
+	button.echo=false
+	hunt_input(button)
+	if crouched:errors.append("stand")
 	print("crouch shot errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

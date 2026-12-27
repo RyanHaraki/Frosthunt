@@ -129,7 +129,20 @@ func prepare_weapons():
 	gun.add_child(blink)
 	blink.hide()
 	load_view(weapons[0])
+const TRAVEL_DELAY=3.
+func map_click(point):
+	if overlay.travel_until>0.:return
+	if overlay.MAP.has_point(point):
+		overlay.destination=overlay.world(point)
+	elif overlay.destination!=null and overlay.CONFIRM.has_point(point):
+		overlay.travel_until=elapsed+TRAVEL_DELAY
+		if multiplayer.is_server():queue_travel(1,overlay.destination)
+		else:travel.rpc_id(1,overlay.destination)
+
 func toggle_map(on):
+	preview=-1
+	overlay.inventory_until=0.
+	if overlay.travel_until<=0.:overlay.destination=null
 	overlay.opened=on
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if on or debug_panel.opened else Input.MOUSE_MODE_CAPTURED
 func landing(point,radius):
@@ -158,17 +171,29 @@ func spawn_point():
 				if abs(valley.floor_at(p+n*3.).y-p.y)>1.32:ok=false
 			if ok and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.):return p
 	return landing(Vector3.ZERO,205)
-func teleport(id,w):
+func queue_travel(id,w):
+	if practice:return
 	if not players.has(id) or not w.is_finite() or abs(w.x)>2000 or abs(w.y)>2000:return
 	var u=players[id]
-	if u.hp<=0:return
+	if u.hp<=0 or u.has("journey"):return
+	u.journey={destination=w,until=elapsed+TRAVEL_DELAY,life=u.life}
+
+func update_travel(u):
+	if not u.has("journey"):return
+	var trip=u.journey
+	if u.life!=trip.life or u.hp<=0:
+		u.erase("journey")
+		return
+	if elapsed<trip.until:return
+	u.erase("journey")
+	var w=trip.destination
 	u.p=landing(Vector3(w.x,0,w.y),65.)
 	u.life+=1
 	u.noise=0.
 	u.stamp=Time.get_ticks_msec()
 @rpc("any_peer","reliable")
 func travel(w:Vector2):
-	teleport(multiplayer.get_remote_sender_id(),w)
+	if multiplayer.is_server():queue_travel(multiplayer.get_remote_sender_id(),w)
 var menu_scene:PackedScene
 func _notification(what):
 	if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
@@ -267,7 +292,7 @@ func lobby():
 	page.add_child(guide)
 	page.add_child(join_panel)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint","WASD / Shift"],["Crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars / zoom","B / Wheel"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Click map"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
+	var list=[["Move / sprint","WASD / Shift"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","RMB + Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -675,11 +700,41 @@ var slot=0
 var auto_wait=0.
 var pending_gear=-1
 var pending_slot=-1
+var preview=-1
+var consumed_click=false
+var crouched=false
+func selected_item():
+	if preview>=0 and elapsed<overlay.inventory_until:return preview
+	var mode=pending_gear if pending_gear>=0 else gear
+	if mode==2:return weapons.size()
+	if mode==0:return -1
+	return pending_slot if pending_gear>=0 else slot
+
+func cycle_item(step):
+	var current=selected_item()
+	preview=posmod(current+step,weapons.size()+1) if current>=0 else (0 if step>0 else weapons.size())
+	overlay.inventory_until=elapsed+2.
+	hold_charge(false)
+	sample_sound(preload("res://audio/scroll.wav"),pos,true,-10.,1.+preview*.025)
+
+func choose_item(index,toggle=true):
+	if index<0 or index>weapons.size():return
+	preview=-1
+	if toggle and selected_item()==index:
+		equip((previous_gear if gear==2 else gear) if index==weapons.size() else 0)
+	elif index==weapons.size():equip(2)
+	else:equip(1,index)
+
 func equip(next:int,index:int=-1):
+	preview=-1
+	overlay.inventory_until=elapsed+1.5
+	sample_sound(preload("res://audio/equip.wav"),pos,true,-8.,1.)
+	pending_gear=-1
 	hold_charge(false)
 	scanner.dismiss()
 	if index<0:index=slot
 	if index>=weapons.size():return
+	if gear==next and index==slot:return
 	if gear==1 and raised>.04:
 		reload_buffer=false
 		pending_gear=next
@@ -747,6 +802,8 @@ func _input(event):
 	if not playing and event.is_action_pressed("ui_cancel") and page.visible:back()
 	if not playing or closing:return
 	if event is InputEventKey and event.keycode==KEY_T and not event.pressed:scanner.lower()
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		consumed_click=false
 	var me=players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Q:leave()
@@ -769,20 +826,23 @@ func _input(event):
 		return
 	if overlay.opened:
 		if event.is_action_pressed("ui_cancel"):toggle_map(false)
-		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and overlay.MAP.has_point(event.position):
-			var w=overlay.world(event.position)
-			if multiplayer.is_server():teleport(1,w)
-			else:travel.rpc_id(1,w)
-			toggle_map(false)
+		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			map_click(event.position)
 		return
 	if event.is_action_pressed("ui_cancel"):Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:leave()
 	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
 		if event is InputEventMouseButton and event.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		return
+	hunt_input(event)
+
+func hunt_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
+		if event.keycode==KEY_C or (event.keycode==KEY_CTRL and not OS.has_feature("macos")):
+			crouched=not crouched
+			return
 		if event.keycode==KEY_CTRL and OS.has_feature("macos"):
-			overlay.notice="Hold C to crouch"
+			overlay.notice="Press C to toggle crouch"
 			overlay.timeout=elapsed+1.8
 			return
 		if event.keycode==KEY_E and tracking.candidate!=null and not nearest:
@@ -808,13 +868,20 @@ func _input(event):
 			overlay.timeout=elapsed+1.
 			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
-			var selected=event.keycode-KEY_1
-			if selected<weapons.size():equip(0 if gear==1 and slot==selected else 1,selected)
-		if event.keycode==KEY_B:equip(previous_gear if gear==2 else 2)
+			choose_item(event.keycode-KEY_1)
+		if event.keycode==KEY_B:choose_item(weapons.size())
 		if event.keycode==KEY_0:equip(0)
-	if gear==2 and event is InputEventMouseButton and event.pressed:
-		if event.button_index==MOUSE_BUTTON_WHEEL_UP:zoom=min(8,zoom+1)
-		if event.button_index==MOUSE_BUTTON_WHEEL_DOWN:zoom=max(3,zoom-1)
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+			if gear==2 and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+				zoom=clampi(zoom-step,3,8)
+			else:cycle_item(step)
+			return
+		if event.button_index==MOUSE_BUTTON_LEFT and preview>=0 and elapsed<overlay.inventory_until:
+			consumed_click=true
+			choose_item(preview,false)
+			return
 	if event is InputEventMouseMotion:
 		var speed=.0023*cam.fov/74.
 		var delta=event.relative*Vector2(speed,-speed)
@@ -1609,8 +1676,8 @@ func record_scan(id,life,burst):
 	var u=players.get(id)
 	if u==null or u.hp<=0 or u.life!=life:return
 	# The host owns the position and range. Keep this separate from footfalls.
-	var previous=u.get("scan_noise")
-	if previous!=null and previous.life==life and elapsed<previous.until:return
+	if elapsed<u.get("scan_ready",0.):return
+	u.scan_ready=elapsed+scanner.COOLDOWN
 	u.scan_noise={origin=u.p,until=elapsed+scanner.SWEEP,life=life,listeners={}}
 	if players.size()>1:scanner_sound.rpc(id,u.p,burst)
 
@@ -2212,6 +2279,7 @@ func server(dt):
 	else:propagate(dt)
 	for hunter_id in players:
 		var u=players[hunter_id]
+		update_travel(u)
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
 		u.cd-=dt
 		update_actions(hunter_id,u,dt)
@@ -2370,8 +2438,6 @@ func animate(dt):
 		while tracks.size()<8:tracks.append(Vector2(9999.,9999.))
 		valley.water.set_shader_parameter("tracks",tracks)
 # Godot on macOS maps Control + primary mouse to secondary mouse.
-func crouch_held():
-	return Input.is_key_pressed(KEY_C) or (not OS.has_feature("macos") and Input.is_key_pressed(KEY_CTRL))
 func key(k):return float(Input.is_key_pressed(k))
 func _physics_process(dt):
 	if closing:return
@@ -2392,6 +2458,13 @@ func _physics_process(dt):
 	var id=multiplayer.get_unique_id()
 	if not players.has(id):return
 	var u=players[id]
+	if elapsed>=overlay.inventory_until:preview=-1
+	if not Input.is_mouse_button_pressed(1):consumed_click=false
+	if epoch!=u.life or u.hp<=0:
+		overlay.travel_until=0.
+		overlay.destination=null
+		crouched=false
+		preview=-1
 	if epoch!=u.life or pos.distance_to(u.p)>2.5:
 		if exam.visible:close_exam()
 		sightings.dwell.clear()
@@ -2417,11 +2490,11 @@ func _physics_process(dt):
 	scanner.advance(self,live,dt)
 	update_charge_ui(u,live,dt)
 	tracking.update(self,live,dt)
-	var manual_crouch=live and crouch_held()
+	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
 	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
 	auto_wait=maxf(0.,auto_wait-dt)
-	if live and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
+	if live and not consumed_click and preview<0 and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
 	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())

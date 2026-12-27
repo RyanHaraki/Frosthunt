@@ -14,6 +14,6 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(args + ["--import"], check=True, timeout=180)
     script = project / "hunt.gd"
     source = script.read_text()
-    for test in ("peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd"):
+    for test in ("peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "range" if test == "range.gd" else "solo"], check=True, timeout=45)

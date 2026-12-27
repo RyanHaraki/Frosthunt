@@ -30,9 +30,11 @@ For multiplayer, use the same build on a trusted local network. Select **Host a 
 
 | Move | Observe | Hunt |
 | --- | --- | --- |
-| **WASD** Move | **B** Binoculars | **1–6** Draw or stow |
+| **WASD** Move | **7 / B** Binoculars | **1–6** Draw or stow |
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
-| **Hold C** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
+| **C** Toggle crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
+
+Scroll to highlight an item. Left-click to equip it. Hold right mouse and scroll to zoom with binoculars. Press **T** to scan every 10 seconds. On the map, pick a destination and select **Confirm**. Travel takes three seconds.
 
 ### Read a trail
 

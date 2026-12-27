@@ -186,4 +186,4 @@ func _draw():
 	text_at(x,207,"← →   Distance      ↑ ↓   Rotate",14)
 	text_at(x,232,"Space   Fresh target",14)
 	text_at(x,257,"E   Inspect hits",14,GOLD if d.wounds else MUTE)
-	text_at(1112,257,"1–6   Weapon",13,MUTE)
+	text_at(1112,257,"1–7   Gear",13,MUTE)

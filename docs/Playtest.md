@@ -1,6 +1,6 @@
-# Frosthunt 59 · Frostpine Valley
+# Frosthunt 60 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-59.app on Mac or Frosthunt-59.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-60.app on Mac or Frosthunt-60.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -66,22 +66,23 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | Input | Action |
 |---|---|
 | 1–6 | Select or stow a weapon |
-| B | Use binoculars or return to the previous equipment |
-| Mouse wheel | Adjust binoculars from 3× to 8× |
+| 7 or B | Use binoculars or return to the previous equipment |
+| Mouse wheel | Highlight an item. Left-click within two seconds to equip it. Number keys equip directly. |
+| Right mouse + wheel | Adjust binoculars from 3× to 8× |
 | 0 | Stow all equipment |
 | WASD | Move |
 | Mouse | Look |
 | Shift | Sprint when moving without aiming |
-| Hold C | Crouch to reduce noise and visibility. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
-| Right mouse | Hold to aim |
+| C | Toggle crouch to reduce noise and visibility. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
+| Right mouse | Hold to aim. The plasma pistol shows a centre dot. |
 | Shift while aiming | Steady your aim for up to four seconds |
 | Left mouse | Fire |
 | R | Reload. Fire to interrupt the bolt-action rifle reload. |
 | M | Open or close the map |
 | N | Open or close raptor debug controls |
-| Left click on map | Travel to a location |
+| Left click on map | Select a location. Click Confirm to start the three-second countdown. |
 | Hold E | Crouch and inspect a print under the centre of the screen |
-| T | Pulse the LiDAR scanner. Hold to keep the display up. |
+| T | Pulse the LiDAR scanner once every 10 seconds. The lower-right dial shows time remaining. Hold to keep the display up. |
 | X | Clear the compass bearing and lower the scanner |
 | E | Examine a nearby carcass |
 | Tab | Hold to see scores |
@@ -113,7 +114,7 @@ Press M to open the map. North is up. The gold dot marks your position. The arro
 
 Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
 
-You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach. Six pairs and twelve lone raptors start across the 4 × 4 km valley.
+You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach. Six pairs and twelve lone raptors start across the 4 × 4 km valley.
 
 ## Choose an approach
 
@@ -223,7 +224,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 59 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 60 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

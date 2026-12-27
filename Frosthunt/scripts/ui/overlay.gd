@@ -1,5 +1,11 @@
 extends Control
 const MAP=Rect2(449,169,382,382)
+const CONFIRM=Rect2(850,338,152,44)
+const ICONS=preload("res://textures/ui/equipment.png")
+const ORDER=["carbine","barrett","double","pistol","thompson","plasma","binoculars"]
+var inventory_until=0.
+var destination=null
+var travel_until=0.
 const GOLD=Color("f2bd66")
 const BLUE=Color("79dce4")
 const RED=Color("ff856d")
@@ -52,7 +58,33 @@ func _draw():
 			draw_circle(pin,3.7,DARK,false,3.4,true)
 			draw_circle(pin,3.7,RED,false,1.9,true)
 		draw_circle(you,1.95,GOLD,true,-1,true)
+		if destination!=null:
+			var target=uv(Vector3(destination.x,0,destination.y))
+			draw_circle(target,radius,Color("79dce432"))
+			draw_circle(target,radius,DARK,false,3.,true)
+			draw_circle(target,radius,BLUE,false,1.6,true)
+			dot(target,BLUE,3.)
+			var hover=CONFIRM.has_point(get_local_mouse_position()) and travel_until<=0.
+			draw_rect(CONFIRM.grow(3),DARK)
+			draw_rect(CONFIRM,Color("405046") if hover else Color("202a27"))
+			draw_rect(CONFIRM,GOLD,false,1.5)
+			centered(CONFIRM,countdown() if travel_until>0. else "Confirm",17,GOLD)
 		return
+	if inventory_until>game.elapsed:inventory()
+	if travel_until>0.:
+		var panel=Rect2(562,142,156,34)
+		draw_rect(panel,DARK)
+		centered(panel,countdown(),16,GOLD)
+	var left=game.scanner.ready_at-game.elapsed
+	if left>0.:
+		var c=Vector2(1217,656)
+		draw_circle(c,35.,Color("101915eb"),true,-1,true)
+		draw_circle(c,31.,Color("665941"),false,3.,true)
+		draw_arc(c,31.,-PI/2.,-PI/2.+TAU*(1.-left/game.scanner.COOLDOWN),72,GOLD,3.,true)
+		draw_texture_rect(preload("res://textures/ui/lidar.png"),Rect2(c-Vector2(18,27),Vector2(36,36)),false)
+		centered(Rect2(c.x-24,c.y+7,48,18),str(ceili(left))+"s",14,GOLD)
+	if game.gear==1 and game.weapon.charge_profile and game.aim>.8:
+		dot(Vector2(640,360),Color("c2fff2"),1.8)
 	if timeout>game.elapsed:
 		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
 		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
@@ -108,7 +140,7 @@ func instrument(u):
 		draw_line(Vector2(xx,644),Vector2(xx,681),Color("766043"),1.)
 	if game.gear==0:
 		txt(168,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
-		txt(168,676,"B   BINOCS",12,cream)
+		txt(168,676,"7/B   BINOCS",12,cream)
 	var capacity=game.weapon.capacity
 	if game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
 		var title=game.weapon.title.to_upper()
@@ -173,3 +205,30 @@ func trail_readout():
 	txt(450,605,"%s   /   %s   /   %s print   /   %s" % details.slice(0,4),15,Color("f5ebd2"))
 	if details[4]:txt(450,642,"Blood in print",15,Color("f39572"))
 	txt(646,642,("Bearing saved" if t.bearing==e[2] else "T    Set compass") if game.trails.active(e) else "No active trail",15,BLUE)
+
+func countdown():
+	return "Travel in %ds" % ceili(travel_until-game.elapsed) if travel_until>game.elapsed else "Travelling…"
+
+func centered(rect,title,size,ink):
+	draw_string(ThemeDB.fallback_font,Vector2(rect.position.x,rect.get_center().y+size*.35),title,HORIZONTAL_ALIGNMENT_CENTER,rect.size.x,size,ink)
+
+func inventory():
+	var fade=smoothstep(0.,.25,inventory_until-game.elapsed)
+	var total=game.weapons.size()+1
+	var stride=minf(87.,610./total)
+	for i in total:
+		var selected=game.selected_item()==i
+		var rect=Rect2(642+(i-total*.5)*stride,16 if selected else 21,stride-4,65)
+		var ink=Color(GOLD if selected else LIGHT,fade)
+		draw_rect(rect,Color(Color("493921") if selected else DARK,.91*fade))
+		draw_rect(rect,Color(GOLD if selected else Color("857858"),fade),false,2. if selected else 1.)
+		var bino=i==total-1
+		var name_key="binoculars" if bino else game.weapons[i].resource_path.get_basename().get_file()
+		var icon=ORDER.find(name_key)
+		if icon>=0:
+			draw_texture_rect_region(ICONS,Rect2(rect.position+Vector2(6,9),Vector2(rect.size.x-12,30)),Rect2(icon*96,0,96,40),ink)
+		txt(rect.position.x+5,rect.position.y+14,str(i+1),11,ink)
+		centered(Rect2(rect.position+Vector2(0,40),Vector2(rect.size.x,19)),"Binoculars" if bino else game.weapons[i].title,12,ink)
+	if game.preview>=0:
+		draw_rect(Rect2(578,86,124,22),Color(DARK,.94*fade))
+		centered(Rect2(550,86,180,22),"Click to equip",13,Color(GOLD,fade))

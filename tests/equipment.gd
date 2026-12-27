@@ -1,0 +1,61 @@
+var checked=false
+func _process(_dt):
+	if checked or not playing:return
+	checked=true
+	var errors=[]
+	var u=players[1]
+	var keypress=InputEventKey.new()
+	keypress.keycode=KEY_7
+	keypress.pressed=true
+	hunt_input(keypress)
+	if gear!=2:errors.append("binoculars")
+	var mouse=InputEventMouseButton.new()
+	mouse.pressed=true
+	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	hunt_input(mouse)
+	if gear!=2 or preview!=0:errors.append("preview wrap")
+	for i in 4:hunt_input(mouse)
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	hunt_input(mouse)
+	if not consumed_click or slot!=4 or gear!=1 or not projectiles.is_empty():errors.append("equip")
+	raised=1.
+	cycle_item(1)
+	elapsed+=2.1
+	if selected_item()!=4:errors.append("preview expiry")
+	keypress.keycode=KEY_1
+	hunt_input(keypress)
+	if selected_item()!=0:errors.append("direct key")
+	if not scanner.pulse(self):errors.append("scan")
+	record_scan(1,u.life,0)
+	elapsed+=9.99
+	scanner.dismiss()
+	if scanner.pulse(self):errors.append("early local scan")
+	var ready=u.scan_ready
+	record_scan(1,u.life,0)
+	if ready!=u.scan_ready:errors.append("early host scan")
+	elapsed+=.02
+	if not scanner.pulse(self):errors.append("second scan")
+	record_scan(1,u.life,0)
+	if ready==u.scan_ready:errors.append("host second scan")
+	var start=u.p
+	var life=u.life
+	toggle_map(true)
+	map_click(overlay.MAP.get_center())
+	if u.has("journey"):errors.append("unconfirmed travel")
+	map_click(overlay.MAP.get_center()+Vector2(45,30))
+	map_click(overlay.CONFIRM.get_center())
+	var choice=overlay.destination
+	queue_travel(1,Vector2.ZERO)
+	elapsed+=2.99
+	update_travel(u)
+	if u.life!=life or u.p!=start or u.journey.destination!=choice:errors.append("early travel")
+	elapsed+=.02
+	update_travel(u)
+	if u.life!=life+1 or u.has("journey"):errors.append("travel")
+	queue_travel(1,Vector2.ZERO)
+	u.hp=0
+	elapsed+=4.
+	update_travel(u)
+	if u.has("journey") or u.life!=life+1:errors.append("dead travel")
+	print("equipment errors ",errors)
+	get_tree().quit(0 if errors.is_empty() else 1)
