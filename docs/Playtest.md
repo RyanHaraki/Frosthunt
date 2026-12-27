@@ -1,8 +1,22 @@
-# Frosthunt 53 · Frostpine Valley
+# Frosthunt 54 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-53.app on Mac or Frosthunt-53.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-54.app on Mac or Frosthunt-54.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
+
+## Shooting Range
+
+Select **Shooting Range** from the main menu for solo practice. You start with the rifle and a stationary Utahraptor 15 m away.
+
+- Press **1–6** to select a weapon. Press **R** to reload.
+- Press **Left** or **Right** for a fresh target at 5, 10, 15, 25, 35, 50, 75, 100, 125 or 150 m.
+- Press **Up** or **Down** to turn the target by 45°. A living target keeps its wounds.
+- Press **Space** to reset the target and return to the centre of the firing line. Your weapon keeps its ammo and heat.
+- Press **E** after a hit to inspect the wound, even on a living target. Bleeding pauses during inspection.
+- Drag to rotate the model. Use **Left** and **Right** to review each impact. Press **E** to return.
+- Press **Q** from the firing line to return to the menu.
+
+The panel shows the last shot’s raw impact damage and total blood loss for this target. A shotgun blast counts as one shot. Each burst round counts separately. The lane signs measure distance to the target centre. The inspection shows distance to the entry wound. Practice kills give no points.
 
 ## Check forest shadows
 
@@ -205,7 +219,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 53 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 54 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

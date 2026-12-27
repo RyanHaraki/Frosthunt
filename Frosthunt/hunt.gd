@@ -1,4 +1,5 @@
 extends Node3D
+var practice
 const R=preload("res://models/raptor/raptor.glb")
 const PORT=28462
 const UP=Vector3.UP
@@ -237,11 +238,13 @@ func lobby():
 	menu.add_child(page)
 	var images=[preload("res://textures/ui/command0.png"),preload("res://textures/ui/command1.png"),preload("res://textures/ui/command2.png"),preload("res://textures/ui/command3.png"),preload("res://textures/ui/command4.png")]
 	var callbacks=[start.bind(0),start.bind(1),open_panel.bind(false),open_panel.bind(true),quit_game]
-	for i in 5:
+	images.insert(1,preload("res://textures/ui/command5.png"))
+	callbacks.insert(1,start_range)
+	for i in images.size():
 		var b=TextureButton.new()
 		commands.add_child(b)
 		b.texture_normal=images[i]
-		b.position=Vector2(72,242+i*76)
+		b.position=Vector2(72,216+i*69)
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		b.pressed.connect(callbacks[i])
 		b.mouse_entered.connect(func():b.modulate=Color(1.37,1.28,1.13);b.position.x=81)
@@ -327,7 +330,8 @@ func die(d,owner,cause):
 	d.dead=42.
 	if not d.wounds.is_empty():
 		trails.put(d.p,d.a,clampf(.29+sqrt(d.wounds[-1].bleed)*.13,.32,.86),1.,trails.rng.randf(),elapsed)
-	if players.has(owner):
+	if practice:practice.cause=cause
+	elif players.has(owner):
 		players[owner].score+=1
 		if owner==1:confirm(1,true,0)
 		else:confirm.rpc_id(owner,1,true,0)
@@ -482,7 +486,8 @@ func _ready():
 	pack[0].a=2.025
 	if get_tree().has_meta("started"):return
 	get_tree().set_meta("started",true)
-	if "host" in args:start(1)
+	if "range" in args:start_range()
+	elif "host" in args:start(1)
 	elif "join" in args:
 		ip.text="127.0.0.1"
 		start(2)
@@ -589,6 +594,15 @@ func initial_survey(points:PackedVector3Array,prints:PackedFloat32Array,owners:P
 	trails.owners=owners.duplicate()
 	trails.load_survey(prints)
 	territories.place_remains(points)
+func start_range():
+	if playing:return
+	connected(1)
+	begin()
+	practice=preload("res://scripts/ui/range.gd").new()
+	ui.add_child(practice)
+	practice.setup(self)
+	draw_gear(1,0)
+
 func start(mode):
 	if playing:return
 	if mode!=0:
@@ -733,6 +747,9 @@ func _input(event):
 		exam.handle(event)
 		return
 	if debug_panel.handle(event):return
+	if practice:
+		if event is InputEventKey and event.keycode==KEY_M:return
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and practice.handle(event):return
 	if nearest and not overlay.opened and last_hp>0 and event is InputEventKey and event.keycode==KEY_E and event.pressed and not event.echo:
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 		sightings.clear_marker(nearest.index)
@@ -990,6 +1007,7 @@ func fire(id,dir,reload,continuation=false):
 	var src=u.p+UP*(1.04 if u.low else 1.67)
 	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
 	volley+=1
+	if practice:practice.fired(volley,w)
 	var rotation=randf()*TAU if w.projectiles>1 else 0.
 	var right=dir.cross(UP).normalized()
 	if right.length_squared()<.01:right=Vector3.RIGHT
@@ -1166,6 +1184,7 @@ func identified(d,id):
 	return u.hp>0 and t.life==u.life and tick-t.stamp<=24 and (t.weight>=.62 or d.prey==id) and valley.clear_line(d.hunt.eye(d) if d.hunt.mode=="stalk" else d.p+UP*1.91,u.p+UP*(1. if u.low else 1.54))
 
 func startled(d,id,incoming,shot,wounded):
+	if practice:return
 	if d.hp<=0 or d.lunge>0:return
 	if identified(d,id):
 		d.hunt.mode="rush"
@@ -1178,6 +1197,7 @@ func startled(d,id,incoming,shot,wounded):
 		if wounded:d.stun=.075
 
 func passing_shot(b,end):
+	if practice:return
 	var segment=end-b.p
 	var length2=segment.length_squared()
 	for d in pack:
@@ -1210,6 +1230,10 @@ func disturb(serial,impacts):
 		for contact in impacts:
 			body.rag.strike(contact[0],contact[1],contact[2])
 		return
+
+func finish_projectile(i,wound=null):
+	if practice:practice.resolved(projectiles[i].volley,wound)
+	projectiles.remove_at(i)
 
 func ballistics(dt):
 	var struck={}
@@ -1251,14 +1275,14 @@ func ballistics(dt):
 			passing_shot(b,b.p+dir*near)
 			if b.profile.energy_bolt:bolt_hit.rpc(b.p+dir*near,b.charged,-1)
 			else:impact.rpc(b.p+dir*near)
-			projectiles.remove_at(i)
+			finish_projectile(i)
 		elif fallen_hit!=null:
 			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
 			passing_shot(b,endpoint)
 			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile.wound_power(),b.profile.penetration)
 			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
 			moved[fallen_hit.serial].append(impact_data(b,trace,w))
-			projectiles.remove_at(i)
+			finish_projectile(i)
 		elif hit!=null:
 			passing_shot(b,endpoint)
 			var metres=b.limit-b.left+dist
@@ -1280,13 +1304,13 @@ func ballistics(dt):
 			if not struck.has(hit.id) or hit.hp>0:
 				struck[hit.id]=w
 			hit.hp-=w.damage
-			projectiles.remove_at(i)
+			finish_projectile(i,w)
 		else:
 			passing_shot(b,end)
 			b.p=end
 			b.v.y-=b.profile.gravity_scale*9.81*dt
 			b.left-=dist
-			if b.left<.001:projectiles.remove_at(i)
+			if b.left<.001:finish_projectile(i)
 	# Resolve the full set of impacts before scoring a kill or sending a roar.
 	for serial in moved:disturb.rpc(serial,moved[serial])
 	for index in struck:
@@ -1370,6 +1394,7 @@ func impact(p):
 	dust.emitting=true
 @rpc("authority","reliable")
 func confirm(power,killed,metres):
+	if practice:return
 	overlay.notice="KILL    +1" if killed else ("HEAD HIT" if power==2 else "")
 	overlay.timeout=elapsed+(.93 if killed else (.44 if power==2 else 0.))
 func play_clip(key,p,local,vol,rate):
@@ -2164,8 +2189,10 @@ func send_routes():
 		if not players.has(peer):route_clients.erase(peer)
 		else:receive_routes.rpc_id(peer,points)
 func server(dt):
+	if practice and exam.visible:return
 	ballistics(dt)
-	propagate(dt)
+	if practice:reports.clear()
+	else:propagate(dt)
 	for hunter_id in players:
 		var u=players[hunter_id]
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
@@ -2180,6 +2207,10 @@ func server(dt):
 				if u.ammo<profile.capacity:
 					u.reload=profile.reload_next
 					cue.rpc("bolt",u.p,hunter_id,u.slot,-u.ammo-1)
+	if practice:
+		if pack[0].hp>0.:bleed(pack[0],dt)
+		trails.pending.clear()
+		return
 	for d in pack:
 		var before=d.p
 		think(d,dt)
@@ -2375,6 +2406,7 @@ func _physics_process(dt):
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
 		var before=pos
 		pos=valley.hunter_move(pos,pos+v*dt*pace)
+		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
 		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
 		var old=step
 		step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
@@ -2477,7 +2509,8 @@ func _physics_process(dt):
 	elif not live:center.text="Click to resume     /     Q   Leave hunt"
 	animate(dt)
 	valley.bend_grass(pack,pos)
-	sightings.observe(self,live)
+	if practice:practice.queue_redraw()
+	else:sightings.observe(self,live)
 	debug_panel.refresh(u,noise,low)
 func eject(hull=false,index=0):
 	var shell=MeshInstance3D.new()

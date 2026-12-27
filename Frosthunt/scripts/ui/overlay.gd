@@ -123,8 +123,8 @@ func instrument(u):
 		draw_colored_polygon(PackedVector2Array([Vector2(x+2,653),Vector2(x+5,647),Vector2(x+8,653)]),ink)
 		draw_rect(Rect2(x,675,10,2),ink)
 		if j<u.ammo:draw_rect(Rect2(x+2,656,2,17),cream)
-	txt(286,657,"KILLS   %d" % u.score,14,cream)
-	txt(286,676,"M   MAP",13,Color("d1ac69"))
+	txt(286,657,"RANGE" if game.practice else "KILLS   %d" % u.score,14,cream)
+	txt(286,676,"Q   EXIT" if game.practice else "M   MAP",13,Color("d1ac69"))
 
 	if plasma:
 		draw_line(Vector2(379,644),Vector2(379,681),Color("766043"),1.)

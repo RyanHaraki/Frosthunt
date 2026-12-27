@@ -171,7 +171,7 @@ func _draw():
 		draw_circle(Vector2(534+153*i,56),6,Color("6ff5d8") if i==0 else Color("ff9e51"))
 	txt(549,62,"Entry")
 	txt(702,62,"Exit" if w.exit else "Stopped")
-	var rows=[["CAUSE OF DEATH",fatal],["IMPACT   /   %.1f m" % w.distance,", ".join(w.parts).replace("ArmR","Right arm").replace("ArmL","Left arm").replace("ThighL","Left thigh").replace("ThighR","Right thigh").replace("ShinL","Left shin").replace("ShinR","Right shin").replace("FootR","Right foot").replace("FootL","Left foot")],["ORGANS",", ".join(w.organs) if w.organs else "No organ hit"],["TISSUE TRAVERSED","%.1f cm   /   %s" % [100*w.depth,"Exit" if w.exit else "Retained"]],["IMPACT DAMAGE","%d HP" % w.damage],["BLOOD LOSS   /   INITIAL RATE","%.1f HP   /   %.1f HP per sec" % [w.lost,w.bleed]]]
+	var rows=[["TARGET STATUS" if game.practice else "CAUSE OF DEATH",fatal],["IMPACT   /   %.1f m" % w.distance,", ".join(w.parts).replace("ArmR","Right arm").replace("ArmL","Left arm").replace("ThighL","Left thigh").replace("ThighR","Right thigh").replace("ShinL","Left shin").replace("ShinR","Right shin").replace("FootR","Right foot").replace("FootL","Left foot")],["ORGANS",", ".join(w.organs) if w.organs else "No organ hit"],["TISSUE TRAVERSED","%.1f cm   /   %s" % [100*w.depth,"Exit" if w.exit else "Retained"]],["IMPACT DAMAGE","%d HP" % w.damage],["BLOOD LOSS   /   INITIAL RATE","%.1f HP   /   %.1f HP per sec" % [w.lost,w.bleed]]]
 	for i in rows.size():
 		var y=138+i*85
 		txt(931,y,rows[i][0],14,MUTE)

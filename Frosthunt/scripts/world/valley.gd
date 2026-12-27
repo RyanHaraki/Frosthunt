@@ -1,4 +1,5 @@
 extends Node3D
+var range_lane=Rect2()
 const CELL=3.90625
 const TILE=125.
 var heights=PackedFloat32Array()
@@ -63,6 +64,7 @@ func columns(q):
 					overlap=true
 					break
 			if not overlap:caps.append([b,r,r*rng.randf_range(.73,1.42),false])
+	if range_lane.has_area():caps=caps.filter(func(cap):return not range_lane.grow(4.).has_point(cap[0]))
 	formations[q]=caps
 	return caps
 func zone(x,z):
@@ -329,6 +331,7 @@ func trees(q):
 		if not crowded:a.append(Vector4(x,pos.y,z,saplings.randf_range(.34,.51) if i<88 or i%3!=0 else saplings.randf_range(.66,1.12)))
 	for loc in [Vector3(-4,5,1.35),Vector3(6,8,1.27),Vector3(11,2,.74),Vector3(-16,-1,1.03),Vector3(-6,10,.86)]:
 		if tile(Vector3(loc.x,0,loc.y))==q:a.append(Vector4(loc.x,h(loc.x,loc.y),loc.y,loc.z))
+	if range_lane.has_area():a=a.filter(func(t):return not range_lane.has_point(Vector2(t.x,t.z)))
 	forest[q]=a
 	return a
 func tile(p):return Vector2i(floori(p.x/TILE),floori(p.z/TILE))
@@ -378,6 +381,7 @@ func make_tile(q):
 	for i in 810:
 		var x=(q.x+rng.randf())*TILE
 		var z=(q.y+rng.randf())*TILE
+		if range_lane.has_point(Vector2(x,z)):continue
 		if abs(x)<4. and abs(z-14)<6:continue
 		var wet=moisture(x,z)
 		var c=zone(x,z)
@@ -412,6 +416,7 @@ func make_tile(q):
 		var shade=16+patch%3
 		for j in range(3+patch%5):
 			var p=ground(x+sin(j*2.4)*sqrt(j),z+cos(j*2.4)*sqrt(j))
+			if range_lane.has_point(Vector2(p.x,p.z)):continue
 			if p.y<20.1:continue
 			var scale_=petal_rng.randf_range(.6,1.24)
 			sets[shade].append(Transform3D(Basis(Vector3.UP,j*2.41).scaled(Vector3.ONE*scale_),p))
@@ -493,6 +498,7 @@ func brush(q):
 						break
 				if crowded:continue
 				if i<268 or i%3!=0:fern_sites[b]=true
+			if range_lane.has_point(b):continue
 			patches.append(b)
 			canopy[b]=rng.randf_range(1.37,2.28) if extra else rng.randf_range(1.47,1.91)+.25*c.r+.14*fringe
 			for bx in range(floori((b.x-3.)/8.),floori((b.x+3.)/8.)+1):

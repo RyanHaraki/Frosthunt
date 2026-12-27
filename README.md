@@ -7,6 +7,10 @@
   <a href="docs/Playtest.md">Field guide</a>
 </p>
 
+## Shooting Range
+
+Try all six weapons against a stationary Utahraptor. Use **← →** to set the distance from 5 to 150 m. Use **↑ ↓** to turn the target. Watch the damage and blood loss, then press **E** to inspect the shot in 3D. Press **Space** for a fresh target.
+
 ## Frostpine Valley
 
 A twig snaps to your left. The grass moves. A Utahraptor turns its head toward you, but its body still faces the lake.

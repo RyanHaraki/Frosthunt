@@ -148,3 +148,9 @@ func _physics_process(dt):
 		mark.sprite.visible=mark.clear
 		mark.sprite.modulate.a=(1.-smoothstep(4.3,scan.LIFE,scan.age))*minf(1.,mark.left)
 	if bolts.is_empty() and tags.is_empty():set_physics_process(false)
+
+func clear_range():
+	for shot in bolts:shot.body.queue_free()
+	for mark in tags.values():mark.sprite.queue_free()
+	bolts.clear()
+	tags.clear()
