@@ -1696,6 +1696,47 @@ func choose_attack(d):
 	d.check=.10 if d.attack==2 else 0.
 	d.commit=[8.8,5.15,6.8][d.attack]+randf_range(-.55,.55)
 	d.charge=1.48
+const CONTACT_RANGE=320.
+const CONTACT_CALLS=[
+	preload("res://audio/raptors/contact0.wav"),
+	preload("res://audio/raptors/contact1.wav"),
+	preload("res://audio/raptors/contact2.wav")]
+
+# Only the host advances this clock, during undisturbed patrol or rest.
+# Keep the charge warning independent of these quiet calls.
+func roaming_voice(d,dt):
+	if d.hp<=0 or d.hunt.mode!="roam" or d.mem>0 or d.cry>0 or d.stun>0 or d.cool>0 or d.lunge>0 or d.look>0:return
+	if not d.has("call_wait"):d.call_wait=cue_rng.randf_range(12.,52.)
+	d.call_wait-=dt
+	if d.call_wait>0:return
+	d.call_wait=cue_rng.randf_range(48.,96.)
+	# Give each local caller a clear window, including its hunting partner.
+	for other in pack:
+		if other==d or other.hp<=0:continue
+		if other.p.distance_squared_to(d.p)<CONTACT_RANGE*CONTACT_RANGE and elapsed-other.get("called_at",-100.)<14.:
+			d.call_wait=cue_rng.randf_range(15.,25.)
+			return
+	d.called_at=elapsed
+	d.call_take=(d.call_take+cue_rng.randi_range(1,2))%3 if d.has("call_take") else cue_rng.randi_range(0,2)
+	contact_call.rpc(d.hunt.eye(d),d.call_take,cue_rng.randf_range(.87,1.04))
+
+@rpc("authority","call_local","reliable")
+func contact_call(origin:Vector3,take:int,pitch_scale:float):
+	if DisplayServer.get_name()=="headless":return
+	var listener=cam.global_position
+	var distance=origin.distance_to(listener)
+	if distance>=CONTACT_RANGE:return
+	# Sample ridges only. Trees should not silence long-range calls.
+	var gain=-6.-.021*distance
+	for i in range(1,16):
+		var point=origin.lerp(listener,i/16.)
+		if valley.h(point.x,point.z)>point.y+2.:
+			gain-=5.
+			break
+	await get_tree().create_timer(distance/SOUND_SPEED).timeout
+	if playing and not closing:
+		sample_sound(CONTACT_CALLS[take],origin,false,gain,pitch_scale,CONTACT_RANGE,true,true)
+
 # Trigger before the leap, including close ambushes that skip the windup.
 func rush_warning(d,closing):
 	if not closing:
@@ -1777,6 +1818,7 @@ func move_raptor(d,dt):
 		return
 	if tactical<0 and d.mem<=0:
 		var resting=territories.roam(d,dt)
+		roaming_voice(d,dt)
 		d.prey=0
 		d.steer=0.
 		if resting:return
