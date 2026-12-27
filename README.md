@@ -26,7 +26,7 @@ For multiplayer, use the same build on a trusted local network. Select **Host a 
 
 | Move | Observe | Hunt |
 | --- | --- | --- |
-| **WASD** Move | **B** Binoculars | **1–3** Draw or stow |
+| **WASD** Move | **B** Binoculars | **1–6** Draw or stow |
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
 | **Hold C** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
 

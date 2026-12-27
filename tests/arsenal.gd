@@ -4,6 +4,8 @@ func _process(_dt):
 	arsenal_checked=true
 	var errors=[]
 	var parts={"barrett":["Receiver","Bolt","Frame","Magazine"],"carbine":["Rifle","Bolt"],"double":["Lock","Barrels","HullL","HullR"]}
+	for weapon_id in ["pistol","thompson","plasma"]:
+		parts[weapon_id]=parts["barrett"].duplicate()
 	for gun in parts:
 		for suffix in ["","_held"]:
 			var path="res://models/%s/%s%s.glb"%[gun,gun,suffix]
@@ -22,7 +24,7 @@ func _process(_dt):
 				triangles+=piece.mesh.get_faces().size()/3
 				for i in piece.mesh.get_surface_count():
 					var mat=piece.mesh.surface_get_material(i)
-					if not mat or mat.resource_name!="Field46":errors.append([path,part,"finish"])
+					if not mat or mat.resource_name!=("Arc53" if gun=="plasma" else "Field46"):errors.append([path,part,"finish"])
 			if triangles<=0 or triangles>900:errors.append([path,triangles])
 			model.free()
 	print("weapon mesh errors ",errors)

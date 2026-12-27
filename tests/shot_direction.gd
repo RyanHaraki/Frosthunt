@@ -19,6 +19,7 @@ func _process(_dt):
 			u.cd=0.
 			auto_wait=0.
 			var start=projectiles.size()
+			action_for(u,i).cancel()
 			request(false)
 			if projectiles.size()!=start+weapon.projectiles:
 				errors.append("shot count")

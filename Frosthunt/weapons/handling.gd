@@ -5,7 +5,7 @@ const FINISH=preload("res://weapons/finish.gdshader")
 const GRAIN=preload("res://weapons/finish.png")
 const FIELD=preload("res://weapons/field46.png")
 const PALETTE={
- "Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
+ "Arc53":"ffffff","Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
  "sleeve":"67634a","brass":"d6a350","case":"b89156","bronzed":"826343","bronze":"655541"}
 var materials={}
 var w
@@ -24,6 +24,7 @@ var previous=0.
 var first=true
 var blend=0.
 var start_ammo=-1
+var pistol_grip=false
 var recovery=0.
 var interrupted_grip
 var interrupted_bolt
@@ -34,6 +35,7 @@ func bind(view,profile,action):
 	left_arm=view.get_node_or_null("LeftArm")
 	right_arm=view.get_node_or_null("RightArm")
 	w=profile
+	pistol_grip=w.pistol_grip
 	bolt=action
 	home=bolt.transform if bolt else Transform3D.IDENTITY
 	grip=view.get_node_or_null("Grip")
@@ -58,7 +60,8 @@ func apply_finish(root):
 				m.shader=FINISH
 				m.set_shader_parameter("patina",GRAIN)
 				m.set_shader_parameter("pigment",Color(data))
-				m.set_shader_parameter("atlas",key=="Field46")
+				m.set_shader_parameter("atlas",key in ["Field46","Arc53"])
+				m.set_shader_parameter("arc_cell",key=="Arc53")
 				m.set_shader_parameter("field",FIELD)
 				materials[key]=m
 			part.set_surface_override_material(i,materials[key])
@@ -169,11 +172,23 @@ func box_reload(t,k,p):
 	var rack=window(t,.75,.815,.82,.89) if start_ammo==0 else 0.
 	move_action(sin(PI*minf(p*1.85,1.))+rack,0.)
 	var touch=window(t,.67,.76,.87,.98) if start_ammo==0 else 0.
-	grip.position=grip.position.lerp(bolt.position+Vector3(.073,0.,.002),touch)
+	if pistol_grip:
+		# Brace the shooting hand and feed the short magazine through the grip.
+		grip.position=Vector3(.014,-.059,-.054)
+		var brace=Vector3(.04,-.069,.58)
+		var seat=Vector3(.03,-.16,.573)
+		support.position=brace.lerp(seat,reach)+mag.position+Vector3(-.086,-.048,0.)*sin(PI*reach)
+		var rack_hand=Vector3(.025,.024,.58)+Vector3(0.,0.,w.action_travel.z*rack)
+		support.position=support.position.lerp(rack_hand,touch)+Vector3(-.095,0.,0.)*sin(PI*touch)
+	else:
+		grip.position=grip.position.lerp(bolt.position+Vector3(.073,0.,.002),touch)
 	offset=Vector3(.029,.172,-.046)*k+Vector3(0.,-.018,.009)*press
 	turn=Vector3(-.045,.853,-.73)*k+Vector3(-.04,0.,-.048)*press
 	turn+=Vector3(-.045,.024,.06)*out
 	offset+=Vector3(.009,-.018,-.012)*out
+	if pistol_grip:
+		offset+=Vector3(-.036,-.09,.03)*k
+		turn+=Vector3(.125,-.26,.21)*k
 func hinge(t,k,ammo):
 	var open=window(t,.085,.265,.73,.903)
 	move_action(0.,open)

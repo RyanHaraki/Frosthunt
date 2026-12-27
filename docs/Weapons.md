@@ -15,6 +15,16 @@
 
 Weight changes draw speed, aim time, sway, recoil and recovery. Power changes kick, sound, penetration and damage. Recoil Gain and Shake Gain tune the two effects independently. Set Shake Gain to zero to remove the vibration. The game uses approximate values for play balance.
 
+## Trigger profiles
+
+Keep the shared WeaponProfile resources free of player state. The host maintains an ActionState per player and slot in `weapons/action_state.gd`. Switching slots cancels unfinished bursts and charging. Each slot retains its ammunition and heat. Cooling continues while stowed.
+
+- Duplicate `pistol.tres` for a semiautomatic sidearm. Use Pistol Grip for a magazine that enters the grip.
+- Duplicate `thompson.tres` for a burst. Set Burst Count, Interval, Burst Recovery, Burst Climb and Burst Scatter. Each round has its own projectile, report and recoil. For automatic fire, set Burst Count to one and enable Automatic.
+- Duplicate `plasma.tres` for a release trigger. Assign a separate WeaponProfile to Charge Profile. Keep this secondary profile outside the loadout. It supplies shot properties, sound, heat cost and ammo cost. The primary profile controls the model, capacity, handling, charge time, windup radius, cooling and vent duration. Use a nonzero Charge Seconds value. The host rejects nested charge profiles.
+- Use Hearing Metres to override the calculated sound radius. Use Mixed Report for a recording that already includes reflections and bass. Regenerate the six new clips with `python3 art/audio/weapons.py` and NumPy and SciPy.
+- Set Damage Power to override Power for wounds. Bleed Scale changes blood loss. Stagger Seconds interrupts pursuit on a surviving hit. Set Gravity Scale and Zero Distance to zero for the straight Energy Bolt visual.
+
 ## Shot direction
 
 Set Hip Spread and Sight Spread in radians. Both apply around the camera direction. Sprint Yaw changes the weapon animation only. The shotgun adds its pellet cone around each shot direction.
@@ -25,11 +35,11 @@ Set Projectile Grams for one bullet or one pellet. Set Drag Per Metre to tune mo
 
 The game uses 350 kg for the full ragdoll. This is a tuning choice. A hit away from the centre can rotate a body part. The animal’s running speed contributes most of its forward motion during the fall.
 
-## Weapon art in version 46
+## Weapon art
 
-Run `python3 art/blender/finish46.py` with Pillow and NumPy to build the 512 × 512 atlas. Run `blender -b --python-exit-code 1 --python art/blender/field_models.py` with Blender 5.3. The generator uses the pivots and arm rigs from Models-17. It exports all six first-person and multiplayer GLBs. Import the project in Godot after both steps.
+Run `python3 art/blender/finish46.py` with Pillow and NumPy to build the 512 × 512 atlas. Run `blender -b --python-exit-code 1 --python art/blender/field_models.py` with Blender 5.3. The generator uses the pivots and arm rigs from Models-17. It exports twelve GLBs for six weapons. Import the project in Godot after both steps.
 
-Keep the Field46 material on the weapon surfaces. The atlas supplies grooves, worn edges, wood grain and sight markings. The unshaded finish.gdshader uses local normals for fixed shading. Keep the silhouettes and moving parts in the mesh. The rifle uses 808 triangles, the Barrett uses 748 and the shotgun uses 692. Counts exclude arms and the loose rifle cartridge.
+Keep the Field46 material on the weapon surfaces. The atlas supplies grooves, worn edges, wood grain and sight markings. The unshaded finish.gdshader uses local normals for fixed shading. Keep the silhouettes and moving parts in the mesh. The rifle uses 808 triangles, the Barrett uses 748 and the shotgun uses 692. The pistol uses 500 triangles, the Thompson uses 676 and the plasma pistol uses 852. Arc53 applies the plasma finish. Counts exclude arms and the loose rifle cartridge.
 
 ## Animation
 

@@ -62,7 +62,10 @@ var rack=false
 @export var weapons:Array[WeaponProfile]=[
 	preload("res://weapons/carbine.tres"),
 	preload("res://weapons/barrett.tres"),
-	preload("res://weapons/double.tres")]
+	preload("res://weapons/double.tres"),
+	preload("res://weapons/pistol.tres"),
+	preload("res://weapons/thompson.tres"),
+	preload("res://weapons/plasma.tres")]
 var optic=ColorRect.new()
 var shell_count=0
 var volley=0
@@ -93,10 +96,11 @@ func load_view(profile):
 	bolt_timer=0.
 	handling.bind(view,weapon,bolt_part)
 func prepare_weapons():
+	add_child(plasma_fx)
 	weapons=weapons.duplicate()
 	for i in range(weapons.size()-1,-1,-1):
 		var w=weapons[i]
-		if not w or not w.view_model or w.capacity<1 or w.power<=0 or w.interval<=0 or w.projectile_speed<=0:
+		if not w or not w.view_model or not w.valid_action():
 			push_warning("Invalid weapon profile in slot "+str(i+1))
 			weapons.remove_at(i)
 	if weapons.is_empty():weapons.append(preload("res://weapons/carbine.tres"))
@@ -255,12 +259,12 @@ func lobby():
 	page.add_child(join_panel)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
 	var list=[["Move / sprint","WASD / Shift"],["Crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars / zoom","B / Wheel"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Click map"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
-	if weapons.size()<=4:
+	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
 	for j in list.size():
-		label(guide,list[j][0],94,290+j*20,16,Color("e6cfaa"))
-		label(guide,list[j][1],286,290+j*20,16)
+		label(guide,list[j][0],94,284+j*16,16,Color("e6cfaa"))
+		label(guide,list[j][1],286,284+j*16,16)
 	label(guide,"Tall grass rustling 2 • jerry.berumen • edited",76,656,13,Color("e6cfaa"))
 	label(guide,"freesound.org/s/542254/   •   creativecommons.org/licenses/by/4.0/",76,674,12)
 	label(join_panel,"JOIN HUNT",93,259,24,AMBER)
@@ -649,6 +653,7 @@ var auto_wait=0.
 var pending_gear=-1
 var pending_slot=-1
 func equip(next:int,index:int=-1):
+	hold_charge(false)
 	scanner.dismiss()
 	if index<0:index=slot
 	if index>=weapons.size():return
@@ -689,6 +694,9 @@ func set_gear(id,next,index):
 	if not players.has(id) or next<0 or next>2 or index<0 or index>=weapons.size():return
 	var u=players[id]
 	if u.hp<=0 or (u.gear==next and index==u.slot):return
+	if u.has("actions") and u.actions.has(u.slot):
+		if u.actions[u.slot].started>=0.:set_charge(id,u.slot,false)
+		u.actions[u.slot].cancel()
 	u.reserve[u.slot]=u.ammo
 	u.slot=index
 	u.ammo=u.reserve[index]
@@ -755,6 +763,7 @@ func _input(event):
 			tracking.reading=tracking.candidate
 			return
 		if event.keycode==KEY_T:
+			hold_charge(false)
 			if nearest:overlay.notice="Press E to examine this kill"
 			elif gear==2 or aim>.25:overlay.notice="Lower optics to track"
 			else:
@@ -784,13 +793,21 @@ func _input(event):
 		var speed=.0023*cam.fov/74.
 		var delta=event.relative*Vector2(speed,-speed)
 		turn_view(delta)
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:request(false)
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if gear==1 and weapon.charge_profile:
+			if event.pressed:hold_charge(true)
+			elif holding_since>=0.:
+				holding_since=-1.
+				charge_level=0.
+				request(false)
+		elif event.pressed:request(false)
 	if event is InputEventKey and event.pressed and event.keycode==KEY_R:request(true)
 func turn_view(delta:Vector2):
 	yaw-=delta.x
 	pitch=clampf(pitch+delta.y,-1.38,1.38)
 var reload_buffer=false
 func request(reload):
+	if reload:hold_charge(false)
 	if scanner.lift>.08:
 		scanner.dismiss()
 		return
@@ -810,25 +827,166 @@ func request(reload):
 	var error=Vector2.RIGHT.rotated(randf()*TAU)*sqrt(randf())*spread
 	var dir=(cam.global_basis*Vector3(error.x,error.y,-1.)).normalized()
 	if multiplayer.is_server():fire(1,dir,reload)
-	else:trigger.rpc_id(1,dir,reload)
+	else:trigger.rpc_id(1,dir,reload,slot)
 @rpc("any_peer","reliable")
-func trigger(dir:Vector3,reload:bool):
-	if dir.is_finite() and dir.is_normalized():fire(multiplayer.get_remote_sender_id(),dir,reload)
-func fire(id,dir,reload):
+func trigger(dir:Vector3,reload:bool,index:int):
+	var id=multiplayer.get_remote_sender_id()
+	if multiplayer.is_server() and players.has(id) and players[id].slot==index and dir.is_finite() and dir.is_normalized():
+		fire(id,dir,reload)
+
+const ACTION_STATE=preload("res://weapons/action_state.gd")
+var plasma_fx=preload("res://weapons/plasma_fx.gd").new()
+var charge_level=0.
+var heat_level=0.
+var vent_left=0.
+var holding_since=-1.
+var windups={}
+
+func action_for(u,index):
+	if not u.has("actions"):u.actions={}
+	if not u.actions.has(index):u.actions[index]=ACTION_STATE.new()
+	return u.actions[index]
+
+func hold_charge(on):
+	if on:
+		if holding_since>=0. or pending_gear>=0 or gear!=1 or raised<1. or tracking.reading!=null or vent_left>0.:return
+		if scanner.lift>.08:
+			scanner.dismiss()
+			return
+		holding_since=elapsed
+	else:
+		if holding_since<0.:return
+		holding_since=-1.
+		charge_level=0.
+	if multiplayer.is_server():set_charge(1,slot,on)
+	else:charge_input.rpc_id(1,slot,on)
+
+@rpc("any_peer","reliable")
+func charge_input(index:int,on:bool):
+	if multiplayer.is_server():set_charge(multiplayer.get_remote_sender_id(),index,on)
+
+func set_charge(id,index,on):
+	var u=players.get(id)
+	if not u or u.gear!=1 or u.slot!=index:return
+	var w=weapons[index]
+	if not w.charge_profile:return
+	var state=action_for(u,index)
+	if not on:
+		if state.sounding:windup_cue.rpc(id,index,u.p,false)
+		state.sounding=false
+		state.started=-1.
+		return
+	if state.started>=0. or u.hp<=0 or u.reload>0 or state.vent>0:return
+	if u.ammo<w.ammo_cost:
+		fire(id,Vector3.FORWARD,true)
+		return
+	state.sounding=false
+	state.started=elapsed
+
+func update_actions(id,u,dt):
+	if not u.has("actions"):return
+	for index in u.actions:
+		var state=u.actions[index]
+		var w=weapons[index]
+		state.advance(dt,w)
+		if u.hp<=0 or u.gear!=1 or u.slot!=index:
+			if state.sounding:windup_cue.rpc(id,index,u.p,false)
+			state.cancel()
+			continue
+		if state.started>=0. and elapsed-state.started>=minf(.14,w.charge_seconds*.1) and not state.sounding and u.ammo>=w.charge_profile.ammo_cost:
+			state.sounding=true
+			windup_cue.rpc(id,index,u.p,true)
+			u.charge_noise={origin=u.p,until=elapsed+w.charge_seconds,life=u.life,listeners={},radius=w.windup_radius}
+		if state.pending>0 and u.cd<=0:
+			fire(id,state.follow_up(w),false,true)
+
+@rpc("authority","call_local","reliable")
+func windup_cue(id,index,p,on):
+	if windups.has(id):
+		var old=windups[id]
+		if is_instance_valid(old):
+			old.stop()
+			old.queue_free()
+		windups.erase(id)
+	if not on or DisplayServer.get_name()=="headless":return
+	var w=weapons[index]
+	if not w.windup:return
+	var own=id==multiplayer.get_unique_id()
+	var voice=AudioStreamPlayer.new() if own else AudioStreamPlayer3D.new()
+	add_child(voice)
+	if not own:
+		voice.position=p+UP
+		voice.max_distance=w.windup_radius
+		voice.unit_size=9.
+	voice.stream=w.windup
+	voice.volume_db=-8.
+	voice.pitch_scale=w.windup.get_length()/maxf(.1,w.charge_seconds-.14)
+	voice.finished.connect(voice.queue_free)
+	windups[id]=voice
+	voice.play()
+
+@rpc("authority","call_local","reliable")
+func bolt_fx(at:Vector3,velocity:Vector3,charged:bool):
+	if DisplayServer.get_name()!="headless":plasma_fx.launch(at,velocity,charged)
+
+@rpc("authority","call_local","reliable")
+func bolt_hit(at:Vector3,charged:bool,index:int):
+	if DisplayServer.get_name()=="headless":return
+	plasma_fx.impact(at,charged)
+	if index>=0:plasma_fx.tag(at,index)
+
+@rpc("authority","call_local","reliable")
+func heat_sync(id,index,p,heat,vent):
+	if vent>0.:sample_sound(weapons[index].vent_sound,p,id==multiplayer.get_unique_id(),-6.,1.,34.)
+	if id==multiplayer.get_unique_id() and not multiplayer.is_server():
+		var state=local_heat(index)
+		state.heat=heat
+		state.vent=vent
+
+var remote_heat={}
+func local_heat(index):
+	if not remote_heat.has(index):remote_heat[index]=ACTION_STATE.new()
+	return remote_heat[index]
+
+func update_charge_ui(u,live,dt):
+	if holding_since>=0. and (not live or gear!=1 or pending_gear>=0 or scanner.lift>.08 or tracking.reading!=null or u.reload>0):
+		hold_charge(false)
+	for index in remote_heat:remote_heat[index].advance(dt,weapons[index])
+	charge_level=0.
+	heat_level=0.
+	vent_left=0.
+	if gear!=1 or not weapon.charge_profile:return
+	var state=action_for(u,slot) if multiplayer.is_server() else local_heat(slot)
+	heat_level=state.heat
+	vent_left=state.vent
+	if holding_since>=0. and u.ammo>=weapon.charge_profile.ammo_cost:
+		charge_level=clampf((elapsed-holding_since)/weapon.charge_seconds,0.,1.)
+
+func fire(id,dir,reload,continuation=false):
 	if not players.has(id):return
 	var u=players[id]
-	if u.hp<=0 or u.cd>0 or u.gear!=1:return
-	var w=weapons[u.slot]
-	if u.reload>0 and not w.single_load:return
-	if reload or u.ammo==0:
-		if u.ammo<w.capacity and u.reload<=0:
-			u.reload=w.reload_first
+	if u.hp<=0 or u.gear!=1:return
+	var base=weapons[u.slot]
+	if u.cd>0:
+		if base.charge_profile:set_charge(id,u.slot,false)
+		return
+	var state=action_for(u,u.slot)
+	if state.vent>0 or (state.pending>0 and not continuation):return
+	if u.reload>0 and not base.single_load:return
+	var w=state.resolve(base,elapsed,u.ammo)
+	if base.charge_profile:set_charge(id,u.slot,false)
+	if reload or u.ammo<base.ammo_cost:
+		state.cancel()
+		if u.ammo<base.capacity and u.reload<=0:
+			u.reload=base.reload_first
 			cue.rpc("bolt",u.p,id,u.slot,u.ammo)
 		return
 	u.reload=0.
-	u.cd=w.interval
-	u.ammo-=1
-	cue.rpc("shot",u.p,id,u.slot,u.ammo)
+	u.cd=state.commit(base,w,u.ammo,dir,continuation)
+	u.ammo-=w.ammo_cost
+	cue.rpc("charged" if w!=base else "shot",u.p,id,u.slot,u.ammo)
+	if w.heat_per_shot>0.:
+		heat_sync.rpc(id,u.slot,u.p,state.heat,state.vent)
 	var src=u.p+UP*(1.04 if u.low else 1.67)
 	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
 	volley+=1
@@ -842,7 +1000,8 @@ func fire(id,dir,reload):
 			var angle=rotation+pellet*2.39996+randf_range(-.17,.17)
 			var radius=w.cone*sqrt((pellet+randf())/float(w.projectiles))
 			path=(dir+radius*(right*cos(angle)+vertical*sin(angle))).normalized()
-		projectiles.append({owner=id,profile=w,volley=volley,pellet=pellet,p=src,v=path*w.projectile_speed+UP*(4.905*w.zero_distance/w.projectile_speed),left=limit,limit=limit})
+		projectiles.append({owner=id,profile=w,charged=w!=base,volley=volley,pellet=pellet,p=src,v=path*w.projectile_speed+UP*(w.gravity_scale*4.905*w.zero_distance/w.projectile_speed),left=limit,limit=limit})
+		if w.energy_bolt:bolt_fx.rpc(src,projectiles.back().v,w!=base)
 	reports.append({origin=src,reach=w.audible_range(),pitch=w.report_pitch(),radius=0.,heard=0,owner=id,shot=volley})
 # One report per trigger pull. The low band carries the full weapon radius.
 # High frequencies fall off sooner and lose reach behind terrain.
@@ -1058,7 +1217,7 @@ func ballistics(dt):
 	var moved={}
 	for i in range(projectiles.size()-1,-1,-1):
 		var b=projectiles[i]
-		var end=b.p+b.v*dt+Vector3.DOWN*4.905*dt*dt
+		var end=b.p+b.v*dt+Vector3.DOWN*b.profile.gravity_scale*4.905*dt*dt
 		var delta=(end-b.p).limit_length(b.left)
 		end=b.p+delta
 		var dist=delta.length()
@@ -1090,11 +1249,13 @@ func ballistics(dt):
 				if test.y>valley.h(test.x,test.z) and valley.clear_line(b.p,test):near=mid
 				else:far=mid
 			passing_shot(b,b.p+dir*near)
-			impact.rpc(b.p+dir*near)
+			if b.profile.energy_bolt:bolt_hit.rpc(b.p+dir*near,b.charged,-1)
+			else:impact.rpc(b.p+dir*near)
 			projectiles.remove_at(i)
 		elif fallen_hit!=null:
+			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
 			passing_shot(b,endpoint)
-			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile.power*b.profile.pellet_power,b.profile.penetration)
+			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile.wound_power(),b.profile.penetration)
 			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
 			moved[fallen_hit.serial].append(impact_data(b,trace,w))
 			projectiles.remove_at(i)
@@ -1102,7 +1263,10 @@ func ballistics(dt):
 			passing_shot(b,endpoint)
 			var metres=b.limit-b.left+dist
 			var id=b.owner
-			var w=anatomy.wound(trace,metres,id,b.profile.power*b.profile.pellet_power,b.profile.penetration)
+			var w=anatomy.wound(trace,metres,id,b.profile.wound_power(),b.profile.penetration)
+			w.bleed*=b.profile.bleed_scale
+			w.stagger=b.profile.stagger_seconds
+			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,hit.id)
 			w.contact=impact_data(b,trace,w)
 			impulses[hit.id]=impulses.get(hit.id,Vector3.ZERO)+w.contact[2]
 			w.weapon=b.profile.title
@@ -1120,7 +1284,7 @@ func ballistics(dt):
 		else:
 			passing_shot(b,end)
 			b.p=end
-			b.v.y-=9.81*dt
+			b.v.y-=b.profile.gravity_scale*9.81*dt
 			b.left-=dist
 			if b.left<.001:projectiles.remove_at(i)
 	# Resolve the full set of impacts before scoring a kill or sending a roar.
@@ -1142,6 +1306,10 @@ func ballistics(dt):
 		elif players.has(id):
 			recoil_pose.rpc(index,impulses[index])
 			startled(hit,id,w.contact[2],w.group,true)
+			if w.stagger>0.:
+				hit.stun=maxf(hit.stun,w.stagger)
+				hit.lunge=0.
+				hit.speed=0.
 			if id==1:confirm(2 if "Skull" in w.parts else 1,false,int(w.distance))
 			else:confirm.rpc_id(id,2 if "Skull" in w.parts else 1,false,int(w.distance))
 		hit.cry=1.6
@@ -1248,6 +1416,7 @@ func cue(key,p,id,index=0,rounds=0):
 		play_clip(key,p,own,-8,randf_range(.84,1.03))
 		return
 	var w=weapons[index]
+	if key=="charged":w=w.charge_profile
 	var metal=randf_range(.97,1.03)/w.inertia()
 	cancel_foley(id)
 	if key=="bolt":
@@ -1267,19 +1436,20 @@ func cue(key,p,id,index=0,rounds=0):
 		return
 	var travel_time=0. if own else pos.distance_to(p)/SOUND_SPEED
 	if not own and pos.distance_to(p)>w.audible_range():return
-	var tone=w.report_pitch()*randf_range(.982,1.018)
-	var db=w.loudness()
+	var tone=(1. if w.mixed_report else w.report_pitch())*randf_range(.982,1.018)
+	var db=w.volume_db if w.mixed_report else w.loudness()
 	var reach=w.audible_range()
 	var distant=0. if own else smoothstep(5.,69.,p.distance_to(pos))
 	delayed(w.report,p,own,db-5.-8.*distant,tone,travel_time,reach)
-	delayed(w.low_end,p,own,db-6.+clampf(4.*(w.power-1.),-5.,2.),tone*.93,travel_time,reach)
-	var trees=valley.zone(p.x,p.z).r
-	delayed(w.reflection,p,own,db-16.-trees*3.+3.*distant,tone*.91,travel_time+.14-.046*trees,reach)
-	if w.manual_action:
-		delayed(w.mechanism,p,own,-8,metal,w.interval*.27,28.)
-		delayed(w.mechanism,p,own,-11,metal*1.19,w.interval*.69,22.)
-	elif w.mechanism and not w.break_action:
-		delayed(w.mechanism,p,own,-13,metal*1.18,minf(.09,w.interval*.34),18.)
+	if not w.mixed_report:
+		delayed(w.low_end,p,own,db-6.+clampf(4.*(w.power-1.),-5.,2.),tone*.93,travel_time,reach)
+		var trees=valley.zone(p.x,p.z).r
+		delayed(w.reflection,p,own,db-16.-trees*3.+3.*distant,tone*.91,travel_time+.14-.046*trees,reach)
+		if w.manual_action:
+			delayed(w.mechanism,p,own,-8,metal,w.interval*.27,28.)
+			delayed(w.mechanism,p,own,-11,metal*1.19,w.interval*.69,22.)
+		elif w.mechanism and not w.break_action:
+			delayed(w.mechanism,p,own,-13,metal*1.18,minf(.09,w.interval*.34),18.)
 	if own:
 		response.discharge(w,aim,players.has(id) and players[id].low,moving)
 		if w.break_action and index==slot:
@@ -1287,6 +1457,7 @@ func cue(key,p,id,index=0,rounds=0):
 			flash.position.x=blink.position.x
 		if index==slot:
 			kick=1.
+			flash.light_color=Color("56ff84") if w.energy_bolt else Color.ORANGE
 			blink.rotation.z=randf()*TAU
 			bolt_timer=w.interval
 			rack=w.eject_brass
@@ -1602,16 +1773,16 @@ func sense(d):
 			watch=evidence
 			clue=source
 			sound_clue=heard
-		# A scan gives away one fixed clue per listener. It adds no visual
+		# Scans and charge sounds each give one fixed clue. They add no visual
 		# evidence and cannot trigger the close sprint attack.
-		var pulse=u.get("scan_noise")
-		if pulse!=null and pulse.life==u.life and elapsed<pulse.until and not fleeing and not pulse.listeners.has(d.id):
-			if d.p.distance_squared_to(pulse.origin)<=SCAN_HEARING*SCAN_HEARING:
-				pulse.listeners[d.id]=true
-				if not sprint and not (aware and seen) and (watch<.5 or aware):
-					watch=.5
-					clue=pulse.origin
-					sound_clue=true
+		for pulse in [u.get("scan_noise"),u.get("charge_noise")]:
+			if pulse!=null and pulse.life==u.life and elapsed<pulse.until and not fleeing and not pulse.listeners.has(d.id):
+				if d.p.distance_squared_to(pulse.origin)<=pow(pulse.get("radius",SCAN_HEARING),2):
+					pulse.listeners[d.id]=true
+					if not sprint and not (aware and seen) and (watch<.5 or aware):
+						watch=.5
+						clue=pulse.origin
+						sound_clue=true
 		if aware and not seen:continue
 		var investigating=d.hunt.mode=="search" or d.hunt.sound_only
 		var recognized=seen and (aware or trace.weight>=1. or (investigating and sample[5]>=.999))
@@ -1995,9 +2166,11 @@ func send_routes():
 func server(dt):
 	ballistics(dt)
 	propagate(dt)
-	for u in players.values():
+	for hunter_id in players:
+		var u=players[hunter_id]
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
 		u.cd-=dt
+		update_actions(hunter_id,u,dt)
 		if u.reload>0:
 			u.reload-=dt
 			if u.reload<=0:
@@ -2006,7 +2179,7 @@ func server(dt):
 				u.reload=0.
 				if u.ammo<profile.capacity:
 					u.reload=profile.reload_next
-					cue.rpc("bolt",u.p,players.find_key(u),u.slot,-u.ammo-1)
+					cue.rpc("bolt",u.p,hunter_id,u.slot,-u.ammo-1)
 	for d in pack:
 		var before=d.p
 		think(d,dt)
@@ -2186,6 +2359,7 @@ func _physics_process(dt):
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
 	scanner.advance(self,live,dt)
+	update_charge_ui(u,live,dt)
 	tracking.update(self,live,dt)
 	var manual_crouch=live and crouch_held()
 	var low=manual_crouch or (live and tracking.reading!=null)
@@ -2245,9 +2419,10 @@ func _physics_process(dt):
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
 	kick=move_toward(kick,0.,dt*6.)
-	blink.visible=kick>.71
+	blink.visible=kick>.71 and not weapon.energy_bolt
 	blink.scale=Vector3.ONE*max(.01,kick*sqrt(weapon.power))
-	flash.light_energy=kick*8*weapon.power if kick>.71 else 0.
+	flash.light_energy=kick*8*weapon.power if kick>.71 else charge_level*1.4
+	if weapon.energy_bolt:flash.light_color=Color("56ff84")
 	bolt_timer-=dt
 	if reload_buffer and bolt_timer<=-.025:
 		reload_buffer=false

@@ -1,0 +1,44 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/pistol/pistol.glb" id="2"]
+[ext_resource type="PackedScene" path="res://models/pistol/pistol_held.glb" id="3"]
+
+[ext_resource type="AudioStream" path="res://audio/weapons/pistol.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Pistol"
+view_model = ExtResource("2")
+world_model = ExtResource("3")
+model_scale = 0.78
+rest_position = Vector3(0.174, -0.195, -0.401)
+rest_rotation = Vector3(0.026, 0.108, -0.027)
+sight_position = Vector3(0, -0.05772, -0.362)
+muzzle = Vector3(0, 0.024, -0.28)
+ejection_port = Vector3(0.028, 0.04, -0.073)
+action_travel = Vector3(0, 0, 0.062)
+action_rotation = Vector3(0, 0, 0)
+manual_action = false
+single_load = false
+mixed_report = true
+report = ExtResource("4")
+weight_kg = 1.03
+power = 0.32
+capacity = 10
+interval = 0.19
+handling = 1.15
+aim_fov = 58.
+hip_spread = 0.025
+sight_spread = 0.004
+recoil_gain = 0.68
+shake_gain = 0.48
+reload_first = 1.23
+projectile_speed = 300.
+projectile_grams = 7.
+zero_distance = 20.
+drag_per_metre = 0.003
+penetration = 0.35
+hearing_metres = 68.
+brass_size = 0.6
+pistol_grip = true

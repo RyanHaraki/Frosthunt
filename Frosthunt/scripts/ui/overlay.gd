@@ -96,7 +96,8 @@ func instrument(u):
 	draw_set_transform(pos)
 	draw_colored_polygon(PackedVector2Array([Vector2(-6,-56),Vector2(6,-56),Vector2(0,-44)]),Color("f9be61"))
 	draw_set_transform(Vector2.ZERO)
-	var panel=Rect2(28,633,355,59)
+	var plasma=game.gear==1 and game.weapon.charge_profile!=null
+	var panel=Rect2(28,633,355+(184 if plasma else 0),59)
 	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.61,.61,.56,.95))
 	draw_rect(panel,Color("281f14"),false,3)
 	draw_rect(panel.grow(-3),Color("b49353"),false,1)
@@ -109,10 +110,12 @@ func instrument(u):
 		txt(168,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
 		txt(168,676,"B   BINOCS",12,cream)
 	var capacity=game.weapon.capacity
-	if game.gear==1 and (capacity>5 or game.weapons.size()>1):
-		txt(168,657,game.weapon.title.to_upper().left(11),12,cream)
+	if game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
+		var title=game.weapon.title.to_upper()
+		var font_size=12 if ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=95. else 11
+		draw_string(ThemeDB.fallback_font,Vector2(168,657),title,HORIZONTAL_ALIGNMENT_LEFT,95,font_size,cream)
 		txt(168,676,"%d / %d" % [u.ammo,capacity],14,cream)
-	for j in (capacity if game.gear==1 and capacity<=5 and game.weapons.size()==1 else 0):
+	for j in (capacity if game.gear==1 and not plasma and capacity<=5 and game.weapons.size()==1 else 0):
 		var x=172+j*19
 		var ink=Color("dba552") if j<u.ammo else Color("736042")
 		draw_rect(Rect2(x,656,10,18),ink)
@@ -122,6 +125,24 @@ func instrument(u):
 		if j<u.ammo:draw_rect(Rect2(x+2,656,2,17),cream)
 	txt(286,657,"KILLS   %d" % u.score,14,cream)
 	txt(286,676,"M   MAP",13,Color("d1ac69"))
+
+	if plasma:
+		draw_line(Vector2(379,644),Vector2(379,681),Color("766043"),1.)
+		var venting=game.vent_left>0.
+		txt(393,657,"VENT" if venting else "CHARGE",12,RED if venting else cream)
+		if venting:
+			txt(464,657,"%.1f s" % game.vent_left,13,RED)
+		else:
+			meter(648,game.charge_level,Color("a2f78f"))
+		txt(393,676,"HEAT",12,cream)
+		meter(667,game.heat_level,RED if venting or game.heat_level>=.8 else GOLD)
+
+func meter(y,level,ink):
+	for i in 10:
+		var slot=Rect2(464+i*9,y,7,9)
+		draw_rect(slot,Color("594a33"))
+		slot.size.x*=clampf(level*10.-i,0.,1.)
+		if slot.size.x>0.:draw_rect(slot,ink)
 
 func trail_readout():
 	var t=game.tracking

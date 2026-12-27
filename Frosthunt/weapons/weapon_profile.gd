@@ -30,6 +30,7 @@ extends Resource
 @export_group("Action")
 @export_range(1,100,1) var capacity=5
 @export_range(.08,3.,.01) var interval=.91
+@export var pistol_grip=false
 @export var manual_action=true
 @export var eject_brass=true
 @export var automatic=false
@@ -67,7 +68,7 @@ func loudness()->float:
 func delivered_impulse(speed,metres,transfer):
 	return projectile_grams*.001*speed*exp(-drag_per_metre*metres)*clampf(transfer,0.,1.)
 func audible_range()->float:
-	return noise_radius*sqrt(power)
+	return hearing_metres if hearing_metres>=0. else noise_radius*sqrt(power)
 func fresh_ammo()->int:
 	return maxi(1,capacity)
 
@@ -79,3 +80,43 @@ func fresh_ammo()->int:
 @export var break_action=false
 @export var closure:AudioStream
 @export_range(.3,2.,.01) var brass_size=1.
+
+@export_group("Trigger")
+## One press fires this many rounds. Interval separates rounds within the burst.
+@export_range(1,12,1) var burst_count=1
+@export var burst_recovery=.32
+@export var burst_climb=.011
+@export var burst_scatter=.008
+## A charged shot inherits the equipped model and uses its own shot profile.
+@export var charge_profile:WeaponProfile
+@export var charge_seconds=1.4
+@export var windup:AudioStream
+@export var windup_radius=48.
+@export_range(1,100,1) var ammo_cost=1
+@export var heat_per_shot=0.
+@export var cooling_rate=.16
+@export var vent_seconds=2.4
+@export var vent_sound:AudioStream
+
+@export_group("Impact and effects")
+@export var energy_bolt=false
+@export var gravity_scale=1.
+@export var bleed_scale=1.
+@export var stagger_seconds=0.
+## A negative value preserves the traditional power-based calculation.
+@export var damage_power=-1.
+@export var hearing_metres=-1.
+@export var mixed_report=false
+
+func wound_power():
+	return (damage_power if damage_power>=0. else power)*pellet_power
+
+
+func valid_action()->bool:
+	if capacity<ammo_cost or ammo_cost<1 or burst_count<1 or interval<=0. or projectile_speed<=0. or power<=0.:return false
+	if burst_count>1 and (automatic or burst_recovery<=0. or charge_profile!=null):return false
+	if vent_seconds<=0. or cooling_rate<0.:return false
+	if charge_profile:
+		if automatic or charge_seconds<=0. or charge_profile.charge_profile!=null:return false
+		if charge_profile.ammo_cost>capacity or not charge_profile.valid_action():return false
+	return true

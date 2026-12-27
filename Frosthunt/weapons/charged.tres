@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+
+[ext_resource type="AudioStream" path="res://audio/weapons/charged.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+manual_action = false
+single_load = false
+mixed_report = true
+report = ExtResource("4")
+energy_bolt = true
+eject_brass = false
+gravity_scale = 0.
+zero_distance = 0.
+title = "Plasma surge"
+weight_kg = 2.4
+power = 2.95
+damage_power = 3.8
+capacity = 100
+ammo_cost = 25
+interval = 0.62
+heat_per_shot = 0.72
+recoil_gain = 0.77
+projectile_speed = 55.
+projectile_grams = 145.
+penetration = 0.9
+hearing_metres = 175.
+bleed_scale = 0.08
+stagger_seconds = 0.85

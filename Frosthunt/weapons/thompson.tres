@@ -1,0 +1,45 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/thompson/thompson.glb" id="2"]
+[ext_resource type="PackedScene" path="res://models/thompson/thompson_held.glb" id="3"]
+
+[ext_resource type="AudioStream" path="res://audio/weapons/thompson.wav" id="4"]
+
+[resource]
+script = ExtResource("1")
+title = "Thompson"
+view_model = ExtResource("2")
+world_model = ExtResource("3")
+model_scale = 0.79
+rest_position = Vector3(0.209, -0.211, -0.33)
+rest_rotation = Vector3(0.034, 0.091, -0.014)
+sight_position = Vector3(0, -0.07189, -0.28)
+muzzle = Vector3(0, 0.016, -0.773)
+ejection_port = Vector3(0.036, 0.032, -0.181)
+action_travel = Vector3(0, 0, 0.094)
+action_rotation = Vector3(0, 0, 0)
+manual_action = false
+single_load = false
+mixed_report = true
+report = ExtResource("4")
+weight_kg = 4.8
+power = 0.38
+capacity = 30
+interval = 0.09
+burst_count = 3
+burst_recovery = 0.33
+burst_climb = 0.012
+burst_scatter = 0.008
+handling = 1.19
+aim_fov = 52.
+hip_spread = 0.029
+sight_spread = 0.0045
+reload_first = 2.08
+projectile_speed = 269.
+projectile_grams = 14.
+zero_distance = 25.
+drag_per_metre = 0.004
+penetration = 0.4
+hearing_metres = 145.
+brass_size = 0.74

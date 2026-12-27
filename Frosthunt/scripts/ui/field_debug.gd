@@ -221,7 +221,8 @@ func refresh(u,movement,crouched):
 	if not (opened or flags.has(true) or screen.visible or not labels.is_empty()):return
 	noise=movement
 	low=crouched
-	report=game.weapon.audible_range() if flags[1] and game.gear==1 else 0.
+	var shot=game.weapon.charge_profile if game.charge_level>=1. else game.weapon
+	report=shot.audible_range() if flags[1] and game.gear==1 else 0.
 	labels.clear()
 	var active=not game.exam.visible and u.hp>0
 	var world=(flags[0] or flags[1] or flags[3]) and active

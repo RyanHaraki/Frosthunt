@@ -1,0 +1,54 @@
+[gd_resource type="Resource" script_class="WeaponProfile" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://weapons/weapon_profile.gd" id="1"]
+[ext_resource type="PackedScene" path="res://models/plasma/plasma.glb" id="2"]
+[ext_resource type="PackedScene" path="res://models/plasma/plasma_held.glb" id="3"]
+
+[ext_resource type="AudioStream" path="res://audio/weapons/plasma.wav" id="4"]
+[ext_resource type="Resource" path="res://weapons/charged.tres" id="5"]
+[ext_resource type="AudioStream" path="res://audio/weapons/windup.wav" id="6"]
+[ext_resource type="AudioStream" path="res://audio/weapons/vent.wav" id="7"]
+
+[resource]
+script = ExtResource("1")
+title = "Plasma"
+view_model = ExtResource("2")
+world_model = ExtResource("3")
+model_scale = 0.77
+rest_position = Vector3(0.207, -0.224, -0.35)
+rest_rotation = Vector3(0.031, 0.073, -0.022)
+sight_position = Vector3(0, -0.07931, -0.272)
+muzzle = Vector3(0, 0.021, -0.74)
+ejection_port = Vector3(0.042, 0.038, -0.218)
+action_travel = Vector3(0, 0, 0.078)
+action_rotation = Vector3(0, 0, 0)
+manual_action = false
+single_load = false
+mixed_report = true
+report = ExtResource("4")
+energy_bolt = true
+eject_brass = false
+gravity_scale = 0.
+zero_distance = 0.
+weight_kg = 2.4
+power = 0.75
+capacity = 100
+interval = 0.23
+ammo_cost = 5
+heat_per_shot = 0.19
+cooling_rate = 0.14
+charge_profile = ExtResource("5")
+windup = ExtResource("6")
+vent_sound = ExtResource("7")
+handling = 1.14
+aim_fov = 55.
+hip_spread = 0.022
+sight_spread = 0.002
+recoil_gain = 0.55
+shake_gain = 0.45
+reload_first = 1.75
+projectile_speed = 85.
+projectile_grams = 24.
+penetration = 0.55
+hearing_metres = 38.
+bleed_scale = 0.22

@@ -1,4 +1,4 @@
-"""Rebuild the six runtime GLBs with Blender 5.3 in background mode.
+"""Rebuild the runtime GLBs with Blender 5.3 in background mode.
 Use the existing arm rigs and pivots. All gun surfaces share one painted sheet.
 Blender coordinates are metres, +Y forward, +Z up.
 """
@@ -170,9 +170,105 @@ def double():
         tube(.331,.345,.032,.023,17,8,.029*s,17)
         body('HullL' if s<0 else 'HullR')
 
-for title,key,generate,scale in [('Rifle','carbine',rifle,.82),('Barrett','barrett',heavy,.84),('Double-Barrel','double',double,.80)]:
+def irons(rear,front,height,deck,dot=18):
+    # Top of the front post aligns to the aiming axis, clear of rear blades.
+    slab(rear,rear+.036,height-.018,.063,.012,12,13)
+    for s in (-1,1):
+        slab(rear,rear+.03,height-.006,.019,.023,14,12,12,.02*s,.003)
+    slab(front,front+.024,(deck+height)/2,.008,height-deck,14,14,14)
+    tube(front-.002,front+.003,height-.004,.0028,dot,6,end=dot)
+
+def pistol():
+    # Slim full-length steel slide over a checkered grip.
+    slab(-.035,.088,-.093,.064,.18,10,12,10,cut=.009)
+    slab(-.036,.278,-.009,.073,.039,2,14,14,cut=.008)
+    for a,c in [((0,.074,-.024),(0,.09,-.091)),((0,.09,-.091),(0,.177,-.09)),((0,.177,-.09),(0,.202,-.028)),((0,.102,-.024),(0,.126,-.071))]:
+        rod(a,c,.006,0,5)
+    body('Frame')
+    slab(-.028,.082,-.14,.056,.116,9,14,12,cut=.004)
+    slab(-.039,.087,-.188,.071,.023,0,14,12,cut=.004)
+    body('Magazine')
+    tube(.092,.364,.031,.023,4,10,end=16)
+    tube(.331,.362,.031,.025,0,10,end=16)
+    tube(.353,.367,.031,.016,12,8,end=12)
+    tube(.239,.326,.003,.013,4,8)
+    body('Receiver')
+    slab(-.036,.344,.03,.074,.055,2,14,12,cut=.01)
+    slab(-.03,.018,.029,.076,.044,9,13,16,cut=.006)
+    slab(.084,.18,.055,.042,.006,14,4,12)
+    tube(-.044,-.031,.03,.014,4,8,end=16)
+    irons(-.018,.304,.074,.055)
+    body('Bolt')
+
+def thompson():
+    # Blued slab receiver, timber furniture and vertical steel box magazine.
+    lathe([(-.435,-.08,.052,.092),(-.38,-.069,.051,.087),(-.146,-.043,.044,.067),(-.063,-.055,.038,.047),(.071,-.041,.033,.044)],1,8)
+    slab(-.437,-.412,-.08,.095,.18,14,14,12,cut=.013)
+    slab(-.009,.095,-.117,.069,.162,10,1,1,cut=.012)
+    slab(-.126,.383,-.03,.083,.061,2,14,14,cut=.006)
+    guard()
+    body('Frame')
+    slab(.236,.336,-.184,.069,.294,9,14,9,cut=.006)
+    slab(.233,.34,-.332,.075,.018,14,14,12)
+    body('Magazine')
+    slab(-.136,.466,.026,.089,.075,8,3,12,cut=.008)
+    tube(.431,.98,.02,.024,0,8,end=16)
+    tube(.452,.681,.02,.031,5,10)
+    tube(.913,.983,.02,.032,0,8,end=16)
+    lathe([(.395,-.029,.03,.026),(.427,-.03,.049,.044),(.613,-.029,.051,.042),(.719,-.017,.04,.033),(.742,-.011,.033,.026)],1,10)
+    slab(-.112,.03,.065,.064,.009,14,13)
+    irons(.0,.922,.091,.042)
+    for side in [-1,1]:
+        slab(-.101,-.016,.082,.006,.034,14,14,12,side*.029)
+    body('Receiver')
+    slab(.114,.287,.021,.011,.037,4,4,14,.045)
+    rod((.043,.178,.026),(.111,.178,.026),.012,4)
+    rod((.082,.178,.026),(.124,.178,.026),.02,5,8,16)
+    body('Bolt')
+
+def plasma():
+    # Ceramic arc cell and offset charge manifold. Bright painted status bars.
+    slab(-.17,.377,-.014,.116,.092,8,14,12,cut=.016)
+    slab(-.009,.078,-.115,.066,.16,7,14,12,cut=.009)
+    guard()
+    slab(.338,.694,-.03,.099,.085,7,13,12,cut=.018)
+    body('Frame')
+    slab(.201,.341,-.138,.087,.172,3,14,12,cut=.017)
+    slab(.197,.346,-.21,.091,.019,18,18,18)
+    slab(.202,.346,-.233,.097,.033,12,12,12,cut=.009)
+    body('Magazine')
+    slab(-.17,.187,.031,.131,.091,3,3,12,cut=.019)
+    slab(.348,.51,.035,.123,.092,3,3,3,cut=.021)
+    tube(.467,.969,.027,.046,0,8,end=16)
+    tube(.697,.929,.027,.047,18,8,end=16)
+    for a,c in [(.702,.766),(.784,.848),(.869,.935)]:
+        tube(a,c,.027,.059,5,8,end=16)
+    tube(.936,.973,.027,.048,0,8,end=16)
+    for s in [-1,1]:
+        tube(.125,.456,.023,.018,4,8,x=.057*s)
+        slab(.481,.715,.039,.034,.071,3,3,12,.049*s,.008)
+        slab(.504,.678,.041,.004,.012,18,18,18,.066*s)
+        slab(-.118,.134,.033,.005,.018,18,18,18,.066*s)
+    slab(-.171,-.15,.03,.073,.014,18,18,18)
+    irons(.118,.862,.103,.065)
+    body('Receiver')
+    tube(.175,.376,.029,.048,4,8,end=16)
+    for y in [.208,.251,.294]:
+        tube(y,y+.019,.029,.052,18,8)
+    rod((.063,.243,.025),(.112,.243,.025),.017,5,8,16)
+    body('Bolt')
+
+
+# Optionally supply weapon keys after -- to regenerate selected models.
+import sys
+selection=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+for title,key,generate,scale in [
+        ('Rifle','carbine',rifle,.82),('Barrett','barrett',heavy,.84),('Double-Barrel','double',double,.80),
+        ('Barrett','pistol',pistol,.65),('Barrett','thompson',thompson,.79),('Barrett','plasma',plasma,.77)]:
+    if selection and key not in selection:continue
+    (models/key).mkdir(exist_ok=True)
     b.ops.wm.open_mainfile(filepath=str(Path(__file__).parent/'Models-17'/(title+'.blend')))
-    finish=b.data.materials.new('Field46')
+    finish=b.data.materials.new('Arc53' if key=='plasma' else 'Field46')
     generate()
     objs=list(b.context.scene.objects)
     for o in objs:

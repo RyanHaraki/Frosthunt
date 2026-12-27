@@ -1,6 +1,6 @@
-# Frosthunt 52 · Frostpine Valley
+# Frosthunt 53 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-52.app on Mac or Frosthunt-52.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-53.app on Mac or Frosthunt-53.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -22,15 +22,24 @@ The game uses direct ENet connections on UDP 28462. It has no lobby service or a
 
 ## Equipment
 
-You start each hunt with empty hands. Press B to check the range. Point the centre of the binoculars at the animal. A dash means no reading. Fog limits the view at all magnifications.
+You start with empty hands. All six weapons are available from the start. Reload as often as needed. Press B to check the range. Point the centre of the binoculars at the animal. A dash means no reading. Fog limits the view at all magnifications.
 
 Press a number key to draw a weapon. Press the same key again to stow it. Switching weapons cancels the current reload. Each weapon keeps its own ammunition. Press R during the bolt cycle to reload as soon as it ends.
 
 | Key | Weapon | Capacity | Time to aim | Action |
 |---|---|---|---|---|
 | 1 | Rifle | 5 | 0.28 s | Bolt action with iron sights. Reload individual rounds. |
-| 2 | Barrett .50 | 10 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
+| 2 | Barrett .50 | 5 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
 | 3 | Double 12G | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
+| 4 | Pistol | 10 | 0.13 s | One shot per click. Quick draw, low damage and shallow penetration. |
+| 5 | Thompson | 30 | 0.28 s | One three-round burst per click. Later rounds climb. A short magazine fires only the remaining rounds. |
+| 6 | Plasma | 100 energy | 0.19 s | Tap for a 5-unit bolt. Hold for 1.4 seconds and release for a 25-unit surge. |
+
+Watch the charge and heat gauges on the lower left. A full surge flies more slowly and hits harder. It can interrupt a charge for 0.85 seconds. Below 25 energy, the pistol only fires normal bolts. Press R to swap cells. Switch weapons to cancel a charge.
+
+Raptors can hear the windup within 48 m. A normal bolt alerts animals within 38 m. The surge carries to 175 m. Heat dissipates even when the weapon is stowed. Overheating locks the weapon for 2.4 seconds.
+
+Plasma wounds bleed less. Press T within 20 seconds to reveal the latest plasma impact on each surviving animal. The mark stays at the point of impact. Terrain and scan range limit detection.
 
 Hip fire follows the center of your view. There is no HUD reticle or hit marker. Moving increases shot spread. Hold the right mouse button to use the iron sights or scope. Hold Shift while aiming to steady your breathing.
 
@@ -40,7 +49,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 
 | Input | Action |
 |---|---|
-| 1 / 2 / 3 | Select or stow a weapon |
+| 1–6 | Select or stow a weapon |
 | B | Use binoculars or return to the previous equipment |
 | Mouse wheel | Adjust binoculars from 3× to 8× |
 | 0 | Stow all equipment |
@@ -196,7 +205,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 52 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 53 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

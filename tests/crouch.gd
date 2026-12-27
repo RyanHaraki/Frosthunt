@@ -20,8 +20,9 @@ func _process(_dt):
 			auto_wait=0.
 			var rounds=u.ammo
 			var count=projectiles.size()
+			action_for(u,i).cancel()
 			request(false)
-			if u.ammo!=rounds-1 or projectiles.size()!=count+weapon.projectiles:
+			if u.ammo!=rounds-weapon.ammo_cost or projectiles.size()!=count+weapon.projectiles:
 				errors.append([i,focus,"shot"])
 			elif not projectiles.back().p.is_equal_approx(u.p+UP*1.04):
 				errors.append([i,focus,"height"])
