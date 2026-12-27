@@ -7,6 +7,9 @@ func _process(_dt):
 	if checked or not playing:return
 	checked=true
 	var errors=[]
+	var cue=preload("res://audio/scanner/sweep.wav")
+	if cue.get_length()<scanner.SWEEP+.18 or cue.get_length()>scanner.SWEEP+.95 or cue.loop_mode!=AudioStreamWAV.LOOP_DISABLED:
+		errors.append("sweep audio duration or loop")
 	var marks=[
 		[3.,0.,3.12,.43,0.,0.,-INF],
 		[5.,0.,-3.13,.43,0.,0.,10.],

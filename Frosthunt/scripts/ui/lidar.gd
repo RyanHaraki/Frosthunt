@@ -16,6 +16,7 @@ var dismissed=false
 var held=false
 var screen
 var chirp
+var sweep_audio:AudioStreamPlayer
 var sounded=false
 var display_clock=0.
 var cloud=MeshInstance3D.new()
@@ -35,6 +36,11 @@ func setup(_land,trails):
 	traces=trails.multimesh.mesh.material
 	hide()
 	if DisplayServer.get_name()=="headless":return
+	# One local voice per reader. A rapid second sweep replaces the echo.
+	sweep_audio=AudioStreamPlayer.new()
+	add_child(sweep_audio)
+	sweep_audio.stream=preload("res://audio/scanner/sweep.wav")
+	sweep_audio.volume_db=-9.
 	chirp=AudioStreamWAV.new()
 	chirp.format=AudioStreamWAV.FORMAT_16_BITS
 	chirp.mix_rate=22050
@@ -120,7 +126,7 @@ func pulse(game):
 	collect(game.valley,game.trails.marks_in_area(origin,game.elapsed,RANGE),game.cam.global_position,game.elapsed)
 	resolve(0.)
 	game.trails.next_update=0.
-	game.sample_sound(chirp,origin,true,-18.,.76)
+	if sweep_audio:sweep_audio.play()
 
 func lower():
 	held=false
@@ -134,6 +140,7 @@ func advance(game,live,dt):
 	if not live or origin.distance_to(game.pos)>24.:
 		held=false
 		age=LIFE
+		if sweep_audio and sweep_audio.playing:sweep_audio.stop()
 	age=minf(LIFE,age+dt)
 	var progress=clampf((age-.18)/SWEEP,0.,1.)
 	var radius=RANGE*progress*(.22+.78*progress)
