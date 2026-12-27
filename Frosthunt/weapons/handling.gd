@@ -4,8 +4,9 @@ extends RefCounted
 const FINISH=preload("res://weapons/finish.gdshader")
 const GRAIN=preload("res://weapons/finish.png")
 const FIELD=preload("res://weapons/field46.png")
+const MANTA=preload("res://weapons/manta.png")
 const PALETTE={
- "Arc53":"ffffff","Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
+ "Manta56":"ffffff","Field46":"ffffff","stitch":"bd995e","binding":"754b34","glove":"473932",
  "sleeve":"67634a","brass":"d6a350","case":"b89156","bronzed":"826343","bronze":"655541"}
 var materials={}
 var w
@@ -60,9 +61,9 @@ func apply_finish(root):
 				m.shader=FINISH
 				m.set_shader_parameter("patina",GRAIN)
 				m.set_shader_parameter("pigment",Color(data))
-				m.set_shader_parameter("atlas",key in ["Field46","Arc53"])
-				m.set_shader_parameter("arc_cell",key=="Arc53")
-				m.set_shader_parameter("field",FIELD)
+				m.set_shader_parameter("atlas",key in ["Field46","Manta56"])
+				m.set_shader_parameter("arc_cell",key=="Manta56")
+				m.set_shader_parameter("field",MANTA if key=="Manta56" else FIELD)
 				materials[key]=m
 			part.set_surface_override_material(i,materials[key])
 func reset():

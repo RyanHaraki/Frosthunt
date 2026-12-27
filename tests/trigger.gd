@@ -35,6 +35,12 @@ func _process(_dt):
 	set_charge(1,5,true)
 	elapsed+=.06
 	fire(1,Vector3.FORWARD,false)
+	if not emitter or not emitter.shell or emitter.remaining<=0.:errors.append("tap flash")
+	emitter.advance(.25,0.)
+	emitter.advance(.01,0.)
+	if emitter.visible:errors.append("flash lifetime")
+	emitter.advance(.01,.75)
+	if not emitter.visible or emitter.surface.get_shader_parameter("fill")!=.75:errors.append("charge glow")
 	if u.ammo!=95 or projectiles.back().charged:errors.append("tap")
 	u.cd=0.
 	for i in 2:
@@ -43,11 +49,13 @@ func _process(_dt):
 		update_actions(1,u,1.41)
 		fire(1,Vector3.FORWARD,false)
 		u.cd=0.
+		if emitter.remaining<.2 or emitter.surface.get_shader_parameter("surge")!=1.:errors.append("surge flash")
 		if not projectiles.back().charged or projectiles.back().v.length()!=55.:errors.append("charged projectile")
 	if not u.has("charge_noise") or u.ammo!=45 or state.vent<=0.:errors.append("heat/noise")
 	fire(1,Vector3.FORWARD,false)
 	if u.ammo!=45:errors.append("vent lock")
 	draw_gear(1,3)
+	if emitter:errors.append("stowed emitter")
 	update_actions(1,u,3.)
 	draw_gear(1,5)
 	if state.vent>0. or state.heat>0. or u.ammo!=45:errors.append("stow")

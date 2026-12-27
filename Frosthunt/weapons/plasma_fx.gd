@@ -6,7 +6,7 @@ const GREEN=Color("51ff79")
 var bolts=[]
 var tags={}
 var halo:GradientTexture2D
-var spark:BoxMesh
+var spark:SphereMesh
 
 func _ready():
 	halo=GradientTexture2D.new()
@@ -18,8 +18,11 @@ func _ready():
 	halo.gradient=Gradient.new()
 	halo.gradient.offsets=PackedFloat32Array([0.,.09,.24,.55,1.])
 	halo.gradient.colors=PackedColorArray([Color.WHITE,Color("d4ffbc"),GREEN,Color("20eb6740"),Color("12aa4700")])
-	spark=BoxMesh.new()
-	spark.size=Vector3(.023,.023,.083)
+	spark=SphereMesh.new()
+	spark.radius=.0115
+	spark.height=.023
+	spark.radial_segments=10
+	spark.rings=4
 	var ink=StandardMaterial3D.new()
 	ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	ink.albedo_color=Color("baff75")
@@ -54,12 +57,12 @@ func launch(origin:Vector3,velocity:Vector3,charged:bool):
 	lamp(body,charged)
 	var trail=MeshInstance3D.new()
 	trail.mesh=spark
-	trail.scale=Vector3(3.,3.,15.) if charged else Vector3(1.55,1.55,9.)
+	trail.scale=Vector3(2.5,2.5,31.) if charged else Vector3(1.45,1.45,19.)
 	trail.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	body.add_child(trail)
 	var dir=velocity.normalized()
 	trail.look_at(origin+dir,Vector3.UP if absf(dir.y)<.99 else Vector3.RIGHT)
-	trail.position=-dir*trail.scale.z*.0415
+	trail.position=-dir*trail.scale.z*.0115
 	bolts.append({body=body,origin=origin,v=velocity,charged=charged})
 	set_physics_process(true)
 

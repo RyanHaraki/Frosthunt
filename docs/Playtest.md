@@ -1,6 +1,6 @@
-# Frosthunt 55 · Frostpine Valley
+# Frosthunt 56 · Frostpine Valley
 
-Use this build on all four computers. Open Frosthunt-55.app on Mac or Frosthunt-55.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-56.app on Mac or Frosthunt-56.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -48,6 +48,8 @@ Press a number key to draw a weapon. Press the same key again to stow it. Switch
 | 4 | Pistol | 10 | 0.13 s | One shot per click. Quick draw. A broadside centre hit can reach the gut at 15 m. Damage drops with distance. |
 | 5 | Thompson | 30 | 0.28 s | One three-round burst per click. Later rounds climb. A short magazine fires only the remaining rounds. |
 | 6 | Plasma | 100 energy | 0.19 s | Tap for a 5-unit bolt. Hold for 1.4 seconds and release for a 25-unit surge. |
+
+The plasma pistol has two glowing tips. Hold the trigger to form a bright ball between them. A full surge makes a larger flash. Other hunters can see the charge and flash.
 
 Watch the charge and heat gauges on the lower left. A full surge flies more slowly and hits harder. It can interrupt a charge for 0.85 seconds. Below 25 energy, the pistol only fires normal bolts. Press R to swap cells. Switch weapons to cancel a charge.
 
@@ -219,7 +221,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 55 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 56 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

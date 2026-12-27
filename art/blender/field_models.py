@@ -227,37 +227,30 @@ def thompson():
     body('Bolt')
 
 def plasma():
-    # Ceramic arc cell and offset charge manifold. Bright painted status bars.
-    slab(-.17,.377,-.014,.116,.092,8,14,12,cut=.016)
-    slab(-.009,.078,-.115,.066,.16,7,14,12,cut=.009)
-    guard()
-    slab(.338,.694,-.03,.099,.085,7,13,12,cut=.018)
+    # One negative space between two hooked electrodes. +Y is downrange.
+    lathe([(-.048,-.063,.022,.093),(.018,-.059,.049,.122),
+           (.088,-.041,.042,.116),(.145,-.036,.023,.099)],2,8,end=4)
+    lathe([(.094,-.041,.021,.098),(.141,-.04,.037,.111),
+           (.168,-.042,.031,.105)],3,6,end=3)
     body('Frame')
-    slab(.201,.341,-.138,.087,.172,3,14,12,cut=.017)
-    slab(.197,.346,-.21,.091,.019,18,18,18)
-    slab(.202,.346,-.233,.097,.033,12,12,12,cut=.009)
+    lathe([(-.048,-.162,.031,.034),(.04,-.157,.053,.047),
+           (.107,-.149,.038,.032)],2,8,end=4)
     body('Magazine')
-    slab(-.17,.187,.031,.131,.091,3,3,12,cut=.019)
-    slab(.348,.51,.035,.123,.092,3,3,3,cut=.021)
-    tube(.467,.969,.027,.046,0,8,end=16)
-    tube(.697,.929,.027,.047,18,8,end=16)
-    for a,c in [(.702,.766),(.784,.848),(.869,.935)]:
-        tube(a,c,.027,.059,5,8,end=16)
-    tube(.936,.973,.027,.048,0,8,end=16)
-    for s in [-1,1]:
-        tube(.125,.456,.023,.018,4,8,x=.057*s)
-        slab(.481,.715,.039,.034,.071,3,3,12,.049*s,.008)
-        slab(.504,.678,.041,.004,.012,18,18,18,.066*s)
-        slab(-.118,.134,.033,.005,.018,18,18,18,.066*s)
-    slab(-.171,-.15,.03,.073,.014,18,18,18)
-    irons(.118,.862,.103,.065)
+    # Smooth dorsal shell and smaller lower jaw. Broad surfaces carry the colour.
+    lathe([(-.079,.015,.028,.022),(-.004,.045,.066,.053),
+           (.121,.08,.084,.052),(.327,.084,.071,.044),
+           (.425,.076,.059,.044),(.471,.056,.045,.031)],0,10,end=4)
+    lathe([(.044,-.146,.026,.023),(.142,-.137,.059,.044),
+           (.324,-.111,.065,.041),(.413,-.079,.053,.035),
+           (.452,-.053,.037,.021)],1,8,end=4)
+    for y,z in [(.449,.043),(.43,-.048)]:
+        tube(y-.013,y+.024,z,.023,5,8,end=5)
+    tube(.287,.312,.132,.005,5,6,end=5)
     body('Receiver')
-    tube(.175,.376,.029,.048,4,8,end=16)
-    for y in [.208,.251,.294]:
-        tube(y,y+.019,.029,.052,18,8)
-    rod((.063,.243,.025),(.112,.243,.025),.017,5,8,16)
+    lathe([(-.06,.046,.021,.012),(.015,.087,.044,.024),
+           (.119,.114,.053,.021),(.246,.117,.04,.015),
+           (.289,.118,.026,.009)],2,8,end=4)
     body('Bolt')
-
 
 # Optionally supply weapon keys after -- to regenerate selected models.
 import sys
@@ -268,7 +261,7 @@ for title,key,generate,scale in [
     if selection and key not in selection:continue
     (models/key).mkdir(exist_ok=True)
     b.ops.wm.open_mainfile(filepath=str(Path(__file__).parent/'Models-17'/(title+'.blend')))
-    finish=b.data.materials.new('Arc53' if key=='plasma' else 'Field46')
+    finish=b.data.materials.new('Manta56' if key=='plasma' else 'Field46')
     generate()
     objs=list(b.context.scene.objects)
     for o in objs:

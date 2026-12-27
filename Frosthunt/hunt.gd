@@ -77,6 +77,8 @@ var shown_reload=0.
 var reload_ammo=-1
 var handling=preload("res://weapons/handling.gd").new()
 var response=preload("res://weapons/response.gd").new()
+const FLUX=preload("res://weapons/flux.gd")
+var emitter
 func load_view(profile):
 	weapon=profile
 	if is_instance_valid(view):
@@ -96,6 +98,10 @@ func load_view(profile):
 	kick=0.
 	bolt_timer=0.
 	handling.bind(view,weapon,bolt_part)
+	emitter=null
+	if weapon.energy_bolt:
+		emitter=FLUX.new()
+		emitter.mount(view,weapon.muzzle/weapon.model_scale,.76,plasma_fx)
 func prepare_weapons():
 	add_child(plasma_fx)
 	weapons=weapons.duplicate()
@@ -858,6 +864,7 @@ var heat_level=0.
 var vent_left=0.
 var holding_since=-1.
 var windups={}
+var peer_windup={}
 
 func action_for(u,index):
 	if not u.has("actions"):u.actions={}
@@ -919,6 +926,9 @@ func update_actions(id,u,dt):
 
 @rpc("authority","call_local","reliable")
 func windup_cue(id,index,p,on):
+	if id!=multiplayer.get_unique_id():
+		if on:peer_windup[id]=elapsed-minf(.14,weapons[index].charge_seconds*.1)
+		else:peer_windup.erase(id)
 	if windups.has(id):
 		var old=windups[id]
 		if is_instance_valid(old):
@@ -1442,6 +1452,11 @@ func cue(key,p,id,index=0,rounds=0):
 		return
 	var w=weapons[index]
 	if key=="charged":w=w.charge_profile
+	if w.energy_bolt and key in ["shot","charged"]:
+		if own and index==slot and emitter:emitter.discharge(key=="charged")
+		elif others.has(id):
+			var remote=others[id].get_node_or_null("Held/Flux")
+			if remote:remote.discharge(key=="charged")
 	var metal=randf_range(.97,1.03)/w.inertia()
 	cancel_foley(id)
 	if key=="bolt":
@@ -2303,6 +2318,7 @@ func animate(dt):
 		if not players.has(id):
 			others[id].queue_free()
 			others.erase(id)
+			peer_windup.erase(id)
 	for id in players:
 		if id==multiplayer.get_unique_id():continue
 		var u=players[id]
@@ -2327,11 +2343,18 @@ func animate(dt):
 			if peer_profile.world_model:
 				var prop=peer_profile.world_model.instantiate()
 				handling.apply_finish(prop)
+				if peer_profile.energy_bolt:
+					var flux=FLUX.new()
+					# World GLB bakes the hunter hand offset into its vertices.
+					flux.mount(prop,Vector3(.108,1.289,-.064)+peer_profile.muzzle,.76*peer_profile.model_scale,plasma_fx)
 				prop.name="Held"
 				other.add_child(prop)
 			other.set_meta("slot",u.slot)
 		other.get_node("Longarm").visible=u.gear==1 and not peer_profile.world_model
 		if peer_profile.world_model:other.get_node("Held").visible=u.gear==1
+		if peer_profile.energy_bolt and peer_profile.world_model:
+			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
+			other.get_node("Held/Flux").advance(dt,level)
 		other.get_node("Optics").visible=u.gear==2
 		var stride=sin(elapsed*10.)*min(.57,speed*1.9)
 		other.get_node("LegL").rotation.x=stride
@@ -2454,7 +2477,10 @@ func _physics_process(dt):
 	blink.visible=kick>.71 and not weapon.energy_bolt
 	blink.scale=Vector3.ONE*max(.01,kick*sqrt(weapon.power))
 	flash.light_energy=kick*8*weapon.power if kick>.71 else charge_level*1.4
-	if weapon.energy_bolt:flash.light_color=Color("56ff84")
+	if emitter:
+		emitter.scale=Vector3.ONE*lerpf(1.,.46,aim)
+		emitter.advance(dt,charge_level)
+		flash.light_color=Color("56ffb1")
 	bolt_timer-=dt
 	if reload_buffer and bolt_timer<=-.025:
 		reload_buffer=false

@@ -24,7 +24,7 @@ func _process(_dt):
 				triangles+=piece.mesh.get_faces().size()/3
 				for i in piece.mesh.get_surface_count():
 					var mat=piece.mesh.surface_get_material(i)
-					if not mat or mat.resource_name!=("Arc53" if gun=="plasma" else "Field46"):errors.append([path,part,"finish"])
+					if not mat or mat.resource_name!=("Manta56" if gun=="plasma" else "Field46"):errors.append([path,part,"finish"])
 			if triangles<=0 or triangles>900:errors.append([path,triangles])
 			model.free()
 	print("weapon mesh errors ",errors)

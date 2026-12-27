@@ -5,6 +5,7 @@ uniform sampler2D patina : repeat_enable,filter_linear_mipmap_anisotropic;
 uniform vec3 pigment : source_color;
 uniform bool atlas;
 uniform bool arc_cell;
+uniform float excitation;
 varying vec3 local;
 varying float shade;
 void vertex(){
@@ -16,12 +17,8 @@ void fragment(){
  if(atlas){
   vec3 paint=texture(field,UV).rgb;
   if(arc_cell){
-   // Reuse the stamped cover for glazed porcelain and the red marker for charge strips.
-   if(UV.x>.5 && UV.y>.125 && UV.y<.25){
-    paint=vec3(1.,.94,.77)*smoothstep(.025,.38,paint.g)*.69+vec3(.12,.11,.095);
-   }else if(UV.x>.875 && UV.y>.875){
-    paint=vec3(.18,.83,.48)*(.64+.81*paint.r);
-   }
+   float bands=smoothstep(.16,.42,paint.g-paint.r);
+   paint+=bands*vec3(.48,1.,.83)*excitation;
   }
   ALBEDO=paint*(.56+.62*shade);
  }else{
