@@ -44,7 +44,7 @@ func _draw():
 		draw_rect(MAP.grow(5),Color("35586b"))
 		draw_rect(MAP.grow(4),Color("93afae"),false,1.)
 		draw_rect(MAP.grow(2),Color("172e37"))
-		draw_texture_rect(preload("res://textures/ui/atlas.png"),MAP,false,Color(.85,.91,.87))
+		draw_texture_rect(game.valley.atlas,MAP,false,Color(.85,.91,.87))
 		draw_rect(MAP,Color("cbb67c"),false,1.5)
 		if game.debug_panel.flags[2]:
 			game.debug_panel.live_map(self)

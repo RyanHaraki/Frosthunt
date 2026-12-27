@@ -151,13 +151,19 @@ func landing(point,radius):
 	for i in 620:
 		var offset=Vector3.ZERO if i==0 else Vector3.FORWARD.rotated(UP,i*2.399963)*(4.+i*1.7)
 		var p=valley.walk(point+offset)
-		if not valley.accessible(p):continue
+		if p.y<20.25 or not valley.accessible(p):continue
 		var safe=true
 		for d in pack:
 			if d.hp>0 and d.p.distance_to(p)<radius:
 				safe=false
 				break
 		if safe:return p
+	# A large body of water can cover the entire search radius.
+	for x in range(-1800,1801,150):
+		for z in range(-1800,1801,150):
+			var site=valley.walk(Vector3(x,0,z))
+			if site.y<20.85 or not valley.accessible(site):continue
+			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius):return site
 	return valley.walk(Vector3.ZERO)
 func spawn_point():
 	for i in 200:
@@ -215,36 +221,131 @@ var guide=Control.new()
 var join_panel=Control.new()
 var rim=OmniLight3D.new()
 const AMBER=Color("e6c685")
-func button_skin(b):
-	for pair in [["normal","392f20"],["hover","796434"],["pressed","524224"],["focus","786343"]]:
-		var style=StyleBoxFlat.new()
-		style.bg_color=Color(pair[1])
-		style.border_color=Color("b49a68")
-		style.set_border_width_all(1)
-		b.add_theme_stylebox_override(pair[0],style)
-	b.add_theme_color_override("font_color",Color("ffe4ac"))
-	b.add_theme_font_size_override("font_size",17)
-func ordinary(root,desc,x,y,cb):
-	var btn=Button.new()
-	root.add_child(btn)
-	btn.position=Vector2(x,y)
-	btn.size=Vector2(157,49)
-	button_skin(btn)
-	btn.text=desc
-	btn.pressed.connect(cb)
-	return btn
-func back():
-	page.hide()
+var section_title:Label
+var reserves=Control.new()
+var hunt_mode=0
+var network_menu=Control.new()
+var pause_menu=preload("res://scripts/ui/pause_menu.gd").new()
+var join_status:Label
+var connect_button:TextureButton
+
+func command(parent,texture,caption,x,y,callback):
+	var b=TextureButton.new()
+	b.name=caption
+	b.texture_normal=texture
+	b.position=Vector2(x,y)
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.pressed.connect(callback)
+	b.mouse_entered.connect(func():b.modulate=Color(1.37,1.28,1.13))
+	b.mouse_exited.connect(func():b.modulate=Color.WHITE)
+	parent.add_child(b)
+	return b
+
+func show_section(section):
+	for panel in [commands,network_menu,page,join_panel,reserves]:
+		panel.visible=panel==section
+	section_title.text="F R O S T P I N E     V A L L E Y"
+	if section==network_menu or section==join_panel:section_title.text="M U L T I P L A Y E R"
+	if section==reserves:section_title.text="S E L E C T    R E S E R V E"
 	info.text=""
-	commands.show()
+	if section==join_panel:
+		join_status.text=""
+		ip.grab_focus()
+
+func back():
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and not playing:
 		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
-func open_panel(text):
-	commands.hide()
-	page.show()
-	guide.visible=text
-	join_panel.visible=not text
-	if not text:ip.grab_focus()
+	set_connecting(false)
+	show_section(network_menu if join_panel.visible or (reserves.visible and hunt_mode==1) else commands)
+
+func set_connecting(busy):
+	ip.editable=not busy
+	connect_button.disabled=busy
+	connect_button.self_modulate=Color(.55,.55,.55) if busy else Color.WHITE
+
+func join_form():
+	var plate=TextureRect.new()
+	plate.texture=preload("res://textures/ui/plate.png")
+	plate.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	plate.position=Vector2(72,216)
+	plate.size=Vector2(390,200)
+	plate.modulate=Color(.62,.61,.56)
+	join_panel.add_child(plate)
+	var frame=Panel.new()
+	plate.add_child(frame)
+	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var edge=StyleBoxFlat.new()
+	edge.draw_center=false
+	edge.set_border_width_all(2)
+	edge.border_color=Color("ad9058")
+	frame.add_theme_stylebox_override("panel",edge)
+	var heading=TextureRect.new()
+	heading.texture=preload("res://textures/ui/command2.png")
+	heading.position=plate.position
+	join_panel.add_child(heading)
+	label(join_panel,"HOST IP ADDRESS",95,293,14,AMBER)
+	join_panel.add_child(ip)
+	ip.position=Vector2(95,319)
+	ip.size=Vector2(344,48)
+	ip.placeholder_text="192.168.1.10"
+	ip.add_theme_font_size_override("font_size",21)
+	ip.add_theme_color_override("font_color",Color("ffedc0"))
+	ip.add_theme_color_override("font_placeholder_color",Color("95856c"))
+	ip.add_theme_color_override("caret_color",AMBER)
+	ip.add_theme_color_override("selection_color",Color("795b2d"))
+	for state in ["normal","focus","read_only"]:
+		var box=StyleBoxFlat.new()
+		box.bg_color=Color("130f0ac9")
+		box.border_color=AMBER if state=="focus" else Color("826a44")
+		box.set_border_width_all(1)
+		box.content_margin_left=14
+		box.content_margin_right=14
+		ip.add_theme_stylebox_override(state,box)
+	ip.text_submitted.connect(func(_v):start(2))
+	join_status=label(join_panel,"",95,377,15,AMBER)
+	ip.text_changed.connect(func(_v):join_status.text="")
+	connect_button=command(join_panel,preload("res://textures/ui/connect.png"),"Connect",72,424,start.bind(2))
+	command(join_panel,preload("res://textures/ui/back.png"),"Back",72,493,back)
+
+func select_reserve(mode):
+	hunt_mode=mode
+	show_section(reserves)
+
+func reserve_list():
+	for i in valley.RESERVES.size():
+		var entry=valley.RESERVES[i]
+		var row=Button.new()
+		reserves.add_child(row)
+		row.name=entry[0]
+		row.position=Vector2(72,214+i*91)
+		row.size=Vector2(390,85)
+		row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		row.pressed.connect(func():start(hunt_mode,i))
+		for state in ["normal","hover","pressed","focus"]:
+			var surface=StyleBoxTexture.new()
+			surface.texture=preload("res://textures/ui/plate.png")
+			surface.modulate_color=Color(.61,.61,.56) if state=="normal" else Color(1.2,1.07,.81)
+			row.add_theme_stylebox_override(state,surface)
+		var outline=Panel.new()
+		row.add_child(outline)
+		outline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var border=StyleBoxFlat.new()
+		border.draw_center=false
+		border.border_color=Color("b49353")
+		border.set_border_width_all(1)
+		outline.add_theme_stylebox_override("panel",border)
+		var atlas=TextureRect.new()
+		atlas.texture=valley.map_image(i)
+		atlas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		atlas.position=Vector2(6,6)
+		atlas.size=Vector2(73,73)
+		row.add_child(atlas)
+		label(row,entry[1].to_upper(),94,6,12,AMBER)
+		label(row,entry[0],94,22,23,Color("fff0c9"))
+		label(row,entry[2],94,55,14,Color("dfcfaa"))
+		for child in row.get_children():child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	command(reserves,preload("res://textures/ui/back.png"),"Back",72,578,back)
+
 func lobby():
 	menu.size=Vector2(1280,720)
 	var shade=ColorRect.new()
@@ -256,30 +357,26 @@ func lobby():
 	menu.add_child(title)
 	title.texture=preload("res://textures/ui/title.png")
 	title.position=Vector2(43,65)
-	var kicker=label(menu,"F R O S T P I N E     V A L L E Y",74,179,16,AMBER)
-	kicker.size.x=390
-	kicker.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	section_title=label(menu,"F R O S T P I N E     V A L L E Y",74,179,16,AMBER)
+	section_title.size.x=390
+	section_title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	for x in [63,397]:
 		var rule=ColorRect.new()
 		menu.add_child(rule)
 		rule.color=Color("aa8b53")
 		rule.position=Vector2(x,191)
 		rule.size=Vector2(73,1)
-	menu.add_child(commands)
-	menu.add_child(page)
-	var images=[preload("res://textures/ui/command0.png"),preload("res://textures/ui/command1.png"),preload("res://textures/ui/command2.png"),preload("res://textures/ui/command3.png"),preload("res://textures/ui/command4.png")]
-	var callbacks=[start.bind(0),start.bind(1),open_panel.bind(false),open_panel.bind(true),quit_game]
-	images.insert(1,preload("res://textures/ui/command5.png"))
-	callbacks.insert(1,start_range)
-	for i in images.size():
-		var b=TextureButton.new()
-		commands.add_child(b)
-		b.texture_normal=images[i]
-		b.position=Vector2(72,216+i*69)
-		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		b.pressed.connect(callbacks[i])
-		b.mouse_entered.connect(func():b.modulate=Color(1.37,1.28,1.13);b.position.x=81)
-		b.mouse_exited.connect(func():b.modulate=Color.WHITE;b.position.x=72)
+	for panel in [commands,network_menu,page,join_panel,reserves]:menu.add_child(panel)
+	command(commands,preload("res://textures/ui/command0.png"),"Hunt solo",72,216,select_reserve.bind(0))
+	command(commands,preload("res://textures/ui/command5.png"),"Shooting range",72,285,start_range)
+	command(commands,preload("res://textures/ui/multiplayer.png"),"Multiplayer",72,354,show_section.bind(network_menu))
+	command(commands,preload("res://textures/ui/command3.png"),"Field guide",72,423,show_section.bind(page))
+	command(commands,preload("res://textures/ui/command4.png"),"Quit",72,492,quit_game)
+	command(network_menu,preload("res://textures/ui/command1.png"),"Host hunt",72,216,select_reserve.bind(1))
+	command(network_menu,preload("res://textures/ui/command2.png"),"Join hunt",72,285,show_section.bind(join_panel))
+	command(network_menu,preload("res://textures/ui/back.png"),"Back",72,354,back)
+	join_form()
+	reserve_list()
 	var frame=Panel.new()
 	page.add_child(frame)
 	frame.position=Vector2(65,238)
@@ -290,9 +387,8 @@ func lobby():
 	panel.set_border_width_all(2)
 	frame.add_theme_stylebox_override("panel",panel)
 	page.add_child(guide)
-	page.add_child(join_panel)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint","WASD / Shift"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","RMB + Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
+	var list=[["Move / sprint","WASD / Shift"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","RMB + Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -301,17 +397,12 @@ func lobby():
 		label(guide,list[j][1],286,284+j*16,16)
 	label(guide,"Tall grass rustling 2 • jerry.berumen • edited",76,656,13,Color("e6cfaa"))
 	label(guide,"freesound.org/s/542254/   •   creativecommons.org/licenses/by/4.0/",76,674,12)
-	label(join_panel,"JOIN HUNT",93,259,24,AMBER)
-	label(join_panel,"Enter the host’s IP address.",93,321,18)
-	join_panel.add_child(ip)
-	ip.position=Vector2(94,368)
-	ip.size=Vector2(352,52)
-	ip.placeholder_text="Host IP address"
-	ip.text_submitted.connect(func(_v):start(2))
-	ordinary(join_panel,"Join",286,538,start.bind(2))
-	ordinary(page,"Back",94,538,back)
-	page.hide()
+	command(page,preload("res://textures/ui/back.png"),"Back",74,589,back)
 	info=label(menu,"",76,627,15,AMBER)
+	show_section(commands)
+	ui.add_child(pause_menu)
+	command(pause_menu,preload("res://textures/ui/resume.png"),"Resume",445,288,pause_menu.resume)
+	command(pause_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,366,leave)
 	add_child(rim)
 	rim.position=valley.ground(1.,11.)+UP*3.4
 	rim.light_color=Color("ffc989")
@@ -508,7 +599,11 @@ func _ready():
 	multiplayer.peer_connected.connect(connected)
 	multiplayer.peer_disconnected.connect(func(id):players.erase(id);route_clients.erase(id))
 	multiplayer.server_disconnected.connect(leave)
-	multiplayer.connection_failed.connect(func():info.text="Connection failed. Check the host address.";multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new())
+	multiplayer.connection_failed.connect(func():
+		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+		set_connecting(false)
+		join_status.text="Connection failed. Check the host address."
+	)
 	spawn_pack()
 	anatomy.prepare(models[0])
 	cam.add_child(mist)
@@ -521,11 +616,11 @@ func _ready():
 	if get_tree().has_meta("started"):return
 	get_tree().set_meta("started",true)
 	if "range" in args:start_range()
-	elif "host" in args:start(1)
+	elif "host" in args:start(1,launch_reserve())
 	elif "join" in args:
 		ip.text="127.0.0.1"
 		start(2)
-	elif "solo" in args:start(0)
+	elif "solo" in args:start(0,launch_reserve())
 # The folded cheek stretches between the two jaw hinges.
 func cheek(r):
 	var mesh=ArrayMesh.new()
@@ -562,7 +657,7 @@ func cheek(r):
 # A fixed coat per den. Use the same colour for each peer and the carcass.
 var coats={}
 func coat(r,index):
-	var a=DENS[index]
+	var a=dens[index]
 	var zone=valley.zone(a.x,a.y)
 	var habitat=3 if zone.b>.38 else (2 if zone.g>.44 else (1 if zone.r>.38 else 0))
 	for piece in r.get_children():
@@ -577,7 +672,10 @@ func coat(r,index):
 			piece.set_surface_override_material(j,coats[habitat])
 var territories=preload("res://scripts/raptors/territories.gd").new()
 func spawn_pack():
-	territories.setup(valley,DENS)
+	# The lobby and range need models but no live feeding sites.
+	dens.resize(24)
+	territories.feeding.resize(24)
+	territories.feeding.fill(Vector3.ZERO)
 	for i in 24:
 		var r=R.instantiate()
 		add_child(r)
@@ -599,35 +697,44 @@ func spawn_pack():
 		coat(r,i)
 		pack.append(beast(i))
 # Six hunting pairs share feeding grounds. Other raptors roam independently.
-const DENS=[
-	Vector2(-940,-385),Vector2(-924,-370),Vector2(1153,-279),Vector2(1178,-291),
-	Vector2(-521,1183),Vector2(-549,1165),Vector2(464,-1214),Vector2(489,-1202),
-	Vector2(-85,98),Vector2(-110,89),Vector2(1143,856),Vector2(1124,831),
-	Vector2(-1654,-1249),Vector2(-1521,356),Vector2(-990,987),Vector2(-1418,1381),
-	Vector2(325,1252),Vector2(-84,1744),Vector2(591,-537),Vector2(1693,332),
-	Vector2(-485,-826),Vector2(849,-1512),Vector2(-1535,-144),Vector2(490,437)]
+var dens=PackedVector2Array()
+func set_reserve(index,anchors):
+	valley.load_ground(index)
+	dens=anchors
+	territories.setup(valley,dens)
+	for i in pack.size():
+		coat(models[i],i)
+		pack[i]=beast(i)
+
 func beast(i):
-	var anchor=DENS[i]
+	var anchor=dens[i]
 	var feed=territories.feeding[i]
 	if feed.is_finite() and (i>=12 or not valley.accessible(valley.ground(anchor.x,anchor.y))):
 		anchor=Vector2(feed.x,feed.z)
-	var p
+	var p=feed
 	for j in 80:
 		var radius=(16. if i<12 else 63.)+max(0,j-22)*6.
 		p=valley.walk(Vector3(anchor.x,0,anchor.y)+Vector3.FORWARD.rotated(UP,randf()*TAU)*randf_range(3,radius))
 		if j<22 and feed.is_finite() and absf(p.y-feed.y)>24.:continue
 		if p.y>20.34 and valley.accessible(p) and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
+		p=feed
 	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
 var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
-func initial_survey(points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
+func initial_survey(index:int,anchors:PackedVector2Array,points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
 	if not trails.survey_marks.is_empty() or points.size()!=pack.size():return
+	if not multiplayer.is_server():set_reserve(index,anchors)
 	survey.points=points
 	survey.prints=prints
 	sightings.load_survey(points)
 	trails.owners=owners.duplicate()
 	trails.load_survey(prints)
 	territories.place_remains(points)
+func launch_reserve():
+	for arg in args:
+		if arg.begins_with("map="):return clampi(int(arg.trim_prefix("map=")),0,valley.RESERVES.size()-1)
+	return 0
+
 func start_range():
 	if playing:return
 	connected(1)
@@ -637,24 +744,28 @@ func start_range():
 	practice.setup(self)
 	draw_gear(1,0)
 
-func start(mode):
-	if playing:return
+func start(mode,index=0):
+	if playing or (mode==2 and connect_button.disabled):return
 	if mode!=0:
 		var net=ENetMultiplayerPeer.new()
 		if mode==2 and not ip.text.strip_edges().is_valid_ip_address():
-			info.text="Enter the host’s IP address."
+			join_status.text="Enter a valid host IP address."
+			ip.grab_focus()
 			return
 		var err=net.create_server(PORT,3) if mode==1 else net.create_client(ip.text.strip_edges(),PORT)
 		if err!=OK:
-			info.text=error_string(err)
+			if mode==2:join_status.text=error_string(err)
+			else:info.text=error_string(err)
 			return
 		multiplayer.multiplayer_peer=net
 		if mode==2:
-			info.text="Connecting…"
+			set_connecting(true)
+			join_status.text="Connecting…"
 			return
-	pack[0]=beast(0)
+	valley.load_ground(index)
+	set_reserve(index,territories.roll_dens(valley))
 	survey.build(pack,valley,tracking,territories.feeding)
-	initial_survey(survey.points,survey.prints,PackedInt32Array(range(pack.size())))
+	initial_survey(index,dens,survey.points,survey.prints,PackedInt32Array(range(pack.size())))
 	connected(1)
 	begin()
 func connected(id):
@@ -662,7 +773,7 @@ func connected(id):
 		players[id]={p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
-			initial_survey.rpc_id(id,survey.points,survey.prints,trails.owners)
+			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
 			send_history(id)
 			for body in remains:
 				var pose={}
@@ -681,6 +792,7 @@ func depart():
 	players.erase(multiplayer.get_remote_sender_id())
 func leave():
 	if closing:return
+	get_tree().paused=false
 	closing=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
@@ -800,7 +912,8 @@ func _input(event):
 	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and event.meta_pressed:
 		quit_game()
 		return
-	if not playing and event.is_action_pressed("ui_cancel") and page.visible:back()
+	if not playing and event.is_action_pressed("ui_cancel") and not commands.visible:back()
+	if pause_menu.visible:return
 	if not playing or closing:return
 	if event is InputEventKey and event.keycode==KEY_T and not event.pressed:scanner.lower()
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
@@ -830,11 +943,14 @@ func _input(event):
 		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			map_click(event.position)
 		return
-	if event.is_action_pressed("ui_cancel"):Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:leave()
-	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:
-		if event is InputEventMouseButton and event.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if event.is_action_pressed("ui_cancel"):
+		hold_charge(false)
+		scanner.lower()
+		preview=-1
+		overlay.inventory_until=0.
+		pause_menu.open()
 		return
+	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
 	hunt_input(event)
 
 func hunt_input(event):
@@ -1596,7 +1712,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int):
 	check_debris(id,u,before)
 @rpc("authority","unreliable_ordered")
 func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
-	if closing:return
+	if closing or survey.points.is_empty():return
 	players={}
 	var j=0
 	for id in ids:
@@ -2535,6 +2651,7 @@ func _physics_process(dt):
 	update_bodies(dt)
 	if u.hp<=0 and exam.visible:close_exam()
 	if last_hp>u.hp:
+		if u.hp<=0:pause_menu.hide()
 		damage.color.a=.39
 		if overlay.opened:toggle_map(false)
 		if debug_panel.opened:debug_panel.toggle()
@@ -2602,8 +2719,7 @@ func _physics_process(dt):
 	overlay.queue_redraw()
 	if players.size()>1 and Input.is_key_pressed(KEY_TAB):
 		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [("You" if pid==id else ("Host" if pid==1 else "Hunter "+str(pid).right(4))),players[pid].score])))
-	if u.reload>0:hud.text+="      RELOADING"
-	elif gear==1 and u.ammo==0:hud.text+="      R   RELOAD"
+	if u.reload<=0 and gear==1 and u.ammo==0:hud.text+="      R   RELOAD"
 	hud.visible=not hud.text.is_empty() and not overlay.opened
 	hud_bg.visible=hud.visible
 	hud_bg.size=Vector2(hud.get_minimum_size().x+34,47)
@@ -2616,7 +2732,6 @@ func _physics_process(dt):
 	elif overlay.opened or debug_panel.opened:center.text=""
 	elif nearest and live:center.text="E    Examine Utahraptor"
 	elif tracking.reading!=null or tracking.candidate!=null:center.text=""
-	elif not live:center.text="Click to resume     /     Q   Leave hunt"
 	animate(dt)
 	valley.bend_grass(pack,pos)
 	if practice:practice.queue_redraw()

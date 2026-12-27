@@ -1,4 +1,5 @@
 shader_type sky;
+uniform vec3 tint=vec3(1.);
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 float haze(vec2 uv){
  return texture(field,uv).r*.49+texture(field,uv*1.6).g*.24+texture(field,uv*4.9).r*.14+texture(field,uv*7.7).g*.085+texture(field,uv*21.).g*.045;
@@ -14,5 +15,5 @@ void sky(){
  vec3 cloud=mix(vec3(.45,.49,.54),vec3(1.,.947,.844),lit);
  base=mix(base,cloud,smoothstep(.375,.61,c)*smoothstep(.0,.14,h)*.95);
  float g=max(a,0.);
- COLOR=base+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
+ COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
 }

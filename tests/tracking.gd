@@ -30,7 +30,8 @@ func _process(_dt):
 	trails.refresh(p,elapsed+48.)
 	if tracking.imprint.get_pixel(64,64).b>.01:errors.append("recovery")
 	trails.refresh(p,elapsed+211.)
-	if not tracking.local_marks.is_empty():errors.append("expiry")
+	# Permanent survey prints may overlap the test site after a new roll.
+	if tracking.local_marks.any(func(mark):return is_finite(mark[6])):errors.append("expiry")
 	var water=0
 	for r in pack:
 		var plan=territories.build(r)

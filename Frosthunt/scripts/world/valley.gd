@@ -23,7 +23,43 @@ func nearby(p):
 			if bins.has(k):list.append_array(bins[k])
 	return list
 var water
-var climates=preload("res://textures/terrain/zones.png").get_image()
+const RESERVES=[
+	["Frostpine Valley","Cretaceous","Lake islands and highland trails","terrain"],
+	["Red Crown","Triassic","Caldera passes and sandstone mesas","maps/crown"],
+	["Fern Delta","Carboniferous","Braided channels and fern islands","maps/delta"],
+	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"]]
+var reserve=-1
+var climates:Image
+var atlas:Texture2D
+static func map_image(index):
+	var folder="ui" if index==0 else RESERVES[index][3]
+	return load("res://textures/"+folder+"/atlas.png")
+
+func load_ground(index):
+	if reserve==index:return
+	reserve=index
+	if e.sky:
+		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2)][index])
+	for node in tiles.values():node.queue_free()
+	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,fern_sites]:cache.clear()
+	last=Vector2i(-999,-999)
+	var folder="res://textures/"+RESERVES[index][3]+"/"
+	var zones=load(folder+"zones.png")
+	climates=zones.get_image()
+	earth.set_shader_parameter("zones",zones)
+	atlas=map_image(index)
+	var im=load(folder+"altitude.png").get_image()
+	im.convert(Image.FORMAT_RGB8)
+	var bytes=im.get_data()
+	heights.resize(1025*1025)
+	for i in heights.size():
+		var y=(bytes[i*3]*256+bytes[i*3+1])*.005
+		# Ease the summit into the skyline without changing the lower valleys.
+		var excess=maxf(0.,y-140.)
+		heights[i]=minf(y,140.)+excess/(1.+excess/130.)
+	shore.resize(1025*1025)
+	for i in shore.size():shore[i]=bytes[i*3+2]
+
 var e=Environment.new()
 var sun=DirectionalLight3D.new()
 const SIGHT=160.
@@ -76,6 +112,9 @@ func light_at(p):
 	sight=visibility(p)
 	e.fog_depth_end=sight
 	e.fog_light_color=Color("a9b5b6").lerp(Color("6d9085"),c.r).lerp(Color("c6ae9a"),c.g).lerp(Color("c2d2e2"),c.b)
+	if reserve>0:
+		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2")][reserve]
+		e.fog_light_color=e.fog_light_color.lerp(tint,.34)
 	water.set_shader_parameter("mist",e.fog_light_color)
 	water.set_shader_parameter("reach",sight)
 	e.ambient_light_energy=.64-.13*c.r+.03*c.b
@@ -187,20 +226,9 @@ func setup():
 			st.set_uv(uv)
 			st.add_vertex(base+side*(uv.x-.5)*2.63+axis*t*.39+Vector3.UP*(t*height-.38))
 	thicket=st.commit()
-	var im=preload("res://textures/terrain/altitude.png").get_image()
-	im.convert(Image.FORMAT_RGB8)
-	var bytes=im.get_data()
-	heights.resize(1025*1025)
-	for i in heights.size():
-		var y=(bytes[i*3]*256+bytes[i*3+1])*.005
-		# Ease the summit into the skyline without changing the lower valleys.
-		var excess=maxf(0.,y-140.)
-		heights[i]=minf(y,140.)+excess/(1.+excess/130.)
-	shore.resize(1025*1025)
-	for i in shore.size():shore[i]=bytes[i*3+2]
 	earth.shader=preload("res://shaders/basin.gdshader")
 	earth.set_shader_parameter("micro",preload("res://textures/terrain/scree_pbr.png"))
-	earth.set_shader_parameter("zones",preload("res://textures/terrain/zones.png"))
+	load_ground(0)
 	earth.set_shader_parameter("snow",preload("res://textures/terrain/snow.png"))
 	earth.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
 	earth.set_shader_parameter("earth",preload("res://textures/terrain/loam.png"))

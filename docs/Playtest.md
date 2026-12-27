@@ -1,8 +1,19 @@
-# Frosthunt 62 · Frostpine Valley
+# Frosthunt 63 · Hunting reserves
 
-Use this build on all four computers. Open Frosthunt-62.app on Mac or Frosthunt-62.exe on Windows x64. Select Hunt solo to start immediately. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-63.app on Mac or Frosthunt-63.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
+
+## Four hunting reserves
+
+Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds change each hunt. The landscapes draw inspiration from different eras. All four use Utahraptors for playtesting.
+
+| Reserve | Inspiration | Route to try |
+|---|---|---|
+| Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
+| Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
+| Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
+| White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
 
 ## Shooting Range
 
@@ -26,11 +37,11 @@ Face a tree shadow about six metres ahead. Sprint across it, then back up. Check
 
 Use one local network for this test. The host counts as one of four players.
 
-1. Select Host a hunt on one computer.
+1. Select **Multiplayer → Host hunt**. Choose a reserve.
 2. Give your friends the host computer’s local IPv4 address.
-3. Select Join Hunt on each other computer.
+3. Select **Multiplayer → Join hunt** on each other computer.
 4. Enter the host address.
-5. Select Join.
+5. Select **Connect**. The host supplies the reserve and tracking data.
 
 The game uses direct ENet connections on UDP 28462. It has no lobby service or authentication. Use a trusted network. The hunt starts immediately. If the host leaves, the session ends. Keep hosting after a fatal hit so the other hunters can finish.
 
@@ -86,9 +97,9 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | X | Clear the compass bearing and lower the scanner |
 | E | Examine a nearby carcass |
 | Tab | Hold to see scores |
-| Esc | Close the map or release the mouse |
-| Click after Esc | Resume |
-| Esc then Q | Return to the menu |
+| Esc | Close an open panel or open the pause menu. Press Esc again to resume. |
+| Resume | Return to play. Solo hunts and the range freeze while paused. Multiplayer continues. |
+| Main menu | Leave the hunt. If you host, this ends the session for everyone. |
 
 ## Raptor debug controls
 
@@ -224,7 +235,7 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 62 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 63 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

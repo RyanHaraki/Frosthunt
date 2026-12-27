@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 4 reserves of 16 km² each &nbsp; · &nbsp; One hit ends your hunt</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>
@@ -22,11 +22,22 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
+## Four hunting reserves
+
+Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds change each hunt. The landscapes draw inspiration from different eras. All four use Utahraptors for playtesting.
+
+| Reserve | Inspiration | Route to try |
+|---|---|---|
+| Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
+| Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
+| Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
+| White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
+
 ## Start a hunt
 
-Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**.
+Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**. Choose a reserve. Press **Esc** for **Resume** or **Main menu**. Multiplayer stays live.
 
-For multiplayer, use the same build on a trusted local network. Select **Host a hunt** on one computer. Have each friend select **Join Hunt** and enter the host’s local IPv4 address. Keep the host session open until everyone finishes.
+For multiplayer, use the same build on a trusted local network. Select **Multiplayer → Host hunt** and choose a reserve. Have each friend select **Multiplayer → Join hunt** and enter the host’s local IPv4 address. Keep the host session open until everyone finishes.
 
 | Move | Observe | Hunt |
 | --- | --- | --- |

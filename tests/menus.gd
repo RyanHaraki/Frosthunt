@@ -1,0 +1,41 @@
+
+var menu_tested=false
+func _process(_dt):
+	if menu_tested:return
+	menu_tested=true
+	var errors=[]
+	commands.get_node("Multiplayer").pressed.emit()
+	if not network_menu.visible or commands.visible:errors.append("multiplayer")
+	network_menu.get_node("Join hunt").pressed.emit()
+	ip.text="invalid"
+	connect_button.pressed.emit()
+	if playing or join_status.text.is_empty():errors.append("IP validation")
+	back()
+	if not network_menu.visible:errors.append("back from join")
+	network_menu.get_node("Host hunt").pressed.emit()
+	if hunt_mode!=1 or not reserves.visible:errors.append("host reserve")
+	back()
+	if not network_menu.visible:errors.append("back from host")
+	back()
+	commands.get_node("Hunt solo").pressed.emit()
+	if not reserves.visible or hunt_mode!=0:errors.append("solo reserve")
+	reserves.get_node("Fern Delta").pressed.emit()
+	if not playing or valley.reserve!=2:errors.append("launch delta")
+	var esc=InputEventKey.new()
+	esc.keycode=KEY_ESCAPE
+	esc.pressed=true
+	get_viewport().push_input(esc,true)
+	if not pause_menu.visible:errors.append("pause")
+	get_viewport().push_input(esc,true)
+	if get_tree().paused or pause_menu.visible:errors.append("escape resume")
+	draw_gear(1,0)
+	players[1].ammo=0
+	players[1].reload=1.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if hud.visible or not hud.text.is_empty():errors.append("reload message")
+	get_viewport().push_input(esc,true)
+	pause_menu.get_node("Main menu").pressed.emit()
+	if not closing or get_tree().paused:errors.append("exit")
+	print("menu errors ",errors)
+	get_tree().quit(0 if errors.is_empty() else 1)

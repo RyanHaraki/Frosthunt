@@ -8,8 +8,29 @@ const DRINK=4
 var feeding=[]
 var land
 
+# Re-roll the eighteen feeding grounds each hunt. Keep a few near water.
+func roll_dens(valley):
+	var dens=PackedVector2Array()
+	while dens.size()<24:
+		for attempt in 2000:
+			var a=Vector2(randf_range(-1800,1800),randf_range(-1800,1800))
+			var p=valley.ground(a.x,a.y)
+			if p.y<21. or not valley.accessible(p) or valley.gradient(p).length_squared()>.08:continue
+			if dens.size()<4 and attempt<500 and valley.moisture(a.x,a.y)<.02:continue
+			var spaced=true
+			for other in dens:
+				if a.distance_squared_to(other)<300.*300.:
+					spaced=false
+					break
+			if not spaced or valley.walk(p).distance_to(p)>.03:continue
+			dens.append(a)
+			if dens.size()<=12:dens.append(a)
+			break
+	return dens
+
 func setup(valley,dens):
 	land=valley
+	feeding.clear()
 	var mesh=ribs()
 	for i in dens.size():
 		if i<12 and i%2==1:

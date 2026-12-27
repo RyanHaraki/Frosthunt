@@ -17,3 +17,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for test in ("peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "range" if test == "range.gd" else "solo"], check=True, timeout=45)
+    script.write_text(source + "\n" + (root / "tests/reserves.gd").read_text())
+    for reserve in range(4):
+        subprocess.run(args + ["--fixed-fps", "60", "--", "solo", f"map={reserve}"], check=True, timeout=45)
+    script.write_text(source + "\n" + (root / "tests/menus.gd").read_text())
+    subprocess.run(args + ["--fixed-fps", "60"], check=True, timeout=45)
