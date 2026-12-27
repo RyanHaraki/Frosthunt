@@ -28,7 +28,7 @@ For multiplayer, use the same build on a trusted local network. Select **Host a 
 | --- | --- | --- |
 | **WASD** Move | **B** Binoculars | **1–3** Draw or stow |
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
-| **Ctrl** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
+| **Hold C** Crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
 
 ### Read a trail
 

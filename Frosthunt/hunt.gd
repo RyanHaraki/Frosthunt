@@ -256,7 +256,7 @@ func lobby():
 	page.add_child(guide)
 	page.add_child(join_panel)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint","WASD / Shift"],["Crouch","Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars / zoom","B / Wheel"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Click map"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
+	var list=[["Move / sprint","WASD / Shift"],["Crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars / zoom","B / Wheel"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Click map"],["Examine body","E"],["Scores / exit","Tab / Esc then Q"]]
 	if weapons.size()<=4:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -749,6 +749,10 @@ func _input(event):
 		if event is InputEventMouseButton and event.pressed:Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
 		return
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
+		if event.keycode==KEY_CTRL and OS.has_feature("macos"):
+			overlay.notice="Hold C to crouch"
+			overlay.timeout=elapsed+1.8
+			return
 		if event.keycode==KEY_E and tracking.candidate!=null and not nearest:
 			tracking.reading=tracking.candidate
 			return
@@ -2134,6 +2138,9 @@ func animate(dt):
 			if d.hp>0 and d.speed>.2 and d.p.y<=20.18 and d.p.distance_to(pos)<205 and tracks.size()<8:tracks.append(Vector2(d.p.x,d.p.z))
 		while tracks.size()<8:tracks.append(Vector2(9999.,9999.))
 		valley.water.set_shader_parameter("tracks",tracks)
+# Godot on macOS maps Control + primary mouse to secondary mouse.
+func crouch_held():
+	return Input.is_key_pressed(KEY_C) or (not OS.has_feature("macos") and Input.is_key_pressed(KEY_CTRL))
 func key(k):return float(Input.is_key_pressed(k))
 func _physics_process(dt):
 	if closing:return
@@ -2178,7 +2185,8 @@ func _physics_process(dt):
 	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
 	scanner.advance(self,live,dt)
 	tracking.update(self,live,dt)
-	var low=live and (key(KEY_CTRL)>0 or tracking.reading!=null)
+	var manual_crouch=live and crouch_held()
+	var low=manual_crouch or (live and tracking.reading!=null)
 	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
@@ -2217,7 +2225,7 @@ func _physics_process(dt):
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	last_hp=u.hp
 	damage.color.a=move_toward(damage.color.a,0,dt*.91)
-	var crouch=1. if low and key(KEY_CTRL)>0 else smoothstep(0.,1.,tracking.blend)
+	var crouch=1. if manual_crouch else smoothstep(0.,1.,tracking.blend)
 	cam.position=pos+UP*(lerpf(1.67,1.04,crouch) if u.hp>0 else .45)
 	moving=move_toward(moving,v.length(),dt*5.)
 	var steady=aim>.88 and key(KEY_SHIFT)>0 and not recovering
