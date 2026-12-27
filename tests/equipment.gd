@@ -19,6 +19,26 @@ func _process(_dt):
 	hunt_input(mouse)
 	if not consumed_click or slot!=4 or gear!=1 or not projectiles.is_empty():errors.append("equip")
 	raised=1.
+	u.cd=0. # Start with the Thompson fully drawn.
+	mouse.pressed=false
+	_input(mouse)
+	mouse.pressed=true
+	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
+	hunt_input(mouse)
+	mouse.button_index=MOUSE_BUTTON_RIGHT
+	hunt_input(mouse)
+	if preview!=-1 or overlay.inventory_until>elapsed or not consumed_aim or selected_item()!=4:
+		errors.append("cancel preview")
+	var rounds=u.ammo
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	hunt_input(mouse)
+	if u.ammo!=rounds-weapon.ammo_cost or slot!=4:errors.append("immediate shot after cancel")
+	mouse.button_index=MOUSE_BUTTON_RIGHT
+	mouse.pressed=false
+	hunt_input(mouse)
+	mouse.pressed=true
+	hunt_input(mouse)
+	if consumed_aim:errors.append("normal aim blocked")
 	cycle_item(1)
 	elapsed+=2.1
 	if selected_item()!=4:errors.append("preview expiry")

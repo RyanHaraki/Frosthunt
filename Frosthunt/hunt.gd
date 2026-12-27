@@ -702,6 +702,7 @@ var pending_gear=-1
 var pending_slot=-1
 var preview=-1
 var consumed_click=false
+var consumed_aim=false
 var crouched=false
 func selected_item():
 	if preview>=0 and elapsed<overlay.inventory_until:return preview
@@ -871,6 +872,12 @@ func hunt_input(event):
 			choose_item(event.keycode-KEY_1)
 		if event.keycode==KEY_B:choose_item(weapons.size())
 		if event.keycode==KEY_0:equip(0)
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
+		consumed_aim=event.pressed and preview>=0 and elapsed<overlay.inventory_until
+		if consumed_aim:
+			preview=-1
+			overlay.inventory_until=0.
+			return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
@@ -2492,10 +2499,11 @@ func _physics_process(dt):
 	tracking.update(self,live,dt)
 	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
-	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not Input.is_mouse_button_pressed(2)
+	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not aiming_input
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and not consumed_click and preview<0 and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
-	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and Input.is_mouse_button_pressed(2) and u.reload<=0
+	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and aiming_input and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO

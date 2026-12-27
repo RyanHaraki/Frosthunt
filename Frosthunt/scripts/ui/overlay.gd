@@ -230,5 +230,5 @@ func inventory():
 		txt(rect.position.x+5,rect.position.y+14,str(i+1),11,ink)
 		centered(Rect2(rect.position+Vector2(0,40),Vector2(rect.size.x,19)),"Binoculars" if bino else game.weapons[i].title,12,ink)
 	if game.preview>=0:
-		draw_rect(Rect2(578,86,124,22),Color(DARK,.94*fade))
-		centered(Rect2(550,86,180,22),"Click to equip",13,Color(GOLD,fade))
+		draw_rect(Rect2(530,86,220,22),Color(DARK,.94*fade))
+		centered(Rect2(530,86,220,22),"LMB  Equip     /     RMB  Cancel",13,Color(GOLD,fade))
