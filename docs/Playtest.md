@@ -1,6 +1,6 @@
-# Frosthunt 63 · Hunting reserves
+# Frosthunt 64 · Multiplayer hunters
 
-Use this build on all four computers. Open Frosthunt-63.app on Mac or Frosthunt-63.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-64.app on Mac or Frosthunt-64.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -235,7 +235,9 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
 
-Use version 63 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Outfits do not change hunter abilities.
+
+Use version 64 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

@@ -1,0 +1,47 @@
+var checked=false
+func _process(_dt):
+	if checked or not playing:return
+	checked=true
+	var errors=[]
+	for i in 4:
+		if i>0:
+			var next=free_outfit()
+			if next!=i:errors.append("assignment")
+			players[i+1]=players[1].duplicate(true)
+			players[i+1].outfit=next
+		var u=players[i+1]
+		var actor=HUNTER.new()
+		add_child(actor)
+		actor.setup(i)
+		var mesh=actor.sk.get_node("Outfit").mesh
+		var tris=mesh.surface_get_array_index_len(0)/3
+		print(HUNTER.NAMES[i]," triangles ",tris)
+		if mesh.get_surface_count()!=1 or tris<=0 or tris>850:errors.append("mesh budget")
+		if actor.sk.get_bone_count()!=15:errors.append("rig")
+		for j in weapons.size():
+			u.slot=j
+			u.gear=1
+			u.aiming=j%2==0
+			u.scanning=j==3
+			u.pitch=lerpf(-1.38,1.38,float(j)/(weapons.size()-1))
+			u.low=i%2==1
+			var decoded={}
+			unpack_equipment(decoded,int(PackedFloat32Array([equipment_word(u)])[0]))
+			for field in ["slot","gear","outfit","aiming","scanning"]:
+				if decoded[field]!=u[field]:errors.append(field)
+			if absf(decoded.pitch-u.pitch)>.0014:errors.append("pitch")
+			for frame in 30:
+				actor.position.z-=.08
+				actor.step_pose(1./60.,u,weapons[j])
+			if actor.scanner.visible!=u.scanning:errors.append("scanner")
+			for b in actor.sk.get_bone_count():
+				if not actor.sk.get_bone_global_pose(b).is_finite():errors.append("pose")
+		u.gear=2
+		for frame in 24:actor.step_pose(1./60.,u,weapons[u.slot])
+		if not actor.optics.visible:errors.append("binoculars")
+		actor.free()
+	if free_outfit()!=-1:errors.append("full party")
+	players.erase(2)
+	if free_outfit()!=1:errors.append("slot reuse")
+	print("hunter errors ",errors)
+	get_tree().quit(0 if errors.is_empty() else 1)

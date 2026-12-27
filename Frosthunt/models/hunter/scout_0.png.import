@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bymo615vg8exq"
-path="res://.godot/imported/hunter_leather.png-bc995ee8ce5ad554ce82aa9a8298c3e4.ctex"
+uid="uid://g0fe5lxm08pk"
+path="res://.godot/imported/scout_0.png-b24440cfb586a7f8afd8c21ef685565b.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "059ee2c4bbe240250f57e65963065d03"
+"md5": "b080e9a050a58543625f754423db38ea"
 }
 
 [deps]
 
-source_file="res://models/hunter/hunter_leather.png"
-dest_files=["res://.godot/imported/hunter_leather.png-bc995ee8ce5ad554ce82aa9a8298c3e4.ctex"]
+source_file="res://models/hunter/scout_0.png"
+dest_files=["res://.godot/imported/scout_0.png-b24440cfb586a7f8afd8c21ef685565b.ctex"]
 
 [params]
 

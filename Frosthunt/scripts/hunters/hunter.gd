@@ -1,0 +1,189 @@
+extends Node3D
+# One animation controller for all multiplayer skins. Model units are metres.
+const MODELS=[
+	preload("res://models/hunter/ranger.glb"),preload("res://models/hunter/scout.glb"),
+	preload("res://models/hunter/veteran.glb"),preload("res://models/hunter/tracker.glb")]
+const NAMES=["Ranger","Scout","Veteran","Tracker"]
+const SHOULDER=[.215,.19565,.23435,.2064]
+const OFFSET=Vector3(.108,1.289,-.064)
+const UP=Vector3.UP
+const RIGHT=Vector3.RIGHT
+var skin_id:int
+var sk:Skeleton3D
+var bones={}
+var optics=Node3D.new()
+var scanner=Node3D.new()
+var velocity=Vector3.ZERO
+var previous=Vector3.ZERO
+var clock=0.
+var cycle=0.
+var crouch=0.
+var focus=0.
+var look=0.
+var gun_pose=0.
+var bino_pose=0.
+var scan_pose=0.
+var recoil=0.
+var reload_time=0.
+var reload_duration=0.
+var last_reload=0.
+var fall=0.
+var model:Node3D
+
+func setup(index):
+	skin_id=index
+	model=MODELS[index].instantiate()
+	add_child(model)
+	sk=model.get_node("Hunter/Skeleton3D")
+	for i in sk.get_bone_count():bones[sk.get_bone_name(i)]=i
+	var mesh=sk.get_node("Outfit")
+	var mat=mesh.mesh.surface_get_material(0).duplicate()
+	mat.roughness=1.
+	mat.metallic_specular=0.
+	mesh.material_override=mat
+	mesh.extra_cull_margin=1.2
+	previous=position
+	clock=index*1.96
+	add_child(optics)
+	add_child(scanner)
+	for s in [-1,1]:
+		for ring in [[.039,.13,-.04,"35382a"],[.046,.065,-.122,"171b16"],[.041,.008,-.158,"55888e"],[.029,.04,.042,"211b19"]]:
+			var tube=CylinderMesh.new()
+			tube.top_radius=ring[0]
+			tube.bottom_radius=ring[0]
+			tube.height=ring[1]
+			tube.radial_segments=8
+			tube.rings=0
+			part(optics,tube,Vector3(.048*s,0,ring[2]),ring[3]).rotation.x=PI/2
+	box(optics,Vector3(.067,.03,.05),Vector3.ZERO,"5d5033")
+	box(scanner,Vector3(.13,.172,.055),Vector3.ZERO,"505136")
+	box(scanner,Vector3(.105,.106,.009),Vector3(0,.016,.03),"9faf64")
+	box(scanner,Vector3(.013,.09,.013),Vector3(.045,.12,0),"322f28")
+
+func box(root,size_,at,color):
+	var cube=BoxMesh.new()
+	cube.size=size_
+	part(root,cube,at,color)
+
+func part(root,mesh,at,color):
+	var node=MeshInstance3D.new()
+	node.mesh=mesh
+	node.position=at
+	node.material_override=StandardMaterial3D.new()
+	node.material_override.albedo_color=Color(color)
+	node.material_override.roughness=1.
+	root.add_child(node)
+	return node
+
+# Solve a two-link limb in character space. The pole chooses the knee/elbow side.
+func limb(upper,lower,end,start,target,pole,a,b,parent,tip):
+	var delta=target-start
+	var length=clampf(delta.length(),absf(a-b)+.002,a+b-.001)
+	var axis=delta.normalized()
+	var along=(length*length+a*a-b*b)/(2.*length)
+	var joint=axis*along+pole.slide(axis).normalized()*sqrt(maxf(0.,a*a-along*along))
+	var top=Quaternion(Vector3.DOWN,joint.normalized())
+	var bottom=Quaternion(Vector3.DOWN,(axis*length-joint).normalized())
+	sk.set_bone_pose_rotation(bones[upper],parent.inverse()*top)
+	sk.set_bone_pose_rotation(bones[lower],top.inverse()*bottom)
+	sk.set_bone_pose_rotation(bones[end],bottom.inverse()*tip)
+
+func step_pose(dt,u,w,land=null):
+	var shift=position-previous
+	previous=position
+	shift.y=0.
+	if shift.length()>2.:
+		velocity=Vector3.ZERO
+		shift=Vector3.ZERO
+	velocity=velocity.lerp(shift/maxf(dt,.001),1.-exp(-dt*14.))
+	var speed=velocity.length()
+	var moving=smoothstep(.04,1.5,speed)
+	var run=smoothstep(4.4,7.,speed)
+	var local=transform.basis.inverse()*velocity.normalized()
+	local.x*=.30
+	clock+=dt
+	crouch=move_toward(crouch,float(u.low),dt*4.2)
+	var scan=u.get("scanning",false)
+	var equipped=u.gear==1 and not scan
+	var aiming=u.get("aiming",false) and equipped
+	look=lerpf(look,clampf(u.get("pitch",0.),-1.,1.),1.-exp(-dt*17.))
+	focus=move_toward(focus,float(aiming),dt*5.)
+	gun_pose=move_toward(gun_pose,float(equipped),dt/w.draw_time())
+	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan),dt*4.)
+	scan_pose=move_toward(scan_pose,float(scan),dt*5.)
+	if u.reload>last_reload+.001:
+		reload_duration=u.reload if last_reload>0. else w.reload_first
+	reload_time=clampf(1.-u.reload/maxf(.01,reload_duration),0.,1.)
+	last_reload=u.reload
+	var load_blend=sin(PI*reload_time)
+	var dead=u.hp<=0
+	fall=move_toward(fall,float(dead),dt*1.6)
+	model.rotation.z=smoothstep(0.,1.,fall)*1.54
+	model.position.y=.19*fall
+	recoil=move_toward(recoil,0.,dt*5.4)
+	cycle=fmod(cycle+shift.length()*PI/lerpf(1.35+run*.65,.94,crouch),TAU)
+	var swing=sin(cycle)*moving
+	var breath=sin(clock*2.55)*.006
+	var drop=crouch*.46
+	var hips=Vector3(.03*swing,.93-drop-.07*moving-.03*run+.034*absf(swing),crouch*.145)
+	var twist=-.42*gun_pose+.13*swing*(1.-gun_pose)
+	var lean=-.055-.49*crouch-.27*run+.36*look
+	var spine=Quaternion(UP,twist)*Quaternion(RIGHT,lean)
+	var head=Quaternion(RIGHT,look-.075*scan_pose)*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
+	sk.set_bone_pose_position(bones.Hips,hips)
+	sk.set_bone_pose_rotation(bones.Spine,spine)
+	sk.set_bone_pose_rotation(bones.Head,spine.inverse()*head)
+	var waist=hips+UP*.085
+	var neck=waist+spine*Vector3(0,.45,0)
+	var eye=neck+head*Vector3(0,.16,-.12)
+	optics.visible=bino_pose>.02 and not dead
+	optics.quaternion=head
+	optics.position=(waist+Vector3(0,.07,-.26)).lerp(eye+head*Vector3(0,0,-.071),bino_pose)
+	scanner.visible=scan_pose>.02 and not dead
+	scanner.position=waist+Vector3(-.06,.01+.31*scan_pose,-.32)
+	scanner.rotation.x=-.55
+	var sidearm=w.energy_bolt or w.resource_path.ends_with("pistol.tres")
+	var grip=Vector3(.148,.28+breath,-.403)
+	if sidearm:grip=Vector3(.079,.256+breath,-.46)
+	grip=grip.lerp(Vector3(.094,.507,-.448 if sidearm else -.395),focus)
+	grip+=Vector3(.02*load_blend,-.085*load_blend,.075*load_blend)
+	grip.y-=.23*(1.-gun_pose)+run*.106
+	var shoulder=Vector3(.105,.39,-.06)
+	var tilt=Quaternion(RIGHT,look*.85)
+	var base=waist+shoulder+tilt*(grip-shoulder)+Vector3(0,0,-.15*crouch)
+	var angles=Vector3(look*.85-.32*(1.-focus)-run*.38+.16*recoil+.46*load_blend,.43*(1.-focus)+.22*run,-.47*load_blend)
+	var rotation_=Basis.from_euler(angles)
+	base+=rotation_*Vector3(0,.018*recoil,.06*recoil)
+	var held=get_node_or_null("Held")
+	if held:
+		held.visible=gun_pose>.12 and not dead
+		held.transform=Transform3D(rotation_,base-rotation_*OFFSET)
+	for s in [-1,1]:
+		var k="R" if s==1 else "L"
+		var phase=cycle+(PI if s==-1 else 0.)
+		var stride=sin(phase)*moving
+		var lift=maxf(0.,cos(phase))*moving
+		var foot=Vector3(.148*s,.09,.054*s)+local*stride*(.336+.086*run-.117*crouch)
+		if land:
+			var sample=transform*foot
+			foot.y+=clampf(land.h(sample.x,sample.z)-position.y,-.16,.16)
+		foot.y+=lift*(.154+.125*run-.057*crouch)
+		var ankle=Quaternion(RIGHT,.34*lift*sin(phase))*Quaternion(UP,-s*.1)
+		limb("Thigh"+k,"Shin"+k,"Foot"+k,hips+Vector3(s*.103,-.025,0),foot,Vector3(.33*s,0,-1),.42,.42,Quaternion.IDENTITY,ankle)
+		var root=waist+spine*Vector3(SHOULDER[skin_id]*s,.355,0)
+		var idle=root+Vector3(.083*s,-.555+.112*run+.07*crouch,.23*stride-.086-.14*run)
+		var wrist=Vector3(.019,-.053,.04) if s==1 else Vector3(-.033,-.06,-.205)
+		if sidearm and s<0:wrist=Vector3(-.055,-.068,-.023)
+		if w.resource_path.ends_with("thompson.tres") and s<0:wrist.z=-.244
+		var target=base+rotation_*wrist
+		if s<0 and u.reload>0:
+			var reach=sin(PI*smoothstep(.06,.69,reload_time))
+			target=target.lerp(waist+Vector3(-.18,.023,-.15),reach)
+			target=target.lerp(base+rotation_*Vector3(-.038,-.104,-.106),sin(PI*smoothstep(.52,1.,reload_time)))
+		target=idle.lerp(target,gun_pose)
+		target=target.lerp(optics.position+head*Vector3(s*.105,-.018,.016),bino_pose)
+		target=target.lerp(scanner.position+Vector3(.085*s,-.037,0),scan_pose)
+		var palm=Quaternion(RIGHT,1.36+look*.75)
+		var amount=maxf(gun_pose,maxf(bino_pose,scan_pose))
+		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
+		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)

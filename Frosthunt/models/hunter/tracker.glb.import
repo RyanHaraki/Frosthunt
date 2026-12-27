@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://babqh1cf4fik7"
-path="res://.godot/imported/hunter.glb-395bd143c2213761a4c3a532bfe81d11.scn"
+uid="uid://bw2wed38fhfp"
+path="res://.godot/imported/tracker.glb-14717cb5492cf24df668fc77e9a807b7.scn"
 
 [deps]
 
-source_file="res://models/hunter/hunter.glb"
-dest_files=["res://.godot/imported/hunter.glb-395bd143c2213761a4c3a532bfe81d11.scn"]
+source_file="res://models/hunter/tracker.glb"
+dest_files=["res://.godot/imported/tracker.glb-14717cb5492cf24df668fc77e9a807b7.scn"]
 
 [params]
 

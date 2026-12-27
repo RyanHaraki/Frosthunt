@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ca5ecwlkhxq6a"
-path="res://.godot/imported/hunter_oil.png-55013698dbd3bcbc4fca7dcf89ba9e2a.ctex"
+uid="uid://eq0mxfr5po1q"
+path="res://.godot/imported/ranger_0.png-00c81c9831a99c053d503b90f9a546b1.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ae193ba07b6e709ea6cccebf943c7c1b"
+"md5": "94182c071402c7cb4a4b7c39e1b7266b"
 }
 
 [deps]
 
-source_file="res://models/hunter/hunter_oil.png"
-dest_files=["res://.godot/imported/hunter_oil.png-55013698dbd3bcbc4fca7dcf89ba9e2a.ctex"]
+source_file="res://models/hunter/ranger_0.png"
+dest_files=["res://.godot/imported/ranger_0.png-00c81c9831a99c053d503b90f9a546b1.ctex"]
 
 [params]
 

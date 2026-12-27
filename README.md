@@ -39,6 +39,8 @@ Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/la
 
 For multiplayer, use the same build on a trusted local network. Select **Multiplayer → Host hunt** and choose a reserve. Have each friend select **Multiplayer → Join hunt** and enter the host’s local IPv4 address. Keep the host session open until everyone finishes.
 
+The host wears Ranger’s brimmed hat. Look for Scout’s orange cap, Veteran’s blue jacket and Tracker’s green hood. Hold **Tab** to check names and scores.
+
 | Move | Observe | Hunt |
 | --- | --- | --- |
 | **WASD** Move | **7 / B** Binoculars | **1–6** Draw or stow |

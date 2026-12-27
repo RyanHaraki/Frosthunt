@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cihppqc77868j"
-path="res://.godot/imported/hunter_walnut.png-24c4c41a059d5db552ea1000ac4f1be1.ctex"
+uid="uid://dpyputjnbf5ht"
+path="res://.godot/imported/veteran_0.png-0662541ba67f79af6346b4561525b0d5.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "ffacdc831e12565758f8d3ab7b9bd557"
+"md5": "c5108c260dec95b63b3e9aa9677a0bde"
 }
 
 [deps]
 
-source_file="res://models/hunter/hunter_walnut.png"
-dest_files=["res://.godot/imported/hunter_walnut.png-24c4c41a059d5db552ea1000ac4f1be1.ctex"]
+source_file="res://models/hunter/veteran_0.png"
+dest_files=["res://.godot/imported/veteran_0.png-0662541ba67f79af6346b4561525b0d5.ctex"]
 
 [params]
 

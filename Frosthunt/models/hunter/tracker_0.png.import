@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b3unkugdy17vy"
-path="res://.godot/imported/hunter_canvas.png-959f9e59000aef2d4a77160c036ec28e.ctex"
+uid="uid://drlku1g3vfyi7"
+path="res://.godot/imported/tracker_0.png-8ad56fba559b08cc1e9b32f5782c5cb2.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "7145e04044f69b56c132388d8555f581"
+"md5": "dbd6b6d834a589916a575bb5f60b4618"
 }
 
 [deps]
 
-source_file="res://models/hunter/hunter_canvas.png"
-dest_files=["res://.godot/imported/hunter_canvas.png-959f9e59000aef2d4a77160c036ec28e.ctex"]
+source_file="res://models/hunter/tracker_0.png"
+dest_files=["res://.godot/imported/tracker_0.png-8ad56fba559b08cc1e9b32f5782c5cb2.ctex"]
 
 [params]
 

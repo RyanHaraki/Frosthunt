@@ -20,6 +20,27 @@ var players={}
 var pack=[]
 var models=[]
 var others={}
+const HUNTER=preload("res://scripts/hunters/hunter.gd")
+
+func free_outfit():
+	for i in HUNTER.MODELS.size():
+		if players.values().all(func(u):return u.outfit!=i):return i
+	return -1
+
+# Reuse the existing equipment word so four players still fit in a single snapshot.
+# 8 bits of loadout, two for outfit, two action flags, ten for pitch.
+func equipment_word(u):
+	var angle=roundi((clampf(u.get("pitch",0.),-1.38,1.38)+1.38)*1023./2.76)
+	return (u.gear+3*u.slot)|(u.outfit<<8)|(int(u.get("aiming",false))<<10)|(int(u.get("scanning",false))<<11)|(angle<<12)
+
+func unpack_equipment(u,word:int):
+	u.gear=(word&255)%3
+	u.slot=floori((word&255)/3.)
+	u.outfit=(word>>8)&3
+	u.aiming=bool(word&1024)
+	u.scanning=bool(word&2048)
+	u.pitch=(word>>12)*2.76/1023.-1.38
+
 var pos=Vector3.ZERO
 var yaw=0.
 var pitch=0.
@@ -770,7 +791,10 @@ func start(mode,index=0):
 	begin()
 func connected(id):
 	if multiplayer.is_server():
-		players[id]={p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
+		if players.has(id):return
+		var outfit=free_outfit()
+		if outfit<0:return
+		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
 			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
@@ -1645,6 +1669,7 @@ func cue(key,p,id,index=0,rounds=0):
 		play_clip(key,p,own,-8,randf_range(.84,1.03))
 		return
 	var w=weapons[index]
+	if key in ["shot","charged"] and others.has(id):others[id].recoil=1.
 	if key=="charged":w=w.charge_profile
 	if w.energy_bolt and key in ["shot","charged"]:
 		if own and index==slot and emitter:emitter.discharge(key=="charged")
@@ -1696,7 +1721,7 @@ func cue(key,p,id,index=0,rounds=0):
 			bolt_timer=w.interval
 			rack=w.eject_brass
 @rpc("any_peer","unreliable_ordered")
-func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int):
+func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool):
 	var id=multiplayer.get_remote_sender_id()
 	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
@@ -1706,6 +1731,8 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int):
 	u.p=valley.hunter_move(before,before.move_toward(p,clamp((now-u.stamp)*.009,.27,2.)))
 	u.stamp=now
 	u.a=a
+	u.aiming=aiming
+	u.scanning=scanning
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
@@ -1716,7 +1743,8 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 	players={}
 	var j=0
 	for id in ids:
-		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>0,gear=int(data[j+11])%3,slot=int(data[j+11]/3.)}
+		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>0}
+		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
 	for d in pack:
 		d.p=Vector3(data[j],data[j+1],data[j+2])
@@ -2435,7 +2463,7 @@ func server(dt):
 	if tick%3==0 and players.size()>1:
 		var data=PackedFloat32Array()
 		for u in players.values():
-			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low),u.gear+3*u.slot]))
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low),equipment_word(u)]))
 		for d in pack:
 			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
@@ -2518,17 +2546,17 @@ func animate(dt):
 		if id==multiplayer.get_unique_id():continue
 		var u=players[id]
 		if not others.has(id):
-			var n=preload("res://models/hunter/hunter.glb").instantiate()
+			var n=HUNTER.new()
 			add_child(n)
 			n.position=u.p
+			n.setup(u.outfit)
 			others[id]=n
 		var other=others[id]
 		var speed=other.position.distance_to(u.p)
 		if speed>3.:other.position=u.p
 		other.position=other.position.lerp(u.p,min(1.,dt*19))
 		other.rotation.y=u.a
-		other.scale.y=.68 if u.low else 1.
-		other.visible=u.hp>0
+
 		var peer_profile=weapons[u.slot]
 		if other.get_meta("slot",-1)!=u.slot:
 			var old=other.get_node_or_null("Held")
@@ -2545,15 +2573,12 @@ func animate(dt):
 				prop.name="Held"
 				other.add_child(prop)
 			other.set_meta("slot",u.slot)
-		other.get_node("Longarm").visible=u.gear==1 and not peer_profile.world_model
-		if peer_profile.world_model:other.get_node("Held").visible=u.gear==1
+			other.gun_pose=0.
+			other.recoil=0.
+		other.step_pose(dt,u,peer_profile,valley)
 		if peer_profile.energy_bolt and peer_profile.world_model:
 			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
 			other.get_node("Held/Flux").advance(dt,level)
-		other.get_node("Optics").visible=u.gear==2
-		var stride=sin(elapsed*10.)*min(.57,speed*1.9)
-		other.get_node("LegL").rotation.x=stride
-		other.get_node("LegR").rotation.x=-stride
 	if playing and tick%3==0:
 		var tracks=PackedVector2Array()
 		for u in players.values():
@@ -2640,11 +2665,13 @@ func _physics_process(dt):
 		u.p=pos
 		u.a=yaw
 		u.pitch=pitch
+		u.aiming=can_aim
+		u.scanning=scanner.lift>.25
 		u.low=low
 		u.noise=noise
 		check_debris(id,u,from_p)
 		server(dt)
-	elif tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch)
+	elif tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
@@ -2718,7 +2745,7 @@ func _physics_process(dt):
 	debris.refresh(pos)
 	overlay.queue_redraw()
 	if players.size()>1 and Input.is_key_pressed(KEY_TAB):
-		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [("You" if pid==id else ("Host" if pid==1 else "Hunter "+str(pid).right(4))),players[pid].score])))
+		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [(HUNTER.NAMES[players[pid].outfit]+(" (you)" if pid==id else (" (host)" if pid==1 else ""))),players[pid].score])))
 	if u.reload<=0 and gear==1 and u.ammo==0:hud.text+="      R   RELOAD"
 	hud.visible=not hud.text.is_empty() and not overlay.opened
 	hud_bg.visible=hud.visible
