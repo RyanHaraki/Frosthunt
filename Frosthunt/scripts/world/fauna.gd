@@ -357,7 +357,8 @@ const RIPPLE=preload("res://audio/fauna/ripple.wav")
 const SPLASH=preload("res://audio/fauna/splash.wav")
 const ALARM=preload("res://audio/fauna/alarm.wav")
 const CHEW=preload("res://audio/movement/crackle.wav")
-const NORMAL=[FLUTTER,preload("res://audio/fauna/croak.wav"),RIPPLE,
+const RIBBIT=preload("res://audio/fauna/ribbit.wav")
+const NORMAL=[FLUTTER,RIBBIT,RIPPLE,
 	preload("res://audio/movement/litter1.wav"),preload("res://audio/fauna/call.wav")]
 const ALERT=[FLUTTER,SPLASH,SPLASH,ALARM,preload("res://audio/fauna/wings.wav")]
 
@@ -378,10 +379,15 @@ func cue(a,dt):
 		clip=CHEW if a.k==RUNNER else RIPPLE
 		a.call=1.37
 	elif a.k==RUNNER:a.call=.65/a.pace
+	elif a.k==FROG:
+		if a.get("last_ribbit",false) and a.rng.randf()<.3:
+			clip=preload("res://audio/fauna/croak.wav")
+		a.last_ribbit=clip==RIBBIT
 	if a.k==FROG and land and land.h(a.node.position.x,a.node.position.z)>20.18:
 		if fast:clip=preload("res://audio/movement/grass2.wav")
 		elif a.state==FEED:clip=preload("res://audio/movement/twig0.wav")
 	s.stream=clip
 	s.pitch_scale=a.rng.randf_range(.92,1.08)*(1.45 if a.k==SKIMMER or clip==CHEW or clip==NORMAL[RUNNER] else 1.)
 	s.volume_db=[-23.,-13.,-22.,-17.,-12.][a.k]+(4. if fast else 0.)
+	if clip==RIBBIT:s.volume_db+=4.
 	if DisplayServer.get_name()!="headless" and s.is_inside_tree():s.play()

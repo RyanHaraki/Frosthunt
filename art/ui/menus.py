@@ -55,6 +55,9 @@ def plate(n,word):
   for x,y,r in [(77,59,7),(111,59,7),(94,51,10)]:
    d.ellipse((x-r,y-r,x+r,y+r),outline=c,width=3)
    d.arc((x-r-5,y+r+4,x+r+5,y+r+28),180,360,fill=c,width=4)
+ elif n=="hunt_again":
+  d.arc((70,42,118,90),-48,252,fill=c,width=6)
+  d.polygon([(80,35),(98,44),(81,55)],fill=c)
  elif n=="resume":
   d.polygon([(82,43),(119,66),(82,89)],fill=c)
  elif n=="main_menu":
@@ -70,5 +73,5 @@ def plate(n,word):
  art.alpha_composite(text,(172,(132-text.height)//2))
  art.resize((390,66),Image.Resampling.LANCZOS).save(out/(n+'.png'))
 
-for key in ["multiplayer","resume","main_menu","back","connect"]:
+for key in ["multiplayer","resume","main_menu","back","connect","hunt_again"]:
  plate(key,key.replace("_"," ").upper())

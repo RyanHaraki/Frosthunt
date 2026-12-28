@@ -262,6 +262,7 @@ var hunt_mode=0
 var network_menu=Control.new()
 var pause_menu=preload("res://scripts/ui/pause_menu.gd").new()
 var death_menu=ColorRect.new()
+var again_button:TextureButton
 var death_title:Label
 var death_score:Label
 var death_hint:Label
@@ -446,13 +447,14 @@ func lobby():
 	death_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	death_menu.color=Color("08090288")
 	death_menu.hide()
-	death_title=label(death_menu,"",0,233,36,Color("fff0c9"))
-	death_score=label(death_menu,"",0,290,20,AMBER)
-	death_hint=label(death_menu,"",0,438,16,Color("e6cfaa"))
+	death_title=label(death_menu,"",0,194,36,Color("fff0c9"))
+	death_score=label(death_menu,"",0,251,20,AMBER)
+	death_hint=label(death_menu,"",0,477,16,Color("e6cfaa"))
 	for line in [death_title,death_score,death_hint]:
 		line.size.x=1280
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	command(death_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,355,leave)
+	again_button=command(death_menu,preload("res://textures/ui/hunt_again.png"),"Hunt again",445,316,hunt_again)
+	command(death_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,394,leave)
 	add_child(rim)
 	rim.position=valley.ground(1.,11.)+UP*3.4
 	rim.light_color=Color("ffc989")
@@ -651,7 +653,7 @@ func _ready():
 	if DisplayServer.get_name()!="headless":birds.play(randf_range(0.,42.))
 	multiplayer.server_relay=false
 	multiplayer.peer_connected.connect(connected)
-	multiplayer.peer_disconnected.connect(func(id):players.erase(id);route_clients.erase(id))
+	multiplayer.peer_disconnected.connect(func(id):players.erase(id);route_clients.erase(id);awaiting_replay.erase(id))
 	multiplayer.server_disconnected.connect(leave)
 	multiplayer.connection_failed.connect(func():
 		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
@@ -667,6 +669,20 @@ func _ready():
 	exam.setup(self)
 	pack[0].p=valley.floor_at(Vector3(2.28,0,11.7))
 	pack[0].a=2.025
+	if get_tree().has_meta("replay_map"):
+		var reserve=get_tree().get_meta("replay_map")
+		get_tree().remove_meta("replay_map")
+		if multiplayer.is_server():
+			# Reuse the existing peer. Only the hunt state is new.
+			start(0,reserve)
+			for peer in multiplayer.get_peers():
+				awaiting_replay[peer]=true
+				reload_hunt.rpc_id(peer)
+		else:
+			menu.hide()
+			center.text="Starting hunt…"
+			replay_ready.rpc_id(1)
+		return
 	if get_tree().has_meta("started"):return
 	get_tree().set_meta("started",true)
 	if "range" in args:start_range()
@@ -886,6 +902,27 @@ func begin():
 @rpc("any_peer","reliable")
 func depart():
 	players.erase(multiplayer.get_remote_sender_id())
+var awaiting_replay={}
+
+func hunt_again():
+	if closing or not multiplayer.is_server() or not players.has(1):return
+	if players.values().any(func(u):return u.hp>0):return
+	reload_hunt()
+
+@rpc("authority","reliable")
+func reload_hunt():
+	if closing:return
+	get_tree().set_meta("replay_map",valley.reserve)
+	closing=true
+	get_tree().paused=false
+	return_to_menu.call_deferred()
+
+@rpc("any_peer","reliable")
+func replay_ready():
+	if not multiplayer.is_server():return
+	var peer=multiplayer.get_remote_sender_id()
+	if awaiting_replay.erase(peer):connected(peer)
+
 func leave():
 	if closing:return
 	get_tree().paused=false
@@ -2978,6 +3015,7 @@ func _physics_process(dt):
 			ui.move_child(death_menu,-1)
 			death_menu.show()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		again_button.visible=multiplayer.is_server() and not survivors
 		death_title.text="YOU'RE OUT" if survivors else "HUNT OVER"
 		death_score.text="KILLS    %d" % u.score
 		death_hint.text="Q   End session for all hunters" if multiplayer.is_server() and players.size()>1 else "Q   Leave hunt"

@@ -14,6 +14,10 @@ func _process(_dt):
 			if k==2:p=Vector3(-4,19.81,-591)
 			fall_test.spawn(k,k,p)
 			var a=fall_test.animals[k]
+			if k==fall_test.FROG:
+				a.call=0.
+				fall_test.cue(a,.016)
+				if a.sound.stream!=fall_test.RIBBIT:fall_errors.append("frog call")
 			fall_test.animate(a,.016)
 			var snapshot=fall_test.snapshot(p)
 			fall_test.strike(k,Vector3.RIGHT,Vector3.UP*.02)

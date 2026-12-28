@@ -2,7 +2,7 @@
 
 Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-77.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
-A single raptor hit ends your hunt. There are no respawns. Click **Main menu** or press **Q** after a hit. If you host, this ends the session for all hunters. Start a new hunt from the menu.
+A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** or press **Q** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Five hunting reserves
 
@@ -32,7 +32,7 @@ Take the outside stairs at Research Station 01 for a view from the upper floor. 
 
 Cross the river at Observation Post 3. Head northeast to the Nursery or southeast to the marsh. A fallen tree spans a narrow channel east of the post. Look for the helicopter wreck in the southwest jungle.
 
-Skimmers, frogs, fish, small runners and gliders roam freely. Runners stop to graze and drink at shallow banks. Wildlife flees within 3 m of a hunter, 48 m of a gunshot or 6 m of a passing projectile. All distances except projectile proximity use horizontal separation. Use the same build on all computers because wildlife updates include behavior and pace. Passive animals collapse when hit. Their bodies remain for up to 90 seconds, with a limit of 16 per hunt at one time. Only Utahraptors count toward your score.
+Skimmers, frogs, fish, small runners and gliders roam freely. Listen for a two-part ribbit and an occasional deeper croak near frogs. Runners stop to graze and drink at shallow banks. Wildlife flees within 3 m of a hunter, 48 m of a gunshot or 6 m of a passing projectile. All distances except projectile proximity use horizontal separation. Use the same build on all computers because wildlife updates include behavior and pace. Passive animals collapse when hit. Their bodies remain for up to 90 seconds, with a limit of 16 per hunt at one time. Only Utahraptors count toward your score.
 
 **Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 
