@@ -263,7 +263,11 @@ func cascade_mesh(surface,label,shader,priority):
 	node.material_override=ShaderMaterial.new()
 	node.material_override.render_priority=124+priority
 	node.material_override.shader=shader
-	node.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+	if shader==preload("res://shaders/spray.gdshader"):
+		node.material_override.set_shader_parameter("atlas",preload("res://textures/terrain/mist.png"))
+		node.extra_cull_margin=9.
+	else:
+		node.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
 	add_child(node)
 
 # UV.y measures flight time. Each stream fans out and accelerates after the lip.
@@ -302,27 +306,37 @@ func cascade():
 	cascade_mesh(ribbons,"Hollow cascade",preload("res://shaders/falls.gdshader"),1)
 	var spray=SurfaceTool.new()
 	spray.begin(Mesh.PRIMITIVE_TRIANGLES)
-	spray.set_uv2(Vector2.ZERO)
-	# Offset impact clouds across the pool and the upper shelf.
-	for cloud in [Vector3(-5,9.16,-3.8),Vector3(-8,0,2),Vector3(-4,0,3.5),Vector3(.25,0,2.6)]:
-		for layer in 3:
-			var radius=3.4 if cloud.y>0 else 4.6+layer
-			var angle=sin(cloud.x+layer*2.)*.87
-			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
-				var dx=(uv.x*2.-1.)*radius
-				spray.set_uv(uv)
-				spray.add_vertex(cloud+Vector3(dx*cos(angle),(1.-uv.y)*radius*(.97-layer*.23)-.32,.32+layer*.97+dx*sin(angle)))
-	# Ballistic droplets share the spray draw call. UV2 carries phase and size.
+	# Separate lifetimes and motion, one static batch. UV2 stores the layer
+	# and phase. Vertex colour supplies independent random values per quad.
 	var random=RandomNumberGenerator.new()
 	random.seed=606
-	for i in 1250:
-		var dx=random.randf_range(-5.1,5.1)
-		var at=Vector3(-4.+dx,.05,3.52-.052*dx*dx+random.randf_range(-.62,.62))
-		var seed_uv=Vector2(random.randf(),random.randf_range(.12,1.))
-		for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
-			spray.set_uv2(seed_uv)
-			spray.set_uv(uv)
-			spray.add_vertex(at)
+	var counts=[560,49,34]
+	# Cut transparent corners off the large sprites to reduce overdraw.
+	var quad=[Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]
+	var octagon=[]
+	for i in range(1,7):
+		for j in [0,i,i+1]:
+			octagon.append(Vector2(.5,.5)+Vector2.from_angle((j+.5)*TAU/8.)*.48)
+	for layer in counts.size():
+		for i in counts[layer]:
+			var burst=floori(i/12.)
+			var upper=(burst if layer==0 else i)%8==0
+			var dx=random.randf_range(-5.1,5.1)
+			if layer==0:dx=4.83*sin(burst*2.4)+dx*.06
+			var at=Vector3(-4.+dx,.04,3.52-.052*dx*dx)
+			if upper:at=Vector3(-5.+dx*.36,9.2,-3.8)
+			at.z+=random.randf_range(-.52,.52)
+			# Droplets launch in small groups. Shuffle the other layers.
+			var phase=random.randf()
+			if layer==0:
+				phase=fmod(burst*.618+random.randf()*.09,1.)
+			spray.set_uv2(Vector2(layer,phase))
+			var seeds=Color(random.randf(),random.randf(),random.randf(),random.randf())
+			if layer==0:seeds.r=fmod(burst*.378,1.)
+			spray.set_color(seeds)
+			for uv in (quad if layer==0 else octagon):
+				spray.set_uv(uv)
+				spray.add_vertex(at)
 	cascade_mesh(spray,"Hollow spray",preload("res://shaders/spray.gdshader"),2)
 	var leaves=[]
 	for i in 72:

@@ -1,6 +1,6 @@
-# Frosthunt 73 · The Hollow
+# Frosthunt 74 · The Hollow
 
-Use this build on all four computers. Open Frosthunt-73.app on Mac or Frosthunt-73.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-74.app on Mac or Frosthunt-74.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -22,7 +22,7 @@ Start at the lab screen beside the broken egg. Check the flight log at Observati
 
 Look for the egg under the lab lamp at Research Station 01. Climb to the telescope at Observation Post 3. Cross the flooded sump on the catwalk at Pumping Station 02. Check the open cage inside the helicopter.
 
-Walk through the hollow trunk at the Ancients. Look for drifting mist over the pool. Wade behind the lower waterfall at the Hollow. Follow the east bank to the survey camp. Look for tag MB-417 among the broken eggs at the Nursery. Follow the ribs to the skull at the Boneyard. The equipment and tags are scenery.
+Walk through the hollow trunk at the Ancients. Watch the spray at the base of the falls. Look for low mist spreading over the pool and thin wisps rising into the shade. Wade behind the lower waterfall at the Hollow. Follow the east bank to the survey camp. Look for tag MB-417 among the broken eggs at the Nursery. Follow the ribs to the skull at the Boneyard. The equipment and tags are scenery.
 
 Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. The line connects each name to its exact position. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
 
