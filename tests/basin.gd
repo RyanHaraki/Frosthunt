@@ -18,6 +18,9 @@ func _process(_dt):
 			if not mat or not mat.albedo_texture:errors.append(["atlas missing",title])
 		var pin=overlay.uv(site.position)
 		if not overlay.MAP.has_point(pin) or not site.mesh:errors.append(["missing landmark",title])
+	# A walk into the trunk or rock must resolve outside its footprint.
+	for at in [Vector3(-474,78,-502),Vector3(-621,28,510),Vector3(10,20.64,-601)]:
+		if valley.walk(at,true).distance_to(at)<.7:errors.append(["scenery collision",at])
 	var pump=valley.district.get_node("Pumping Station")
 	var centre=pump.to_global(pump.get_aabb().get_center())
 	for eye in [Vector3(-26,22.32,520),Vector3(36,22.32,516)]:

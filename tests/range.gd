@@ -4,6 +4,23 @@ func _process(_dt):
 	range_checked=true
 	var errors=[]
 	var u=players[1]
+	var jump_key=InputEventKey.new()
+	jump_key.pressed=true
+	jump_key.keycode=KEY_SPACE
+	if practice.handle(jump_key):errors.append("range intercepted jump")
+	hunt_input(jump_key)
+	for j in 18:jump_tick(u,pos,1./60.)
+	if absf(u.lift-.72)>.01:errors.append("jump peak")
+	hunt_input(jump_key)
+	if absf(u.lift-.72)>.01:errors.append("double jump")
+	for j in 22:jump_tick(u,pos,1./60.)
+	if u.lift!=0. or u.has("rise"):errors.append("landing")
+	jump_key.echo=true
+	hunt_input(jump_key)
+	if u.has("rise"):errors.append("held jump")
+	jump_key.echo=false
+	jump_key.keycode=KEY_G
+	if not practice.handle(jump_key):errors.append("range reset")
 	for i in practice.DISTANCES.size():
 		practice.lane=i
 		practice.spawn()

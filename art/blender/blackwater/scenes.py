@@ -1,9 +1,4 @@
 """Local set dressing. Called before each site is baked by build.py."""
-def record(x,y,z,n,w=.7):
-    box(x,y,z,w+.07,w+.07,.084,IRON,front=n+32)
-    for s in signs:
-        for t in signs:rod((x+s*w*.5,y+t*w*.5,z+.04),(x+s*w*.5,y+t*w*.5,z+.062),.016,TIN,5)
-
 def lantern(x,y,z):
     rod((x,y,z),(x,y+.07,z),.15,IRON)
     rod((x,y+.07,z),(x,y+.34,z),.12,LAMP)
@@ -31,13 +26,49 @@ def fence(x,y,z,w,h):
             b=min(h,w-i*.2)
             if b>a:rod((x+s*(i*.2+a-w*.5),y+a,z),(x+s*(i*.2+b-w*.5),y+b,z),.012,TIN,4)
 
+def terminal(x,base,z,index):
+    # A stepped CRT case, recessed phosphor screen and lower control strip.
+    box(x,base+.038,z,.53,.076,.44,IRON)
+    y=base+.37
+    box(x,y-.022,z-.062,.66,.524,.45,GREEN)
+    front=z+.16
+    box(x,y-.022,front,.748,.54,.055,IRON)
+    panel((x,y,front+.029),X*.616,Y*.417,32+index)
+    for side in signs:
+        box(x+side*.337,y,front+.049,.064,.422,.071,GREEN)
+    box(x,y+.237,front+.049,.74,.058,.071,GREEN)
+    box(x,y-.25,front+.049,.74,.086,.071,GREEN)
+    for i in range(3):
+        rod((x+.125+i*.061,y-.248,front+.08),(x+.125+i*.061,y-.248,front+.099),.017,TIN,8)
+    box(x-.29,y-.25,front+.087,.032,.012,.007,LAMP)
+    for i in range(6):box(x,y+.242,z-.189+i*.043,.39,.006,.017,IRON)
+
+def field_glasses(x,base,z):
+    y=base+.072
+    for side in signs:
+        a=x+.086*side
+        def barrel(lo,hi,r,t,end=None,caps=True):
+            rod((a,y,z+lo),(a,y,z+hi),r,t,12,end,caps)
+        barrel(-.166,-.124,.041,IRON)
+        barrel(-.124,-.096,.037,TIN)
+        barrel(-.096,.052,.055,GREEN,.072)
+        barrel(.052,.086,.072,IRON)
+        barrel(.086,.097,.071,TIN)
+        barrel(.097,.129,.072,IRON,caps=False)
+        barrel(.096,.129,.058,IRON,caps=False)
+        # Front annulus around a recessed objective.
+        for i in range(12):
+            def ring(j,r):return (a+r*cos(j*tau/12),y+r*sin(j*tau/12),z+.129)
+            face([ring(i,.058),ring(i,.072),ring(i+1,.072),ring(i+1,.058)],IRON)
+        barrel(.098,.101,.058,45)
+        for j in range(5):barrel(-.092+j*.014,-.086+j*.014,.061+j*.0016,IRON)
+    box(x,y,z-.01,.17,.037,.107,IRON)
+    rod((x,y,z-.1),(x,y,z+.046),.018,TIN,10)
+    rod((x,y+.015,z-.066),(x,y+.015,z-.016),.036,IRON,12)
+
 def dress():
     if key=='Station':
         # A snapped restraint, a dropped tray and an open incubator.
-        record(-4.55,1.31,1.217,0,.6)
-        record(-3.91,1.63,-2.575,11,.76)
-        record(-1, -2.37,-21.317,9,.91)
-        record(5.7,5.02,-2.77,1,.82)
         for x in [-4,-1.6]:
             box(x,.82,4.52,.17,.65,.055,TARP)
             box(x,.52,4.53,.23,.16,.074,TIN)
@@ -66,24 +97,27 @@ def dress():
             if j in (0,1,3,4):crate(x,top,10.8+1.27*(j//4),.81)
         lantern(-6.36,.97,1.14)
     elif key=='Post':
-        # Unanswered radio, coiled lead, logbooks, binoculars, signal mast.
-        record(1.62,7.275,-2.64,3,.54)
-        box(1.62,7.22,-2.85,.65,.5,.38,GREEN)
+        terminal(1.57,6.97,-2.69,3)
+        field_glasses(.31,6.975,-2.47)
+        # Radio chassis, side cradle and an insulated lead with both ends attached.
+        box(2.51,7.19,-2.59,.62,.44,.51,GREEN,front=RADIO)
+        box(2.14,7.17,-2.47,.14,.13,.21,IRON)
+        box(2.125,7.18,-2.37,.105,.26,.096,TARP)
+        for y in [7.08,7.29]:
+            box(2.125,y,-2.327,.127,.088,.13,IRON)
+        for j in range(4):
+            box(2.125,7.26+j*.018,-2.259,.093,.009,.009,TIN)
+        path([(2.125,7.05,-2.34),(2.125,7.025,-2.15),(2.14,6.91,-2.105),
+              (2.18,6.77,-2.088),(2.24,6.73,-2.08),(2.31,6.77,-2.088),
+              (2.36,6.91,-2.105),(2.36,7.025,-2.15),(2.36,7.057,-2.35)],.012,IRON,6)
         for j in range(4):
             box(-.39+.118*j,7.19,-2.75,.106,.44-.02*(j%2),.35,DUFF if j%2 else TARP)
-        for side in signs:
-            rod((.27+side*.1,7.065,-2.31),(.29+side*.1,7.065,-2.57),.09,IRON,8,.056)
-        box(.28,7.07,-2.44,.24,.057,.054,TIN)
-        path([(2.35+.029*sin(j*2),7.19-j*.022,-2.14+.03*cos(j*2)) for j in range(34)],.013,RUST,4)
-        record(-2.72,7.78,-3.375,13,.72)
         for h in [10,10.49,10.98]:rod((.88,h,0),(3.12,h,0),.044,TIN)
         for s in signs:
             rod((2,12,0),(3*s,9.18,2.81),.022,IRON,4)
         for j in range(9):box(-3.15+j*.79,8.76,4.16,.73,.18,.55,GOLD)
     elif key=='Pump':
         # The screen was taken off the inlet and leaned against the shed.
-        record(-5.45,1.57,-6.221,2,.98)
-        record(4.35,1.62,-5.19,10,.73)
         fence(4.6,0,3.2,2.63,2.0)
         solid((4.6,1,3.2),(2.66,2,.13))
         for j in range(6):
@@ -109,9 +143,6 @@ def dress():
             for j in range(7):
                 x=-1.75+j*.54
                 box(x,.034,s*1.18,.48,.021,.19,STRIPE)
-        record(1.16,.74,-1.014,4,.67)
-        record(-1.41,1.96,-1.215,12,.51)
-        rod((-1.45,2.255,-1.22),(-1.45,3.19,-1.04),.05,IRON)
         for j in range(3):
             path([(-.4+j*.38,3.26,1),(-.27+j*.38,2.48,1.13),(-.38+j*.38,2.15+j*.18,1.24)],.034,TARP,4)
             box(-.38+j*.38,2.15+j*.18,1.24,.115,.124,.069,TIN)
@@ -122,8 +153,6 @@ def dress():
     elif key=='Grove':
         for z in [3.24,3.67]:
             rod((2.57,1.55,z),(3.23,1.55,z),.084,TARP)
-        record(2.21,1.17,3.72,5,.51)
-        box(2.36,1.24,3.52,.57,.53,.33,IRON)
         for i in range(19):
             z=9.85-i*.89
             x=-2.4+.22*sin(i*.73)
@@ -137,8 +166,6 @@ def dress():
         for j in range(4):
             rod((-2.88,.92,6+j*.23),(-2.43,2.23,6.6+j*.23),.045,CLAY,5)
     elif key=='Hollow':
-        box(22.39,1.94,7.11,.71,.66,.31,IRON)
-        record(22.39,1.94,7.29,6,.61)
         lantern(20.72,1.61,7.4)
         egg((22.93,1.84,7.41),.24,.23,True)
         light(14,2.9,11,8,2.3)
@@ -146,7 +173,6 @@ def dress():
         box(-19,13,-8,6.4,6.6,5,WALL,True)
         box(-19,16.38,-8,6.96,.28,5.7,IRON)
         box(-19,14.7,-5.41,6.44,.41,.21,GOLD)
-        record(-19,14.94,-5.24,14,1.85)
         for x in [-21,-17]:
             box(x,15.43,-5.29,1.46,.68,.2,GLASS)
             rod((x,16.5,-8),(x,19+rng.random(),-8),.052,IRON)
@@ -167,19 +193,18 @@ def dress():
             rod((x,5,-12),(x+1.22,3,-10.6),.083,GOLD)
         fence(-6,4,-12,6,2)
         for j in range(6):cord(-8.7+j*.94,5.94,-11.89,rand(1.6,3.4))
-        record(5.62,1.44,-7.06,7,.82)
-        box(5.62,1.41,-7.25,.94,.88,.31,GREEN)
         lantern(3.6,.97,-7.03)
-        path([(2.68,.05,1.83),(3.4,.06,1.4),(3.16,.06,-2),(4,.09,-3.84),(5.7,.06,-5.51),(5.73,.09,-6.51),(5.73,1.33,-7.01)],.035,GOLD,5)
+        path([(2.68,.05,1.83),(3.4,.06,1.4),(3.16,.06,-2),(4,.09,-3.84),(5.7,.06,-5.51),(5.73,.04,-6.51),(6.21,.04,-6.56)],.035,GOLD,5)
         for x,z in [(-9,4),(10,1),(-6,-5)]:
             rod((x+2.9,0,z),(x+2.9,1.44,z),.044,IRON)
             panel((x+3.14,1.27,z),X*.49,Y*.29,GOLD)
     elif key=='Bones':
-        record(-8.1,1.37,8.33,8,.72)
-        box(-8.1,1.33,8.15,.8,.72,.33,WOOD)
+        box(12.48,.947,4.47,.58,.054,.54,TARP,angle=.13,top=40)
+        for i in range(10):box(11.31+i*.074,.934,4.23,.074,.028,.105,IRON if i%2 else WALL)
+        box(11.59,.941,4.55,.49,.042,.048,GOLD)
+        box(11.85,.946,4.55,.12,.056,.074,IRON)
+        box(11.96,.947,4.55,.12,.052,.078,TARP)
         lantern(-10.51,.97,8.46)
-        record(12.89,1.41,4.38,15,.61)
-        rod((12.89,.91,4.26),(12.89,1.7,4.26),.047,WOOD)
         # Field grid, lowered sample trays, survey level and string line.
         for j in range(4):
             for z in [4.31,5.83]:

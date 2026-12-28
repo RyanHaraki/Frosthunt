@@ -143,7 +143,7 @@ func install_sites():
 		mat.emission_enabled=true
 		mat.emission_texture=mat.albedo_texture
 		mat.emission=Color.WHITE
-		mat.emission_energy_multiplier=.39 if key_name=="records" else .21 if key_name=="details" else .095
+		mat.emission_energy_multiplier=.21 if key_name=="details" else .095
 		mat.metallic_specular=0.
 		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -272,12 +272,7 @@ func cascade():
 			last=row
 	var falls=MeshInstance3D.new()
 	falls.name="Hollow cascade"
-	for center in [-8.,-5.,-2.,3.4]:
-		for layer in 2:
-			var radius=2.9 if center<0 else 1.92
-			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
-				ribbons.set_uv(uv+Vector2(2.,0.))
-				ribbons.add_vertex(Vector3(center+(uv.x-.5)*radius*2.,(1.-uv.y)*(2.6-layer*.58)-.14,.34+layer*.62+uv.y*.54))
+	ribbons.index()
 	falls.mesh=ribbons.commit()
 	falls.position=Vector3(0,20,-606)
 	falls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -286,6 +281,26 @@ func cascade():
 	falls.material_override.shader=preload("res://shaders/falls.gdshader")
 	falls.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
 	add_child(falls)
+	var spray=SurfaceTool.new()
+	spray.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for center in [-7.,-3.,3.4]:
+		for layer in 3:
+			var radius=4.8 if center<0 else 3.6
+			var angle=(layer-1)*.62
+			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+				var dx=(uv.x*2.-1.)*radius
+				spray.set_uv(uv)
+				spray.add_vertex(Vector3(center+dx*cos(angle),(1.-uv.y)*(4.2-layer*.69)-.23,1.6+layer*.82+dx*sin(angle)))
+	var plumes=MeshInstance3D.new()
+	plumes.mesh=spray.commit()
+	plumes.position=falls.position
+	plumes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plumes.visibility_range_end=190.
+	plumes.material_override=ShaderMaterial.new()
+	plumes.material_override.render_priority=2
+	plumes.material_override.shader=preload("res://shaders/spray.gdshader")
+	plumes.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+	add_child(plumes)
 
 # One deterministic batch per plant type per streamed tile.
 func decorate(node,q):
@@ -384,26 +399,23 @@ func skirt(x,z,radius,amount,margin):
 		leaves.append(Transform3D(Basis(UP,i*2.2).scaled(Vector3.ONE*rng.randf_range(.71,1.76)),p))
 	land.scatter(self,land.grove.meshes[5],leaves,104.)
 
-func rainforest(title,points):
+func rainforest(points):
 	# Keep the roots, trees and canopy of each clearing in local batches.
-	site(title,points[0].x,0,points[0].y)
 	var timber=[]
 	for a in points:
 		var p=land.ground(a.x,a.y)
 		var scale_=rng.randf_range(1.69,2.48)
 		var frame=Transform3D(Basis(UP,a.x).scaled(Vector3.ONE*scale_),p)
 		timber.append(frame)
-		solid(p-origin+UP*7,Vector3(1.28,15,1.28))
-		for j in 7:
-			var axis=EAST.rotated(UP,j*.9)
-			beam(p-origin+UP*3.,p-origin+axis*2.-UP*.35,.33,"503e2c")
+		var width=scale_*.89
+		solid(p-origin+UP*7,Vector3(width,15,width))
 	land.scatter(self,land.grove.meshes[0],timber,0.)
 	land.scatter(self,land.grove.meshes[3],timber,0.)
 
 func ruins():
-	rainforest("Station roots",[Vector2(-586,-43),Vector2(-555,-34),Vector2(-582,-32),Vector2(-555,-61),Vector2(-586,-57)])
-	rainforest("Wreck roots",[Vector2(-645,504),Vector2(-621,510)])
-	rainforest("Nursery roots",[Vector2(639,-453),Vector2(606,-457)])
+	rainforest([Vector2(-586,-43),Vector2(-555,-34),Vector2(-582,-32),Vector2(-555,-61),Vector2(-586,-57)])
+	rainforest([Vector2(-645,504),Vector2(-621,510)])
+	rainforest([Vector2(639,-453),Vector2(606,-457)])
 	site("Vines",-570,60,-55)
 	overgrowth(Vector3(0,6.78,7.55),10.,23)
 	overgrowth(Vector3(-5,3.48,7.5),4.6,11)

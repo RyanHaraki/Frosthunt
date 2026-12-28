@@ -1,24 +1,21 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled;
 uniform sampler2D noise_tex : repeat_enable,filter_linear_mipmap;
-varying float stream;
-void vertex(){stream=VERTEX.x;}
+varying vec3 local;
+void vertex(){local=VERTEX;}
 void fragment(){
- float y=UV.y;
- float flow=sqrt(y+.04)*1.8-TIME*.93;
- vec2 p=vec2(stream*.38,flow);
- float foam=texture(noise_tex,p*vec2(.84,2.1)).r;
- float veil=texture(noise_tex,p*vec2(1.8,.69)+foam*.044).g;
- float threads=texture(noise_tex,p*vec2(4.6,.84)+veil*.071).r;
- float fade=smoothstep(0.,.16,min(UV.x,1.-UV.x)+.13*(foam-.54));
- float white=clamp(.29*foam+.53*veil+.42*threads+smoothstep(.64,.96,y)*.24,0.,1.);
- ALBEDO=mix(vec3(.044,.138,.139),vec3(.84,.94,.91),white*white);
- ALPHA=fade*(.78+.22*smoothstep(.15,.48,veil+.21*threads));
- if(UV.x>1.){
-   vec2 uv=UV-vec2(2.,0.);
-   float plume=texture(noise_tex,vec2(stream*.21,y*.43+TIME*.35)).r;
-   float scatter=1.-smoothstep(.12,1.,length(vec2(uv.x*2.-1.,1.-y))+.23-.52*plume);
-   ALBEDO=vec3(.64,.81,.8);
-   ALPHA=scatter*(.25+.53*plume);
- }
+ float t=TIME;
+ float fall=sqrt(.08+max(0.,13.8-local.y)*.08);
+ vec2 p=vec2(local.x*.19,fall*2.-t*.86);
+ float cells=texture(noise_tex,p*vec2(1.1,2.2)).r;
+ float surge=texture(noise_tex,p*vec2(.83,1.1)+vec2(.13,t*.17)).g;
+ vec2 curl=vec2(cells-.5,surge-.5);
+ float veil=texture(noise_tex,p*vec2(4.,1.7)+curl*.31).g;
+ float foam=texture(noise_tex,p*vec2(7.5,5.)+curl*.73).r;
+ float lace=texture(noise_tex,p*vec2(13.,3.6)+curl*.47).g;
+ float edge=min(UV.x,1.-UV.x);
+ if(edge<(.46-veil)*.23+.012)discard;
+ float air=1.-smoothstep(0.,12.,local.y);
+ float white=smoothstep(.21,.83,cells*.23+surge*.21+veil*.26+foam*.19+lace*.11+.17*air);
+ ALBEDO=mix(vec3(.045,.15,.16),vec3(.81,.91,.9),white);
 }

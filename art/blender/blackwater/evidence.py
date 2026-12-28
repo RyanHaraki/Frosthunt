@@ -1,49 +1,44 @@
-"""Typeset original in-world field records. Run with Pillow on macOS."""
+"""Original CRT displays, coated optics and field notebook for Blackwater."""
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
-import random
-rng=random.Random(417)
+import math
 out=Path(__file__).resolve().parents[3]/'Frosthunt/models/blackwater'
 atlas=Image.new('RGB',(2048,2048))
-records=[
- ('LAB   /   01','MB-417','EGGS   06','HATCHED   01','Seal failed. Hold flight.'),
- ('OPERATIONS','RELEASE','09:12    HOLD DENIED','TRANSFER ALL SIX','Flight leaves at ten.'),
- ('WATER   /   02','BYPASS','INTAKE BLOCKED','GRILLE REMOVED','Leave open until Monday.'),
- ('WATCH   /   03','MAYDAY','10:17   ROTOR STRIKE','SW OF THE RIVER','Something in the cabin.'),
- ('FLIGHT   /   09','MB-417','LIVE CARGO','KEEP UPRIGHT','06   /   SEALED'),
- ('CAMERA   /   14','23:08','PASSAGE   NORTH','COUNT   01','MB-417   /   SIGNAL'),
- ('SURVEY   /   05','SHELL','FOUND IN INTAKE','SAMPLE   C-7','Two different sizes.'),
- ('NEST   /   04','08 + 03','EIGHT INTACT','THREE OPEN','We only shipped six.'),
- ('DIG   /   11','FRESH','SCORE MARKS','DEPTH    18 mm','These were clean at dusk.'),
- ('MEDICAL   /   01','COLD','BELOW   4 C','POWER ISOLATED','Do not thaw.'),
- ('PUMP   /   02','STOP','ZERO PRESSURE','LOCK OUT','Service overdue.'),
- ('STATION   /   01','EXIT','LOWER LAB','STAIRS OUTSIDE','Meridian Biosystems'),
- ('TRANSFER   /   09','AIR','CARGO RESTRAINT','INSPECT DAILY','Latch no. 2 pending.'),
- ('HIDE   /   03','NORTH','CAM 14   OFFLINE','LAST   23:08','Change battery.'),
- ('HOLLOW   /   05','05','WATER SAMPLING','LOWER INTAKE','Meridian Biosystems'),
- ('FIELD   /   11','B-17','CERVICAL RIB','GRID    E4','Meridian Biosystems')]
-for i,lines in enumerate(records):
-    dark=i in (0,3,5,9,13)
-    paper,ink,accent=('#152627','#b2e998','#85d788') if dark else ('#d6c79f','#302d22','#982f17')
+def tile(i,paper):
+    global img,d
     img=Image.new('RGB',(512,512),paper)
     d=ImageDraw.Draw(img)
-    def line(y,t,h,c):
-        f=ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial Bold.ttf',h)
-        while f.getlength(t)>414:
-            h-=1
-            f=ImageFont.truetype(f.path,h)
-        d.text((46,y),t,font=f,anchor='lt',fill=c)
-    d.rectangle((31,31,481,481),outline=ink,width=4)
-    line(49,'M  /  '+lines[0],33,ink)
-    d.line((43,98,470,98),fill=ink,width=5)
-    line(114,lines[1],108,accent)
-    for j,t in enumerate(lines[2:4]):line(241+j*52,t,42,ink)
-    line(366,lines[4],36,accent)
-    for j in range(46,466,7):d.line((j,424,j,460),fill=ink,width=rng.randrange(1,6))
-    if dark:
-        for y in range(0,512,5):d.line((0,y,511,y),fill=paper)
-    for j in range(1600):
-        x,y=rng.randrange(512),rng.randrange(512)
-        d.line((x,y,x+rng.randrange(1,6),y),fill=paper if j%7 else ink)
+def save(i):
     atlas.paste(img,(i%4*512,i//4*512))
+for i,lines in [(0,('LAB 01   08:47','MB-417','06 EGGS RECEIVED','01 HATCHED','TRANSFER ON HOLD')),
+                (3,('POST 03    CH 04','FLIGHT 09','10:12  DEPARTED','10:17  SIGNAL LOST','10:21  NO REPLY'))]:
+    tile(i,'#031514')
+    mono=ImageFont.truetype('/System/Library/Fonts/SFNSMono.ttf',39)
+    d.rectangle((48,52,464,116),fill='#8bc7a2')
+    for j,t in enumerate(lines):
+        d.text((57,[62,143,232,300,368][j]),t,font=mono,fill='#102721' if not j else '#b8fad3')
+    d.line((53,207,458,207),fill='#619678',width=3)
+    d.rectangle((56,439,86,445),fill='#8bc7a2')
+    save(i)
+tile(13,'#060e14')
+for r in range(256,0,-1):
+    k=(1-r/256)**.6
+    d.ellipse((256-r,256-r,256+r,256+r),fill=(int(4+17*k),int(11+52*k),int(19+62*k)))
+d.arc((70,59,445,434),201,305,fill='#52899d',width=16)
+d.ellipse((130,100,204,144),fill='#a3cfcd')
+d.arc((42,51,461,466),38,115,fill='#3d6687',width=12)
+save(13)
+tile(8,'#bbae8c')
+for j in range(36,480,20):
+    d.line((j,34,j,480),fill='#a59878')
+    d.line((34,j,480,j),fill='#a59878')
+for j in range(11):
+    x=85+30*j
+    h=105+115*math.sin(j*.27)
+    d.ellipse((x-10,125,x+16,150),outline='#594d36',width=3)
+    for k in range(3):d.arc((x-48,137,x+9+k*4,137+h+k*3),269,460,fill='#564931',width=2)
+d.ellipse((209,251,289,304),outline='#8d3921',width=4)
+d.line((242,299,187,389,81,389),fill='#8d3921',width=3)
+for j in range(10):d.rectangle((315+j*13,411,327+j*13,425),fill='#413c2b' if j%2 else '#dfd5aa')
+save(8)
 atlas.save(out/'records.png')

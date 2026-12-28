@@ -164,7 +164,9 @@ func step_pose(dt,u,w,land=null):
 		var stride=sin(phase)*moving
 		var lift=maxf(0.,cos(phase))*moving
 		var foot=Vector3(.148*s,.09,.054*s)+local*stride*(.336+.086*run-.117*crouch)
-		if land:
+		if u.get("lift",0.)>.01:
+			foot+=Vector3(0,.12+.05*s,.13*s)*smoothstep(0.,.45,u.lift)
+		elif land:
 			var sample=transform*foot
 			foot.y+=clampf(land.h(sample.x,sample.z)-position.y,-.16,.16)
 		foot.y+=lift*(.154+.125*run-.057*crouch)

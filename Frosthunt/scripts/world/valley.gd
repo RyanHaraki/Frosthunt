@@ -35,7 +35,7 @@ const RESERVES=[
 	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"],
 	["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"]]
 # Half width in metres, raptor count, number hunting in pairs.
-const SETTINGS={BASIN:[800.,12,4]}
+const SETTINGS={BASIN:[800.,12,0]}
 var reserve=-1
 var climates:Image
 var atlas:Texture2D

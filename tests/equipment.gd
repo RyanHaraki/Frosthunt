@@ -13,12 +13,23 @@ func _process(_dt):
 	mouse.pressed=true
 	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
 	zoom=5
+	hunt_input(mouse)
+	if zoom!=4 or preview!=-1 or overlay.inventory_until>elapsed:errors.append("wheel zoom")
+	for i in 3:hunt_input(mouse)
+	if zoom!=3 or preview!=-1:errors.append("minimum zoom")
+	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
+	for i in 7:hunt_input(mouse)
+	if zoom!=8 or preview!=-1:errors.append("maximum zoom")
+	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
 	mouse.button_mask=MOUSE_BUTTON_MASK_RIGHT
 	hunt_input(mouse)
-	if zoom!=4 or preview!=-1:errors.append("binocular zoom")
+	if zoom!=7 or preview!=-1:errors.append("right button zoom")
+	keypress.keycode=KEY_B
+	hunt_input(keypress)
+	if gear!=0:errors.append("stow binoculars")
 	mouse.button_mask=0
 	hunt_input(mouse)
-	if gear!=2 or preview!=0:errors.append("preview wrap")
+	if gear!=0 or preview!=0:errors.append("preview wrap")
 	for i in 4:hunt_input(mouse)
 	mouse.button_index=MOUSE_BUTTON_LEFT
 	hunt_input(mouse)

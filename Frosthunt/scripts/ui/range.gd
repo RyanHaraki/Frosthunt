@@ -92,6 +92,7 @@ func spawn():
 	game.trails.first=0
 	game.trails.next_update=0.
 	game.overlay.timeout=0.
+	game.reset_jump(u)
 	game.pos=LINE
 	u.p=LINE
 	game.yaw=0.
@@ -122,7 +123,7 @@ func handle(event):
 			else:
 				game.pack[0].a=facing*PI/4.
 				game.animate(0.)
-		KEY_SPACE:spawn()
+		KEY_G:spawn()
 		KEY_E:
 			var wounds=game.pack[0].wounds
 			if not wounds.is_empty():
@@ -184,6 +185,6 @@ func _draw():
 		text_at(x,155,"Aim for the torso",14,MUTE)
 	draw_line(Vector2(x,184),Vector2(1236,184),Color("706045"))
 	text_at(x,207,"← →   Distance      ↑ ↓   Rotate",14)
-	text_at(x,232,"Space   Fresh target",14)
+	text_at(x,232,"G   Fresh target",14)
 	text_at(x,257,"E   Inspect hits",14,GOLD if d.wounds else MUTE)
 	text_at(1112,257,"1–7   Gear",13,MUTE)

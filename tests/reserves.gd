@@ -13,6 +13,10 @@ func _process(_dt):
 	for i in pack.size():
 		var p=pack[i].home
 		if p.y<20.3 or not valley.accessible(p):errors.append(["spawn",i,p])
+		if valley.reserve==valley.BASIN:
+			if pack[i].partner!=-1 or valley.paired:errors.append("paired in Basin")
+			for j in i:
+				if dens[i].distance_to(dens[j])<200.:errors.append("shared den")
 		if i<valley.paired and dens[i]!=dens[i^1]:errors.append("pair")
 		if not territories.feeding[i].is_finite():errors.append("feeding")
 	if territories.roll_dens(valley)==dens:errors.append("fixed dens")

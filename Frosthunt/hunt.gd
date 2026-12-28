@@ -227,6 +227,7 @@ func update_travel(u):
 	arrive(u,landing(Vector3(w.x,0,w.y),65.))
 
 func arrive(u,at):
+	reset_jump(u)
 	u.p=at
 	u.life+=1
 	u.noise=0.
@@ -422,7 +423,7 @@ func lobby():
 	frame.add_theme_stylebox_override("panel",panel)
 	page.add_child(guide)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint","WASD / Shift"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","RMB + Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
+	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -1005,8 +1006,50 @@ func _input(event):
 	if Input.mouse_mode!=Input.MOUSE_MODE_CAPTURED:return
 	hunt_input(event)
 
+# Ground position stays on the traversable surface. The host integrates lift.
+var local_jump={}
+var landing_dip=0.
+func start_jump(state):
+	if state.has("rise"):return false
+	state.rise=4.65
+	state.lift=0.
+	return true
+
+@rpc("any_peer","reliable")
+func jump_request(life:int):
+	if not multiplayer.is_server():return
+	var u=players.get(multiplayer.get_remote_sender_id())
+	if u and u.hp>0 and u.life==life:start_jump(u)
+
+func jump_tick(state,ground,dt):
+	if not state.has("rise"):return false
+	var dy=state.rise*dt-7.5*dt*dt
+	state.rise-=15.*dt
+	var head=ground+UP*(1.77+state.lift)
+	if dy>0. and valley.district and valley.district.blocked(head,head+UP*dy):
+		state.rise=0.
+		dy=0.
+	state.lift+=dy
+	if state.lift>0. or state.rise>0.:return false
+	state.erase("rise")
+	state.lift=0.
+	return true
+
+func reset_jump(u):
+	u.erase("rise")
+	u.lift=0.
+	if u==players.get(multiplayer.get_unique_id()):
+		local_jump.clear()
+		landing_dip=0.
+
 func hunt_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
+		if event.keycode==KEY_SPACE:
+			var u=players.get(multiplayer.get_unique_id())
+			if u and u.hp>0 and tracking.reading==null:
+				var state=u if multiplayer.is_server() else local_jump
+				if start_jump(state) and not multiplayer.is_server():jump_request.rpc_id(1,u.life)
+			return
 		if event.keycode==KEY_C or (event.keycode==KEY_CTRL and not OS.has_feature("macos")):
 			crouched=not crouched
 			return
@@ -1049,7 +1092,8 @@ func hunt_input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
-			if gear==2 and (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+			if gear==2 or pending_gear==2:
+				overlay.inventory_until=0.
 				zoom=clampi(zoom-step,3,8)
 			elif gear==1 and (aim>0. or (event.button_mask & MOUSE_BUTTON_MASK_RIGHT) or Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)):
 				return
@@ -1261,7 +1305,7 @@ func fire(id,dir,reload,continuation=false):
 	cue.rpc("charged" if w!=base else "shot",u.p,id,u.slot,u.ammo)
 	if w.heat_per_shot>0.:
 		heat_sync.rpc(id,u.slot,u.p,state.heat,state.vent)
-	var src=u.p+UP*(1.04 if u.low else 1.67)
+	var src=u.p+UP*(u.get("lift",0.)+(1.04 if u.low else 1.67))
 	if wildlife:wildlife.scare(src,48.)
 	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
 	volley+=1
@@ -1773,14 +1817,14 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
-	check_debris(id,u,before)
+	if not u.has("rise"):check_debris(id,u,before)
 @rpc("authority","unreliable_ordered")
 func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 	if closing or survey.points.is_empty():return
 	players={}
 	var j=0
 	for id in ids:
-		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>0}
+		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
 		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
 	for d in pack:
@@ -2028,7 +2072,7 @@ func sense(d):
 		var aware=d.hunt.quarry and d.prey==id and d.life==u.life
 		# Another hunter cannot distract a raptor from confirmed prey.
 		if d.hunt.quarry and not aware:continue
-		var sample=senses_at(d,u.p,u.low,u.noise,aware,fleeing)
+		var sample=senses_at(d,u.p+UP*u.get("lift",0.),u.low,u.noise,aware,fleeing)
 		if sample==null:continue
 		var seen=sample[0]
 		var impact=u.get("crunch")
@@ -2473,6 +2517,8 @@ func server(dt):
 	for hunter_id in players:
 		var u=players[hunter_id]
 		update_travel(u)
+		if hunter_id!=1 and jump_tick(u,u.p,dt):
+			record_contact(u,u.p,1,[0.,18.,0.])
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
 		u.cd-=dt
 		update_actions(hunter_id,u,dt)
@@ -2503,7 +2549,7 @@ func server(dt):
 	if tick%3==0 and players.size()>1:
 		var data=PackedFloat32Array()
 		for u in players.values():
-			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low),equipment_word(u)]))
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
 		for d in pack:
 			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
@@ -2592,9 +2638,9 @@ func animate(dt):
 			n.setup(u.outfit)
 			others[id]=n
 		var other=others[id]
-		var speed=other.position.distance_to(u.p)
-		if speed>3.:other.position=u.p
-		other.position=other.position.lerp(u.p,min(1.,dt*19))
+		var feet=u.p+UP*u.get("lift",0.)
+		if other.position.distance_to(feet)>3.:other.position=feet
+		other.position=other.position.lerp(feet,min(1.,dt*19))
 		other.rotation.y=u.a
 
 		var peer_profile=weapons[u.slot]
@@ -2677,6 +2723,7 @@ func _physics_process(dt):
 		if exam.visible:close_exam()
 		sightings.dwell.clear()
 		epoch=u.life
+		local_jump.clear()
 		pos=u.p
 		valley.update_view(pos)
 		pitch=0.
@@ -2709,14 +2756,22 @@ func _physics_process(dt):
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
 	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
 	var noise=0.
+	var jumping=u if multiplayer.is_server() else local_jump
+	landing_dip=move_toward(landing_dip,0.,dt*.62)
+	if u.hp<=0:reset_jump(u)
+	if jump_tick(jumping,pos,dt):
+		landing_dip=.075
+		play_clip("foot",pos,true,-6.,.88)
+		if multiplayer.is_server():record_contact(u,pos,1,[0.,18.,0.])
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
 		var before=pos
 		pos=valley.hunter_move(pos,pos+v*dt*pace)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
 		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
+		if jumping.has("rise"):noise=0.
 		var old=step
-		step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
+		if not jumping.has("rise"):step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
 		if floor(old/PI)!=floor(step/PI):play_clip("foot",pos,true,-20 if low else (-7 if run else -11),randf_range(1.04,1.24))
 	if multiplayer.is_server():
 		var from_p=u.p
@@ -2727,7 +2782,7 @@ func _physics_process(dt):
 		u.scanning=scanner.lift>.25
 		u.low=low
 		u.noise=noise
-		check_debris(id,u,from_p)
+		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
 	elif tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25)
 	valley.update_view(pos)
@@ -2744,7 +2799,7 @@ func _physics_process(dt):
 	last_hp=u.hp
 	damage.color.a=move_toward(damage.color.a,0,dt*.91)
 	var crouch=1. if manual_crouch else smoothstep(0.,1.,tracking.blend)
-	cam.position=pos+UP*(lerpf(1.67,1.04,crouch) if u.hp>0 else .45)
+	cam.position=pos+UP*(jumping.get("lift",0.)-landing_dip+lerpf(1.67,1.04,crouch) if u.hp>0 else .45)
 	moving=move_toward(moving,v.length(),dt*5.)
 	var steady=aim>.88 and key(KEY_SHIFT)>0 and not recovering
 	breath=clamp(breath+dt*(-.24 if steady else .155),0.,1.)

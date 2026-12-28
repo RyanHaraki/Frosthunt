@@ -9,7 +9,7 @@
 
 ## Shooting Range
 
-Try all six weapons against a stationary Utahraptor. Use **← →** to set the distance from 5 to 150 m. Use **↑ ↓** to turn the target. Watch the damage and blood loss, then press **E** to inspect the shot in 3D. Press **Space** for a fresh target.
+Try all six weapons against a stationary Utahraptor. Use **← →** to set the distance from 5 to 150 m. Use **↑ ↓** to turn the target. Watch the damage and blood loss, then press **E** to inspect the shot in 3D. Press **G** for a fresh target.
 
 ## Frostpine Valley
 
@@ -24,7 +24,7 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 
 ## Five hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt here. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -54,18 +54,18 @@ The host wears Ranger’s brimmed hat. Look for Scout’s orange cap, Veteran’
 
 | Move | Observe | Hunt |
 | --- | --- | --- |
-| **WASD** Move | **7 / B** Binoculars | **1–6** Draw or stow |
+| **WASD** Move · **Space** Jump | **7 / B** Binoculars | **1–6** Draw or stow |
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
 | **C** Toggle crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
 
-Lower your sights and scroll to highlight an item. Left-click to equip it. Right-click to cancel. Hold right mouse and scroll to zoom with binoculars. Press **T** to scan every 10 seconds. On the map, pick a destination and select **Confirm**. Travel takes three seconds.
+Lower your sights and scroll to highlight an item. Left-click to equip it. Right-click to cancel. With binoculars equipped, scroll to zoom from 3× to 8×. Press **B** or **7** to put them away. Press **T** to scan every 10 seconds. On the map, pick a destination and select **Confirm**. Travel takes three seconds.
 
 ### Read a trail
 
 | Inspect a print | Find a feeding site |
 | --- | --- |
 | ![A fresh, bloodied print and a saved compass bearing](docs/screenshots/tracking/Footprint-33.png) | ![Old ribs near the lakeshore](docs/screenshots/valley/Feeding-site-33.png) |
-| Hold **E** over a print. Press **T** to save its bearing. Release **E** and follow the blue compass mark. | Check the grass around old bones. A hunting pair can return to the same feeding ground. |
+| Hold **E** over a print. Press **T** to save its bearing. Release **E** and follow the blue compass mark. | Check the grass around old bones. On larger reserves, a hunting pair can return to the same feeding ground. |
 
 ### Watch a raptor notice you
 

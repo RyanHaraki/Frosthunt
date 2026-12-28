@@ -1,12 +1,12 @@
-# Frosthunt 70 · The missing shipment
+# Frosthunt 71 · Jump and Blackwater updates
 
-Use this build on all four computers. Open Frosthunt-70.app on Mac or Frosthunt-70.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-71.app on Mac or Frosthunt-71.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
 ## Five hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt here. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -18,7 +18,7 @@ Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt
 
 ## Blackwater Basin
 
-Start at the lab screen beside the broken egg. Compare its count with the transfer order upstairs. Follow the shipment to the flight crew and the field teams. Use binoculars to read distant records. No interaction key is necessary.
+Start at the lab screen beside the broken egg. Check the flight log at Observation Post 3. Look for matching tags in the wreck and at the Nursery. Use binoculars to read distant records. No interaction key is necessary.
 
 Look for the egg under the lab lamp at Research Station 01. Climb to the telescope at Observation Post 3. Cross the flooded sump on the catwalk at Pumping Station 02. Check the open cage inside the helicopter.
 
@@ -41,7 +41,7 @@ Select **Shooting Range** from the main menu for solo practice. You start with t
 - Press **1–6** to select a weapon. Press **R** to reload.
 - Press **Left** or **Right** for a fresh target at 5, 10, 15, 25, 35, 50, 75, 100, 125 or 150 m.
 - Press **Up** or **Down** to turn the target by 45°. A living target keeps its wounds.
-- Press **Space** to reset the target and return to the centre of the firing line. Your weapon keeps its ammo and heat.
+- Press **G** to reset the target and return to the centre of the firing line. Your weapon keeps its ammo and heat.
 - Press **E** after a hit to inspect the wound, even on a living target. Bleeding pauses during inspection.
 - Drag to rotate the model. Use **Left** and **Right** to review each impact. Press **E** to return.
 - Press **Q** from the firing line to return to the menu.
@@ -97,10 +97,11 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 |---|---|
 | 1–6 | Select or stow a weapon |
 | 7 or B | Use binoculars or return to the previous equipment |
-| Mouse wheel | Lower your sights to highlight an item. Left-click within two seconds to equip it. Right-click to cancel and keep your current item. Number keys equip directly. |
-| Right mouse + wheel | Adjust binoculars from 3× to 8× |
+| Mouse wheel | Lower your sights or binoculars to highlight an item. Left-click within two seconds to equip it. Right-click to cancel and keep your current item. Number keys equip directly. |
+| Wheel with binoculars | Scroll up to zoom in and down to zoom out (3× to 8×). Press B or 7 to return to item selection. |
 | 0 | Stow all equipment |
 | WASD | Move |
+| Space | Jump once. Land before you jump again. |
 | Mouse | Look |
 | Shift | Sprint when moving without aiming |
 | C | Toggle crouch to reduce noise and visibility. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
@@ -175,7 +176,7 @@ Look for clearer prints in mud or snow when you lose a trail on rock. Running an
 
 ## Read a territory
 
-Look for old bones at feeding sites. Check nearby cover before you approach. Hunting pairs can share one feeding site. Raptors return to sheltered resting places and hunting grounds. Some also visit nearby water. Check the banks for mud prints. A disturbance can interrupt the route.
+Look for old bones at feeding sites. Check nearby cover before you approach. On larger reserves, hunting pairs can share one feeding site. Raptors return to sheltered resting places and hunting grounds. Some also visit nearby water. Check the banks for mud prints. A disturbance can interrupt the route.
 
 ## Track a wounded raptor
 
