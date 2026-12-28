@@ -22,6 +22,10 @@ var land
 func setup(world):
 	land=world
 
+# Keep each glider at its own cruising height across streaming boundaries.
+func cruise_height(id):
+	return 16.+(hash(id)%601)*.01
+
 func spawn(id,k,p):
 	var m=MODELS[k].instantiate()
 	add_child(m)
@@ -39,7 +43,7 @@ func spawn(id,k,p):
 	animals[id]={node=m,k=k,rig=rig,bones=bones,sound=sound,rng=rng,dir=dir,
 		velocity=Vector3.ZERO,target=p,yaw=0.,startle=0.,state=ROAM,timer=0.,phase=rng.randf()*TAU,
 		meal=rng.randf_range(4.,13.),thirst=rng.randf_range(2.,9.),call=rng.randf_range(.4,3.),
-		bend=0.,water=p,pace=1.}
+		bend=0.,water=p,pace=1.,cruise=cruise_height(id) if k==GLIDER else 1.04}
 
 func refresh(players):
 	var keep={}
@@ -58,7 +62,7 @@ func refresh(players):
 				if k in [RUNNER,FROG]:
 					var safe=land.walk(p)
 					if safe.distance_squared_to(p)>.01:continue
-				if k==GLIDER:p.y+=5.6
+				if k==GLIDER:p.y+=cruise_height(id)
 				elif k==SKIMMER:p.y=maxf(p.y,20.)+1.04
 				elif k==FISH:p.y=19.81
 				elif k==RUNNER:p.y+=.42
@@ -216,9 +220,16 @@ func move_animal(a,dt):
 		FROG:q.y=maxf(19.94,h)+.098+.16*maxf(0.,sin(a.phase)) if speed>0 else maxf(19.94,h)+.098
 		FISH:q.y=19.81+.055*sin(a.phase*.3)
 		SKIMMER,GLIDER:
-			var height=1.04 if k==SKIMMER else 5.6
-			var goal=maxf(h,20.)+height*(1.5 if a.state==FLEE else 1.)+.22*sin(a.phase*.23)
-			q.y=maxf(h+.4,move_toward(p.y,goal,dt*4.))
+			var surface=maxf(h,20.)
+			var minimum=h+.4
+			if k==GLIDER:
+				# Start climbing before a ridge, then coast down over the far side.
+				var ahead=q+a.dir*8.
+				minimum=surface+10.
+				surface=maxf(surface,land.h(ahead.x,ahead.z)-3.)
+			var climb=(6. if k==GLIDER else .52) if a.state==FLEE else 0.
+			var goal=surface+a.cruise+climb+.22*sin(a.phase*.23)
+			q.y=maxf(minimum,move_toward(p.y,goal,dt*4.))
 	a.velocity=(q-p)/maxf(dt,.0001)
 	m.position=q
 	m.rotation.y=lerp_angle(m.rotation.y,atan2(-a.dir.x,-a.dir.z),minf(1.,dt*(16. if a.state==FLEE else 6.)))
