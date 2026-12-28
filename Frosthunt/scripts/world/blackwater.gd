@@ -80,6 +80,7 @@ func key(p):
 	return Vector2i(floori(p.x/12.),floori(p.z/12.))
 
 func blocked(a,b):
+	if crosses_stairs(a,b):return true
 	var lo=key(a.min(b))
 	var hi=key(a.max(b))
 	for x in range(lo.x,hi.x+1):
@@ -202,6 +203,8 @@ func install_sites():
 			solid(Vector3(b[0],b[1],b[2]),Vector3(b[3],b[4],b[5]))
 		for d in item.decks:
 			decks.append([Rect2(origin.x+d[0],origin.z+d[1],d[2],d[3]).grow(.001),origin.y+d[4],d[5],d[6],d[7] if d.size()>7 else 0.])
+			if d[6] and d[5]!=0:stairs.append(decks[-1])
+			if id=="Pump" and d[1]>=4.49:pier.append(decks[-1])
 		for l in item.lights:
 			var lamp=OmniLight3D.new()
 			lamp.position=origin+Vector3(l[0],l[1],l[2])
@@ -246,6 +249,7 @@ func build(world):
 	wilderness()
 	ruins()
 	finish()
+	build_routes()
 
 
 func wilderness():
@@ -536,3 +540,79 @@ func ruins():
 	skirt(620,575,22,125,8.)
 	site("Cliff vines",0,20,-606)
 	overgrowth(Vector3(19,6,15.2),8.,14)
+
+# Intersect the actual sloping tread plane, including its thickness.
+func crosses_stairs(a,b):
+	for d in stairs:
+		if not d[0].intersects(Rect2(Vector2(a.x,a.z),Vector2(b.x-a.x,b.z-a.z)).abs().grow(.001)):continue
+		var y0=a.y-deck_height(d,Vector2(a.x,a.z))
+		var y1=b.y-deck_height(d,Vector2(b.x,b.z))
+		if minf(y0,y1)>.08 or maxf(y0,y1)<-.18:continue
+		var local=Vector3(a.x,y0,a.z)
+		var end=Vector3(b.x,y1,b.z)
+		var rect=d[0]
+		var slab=AABB(Vector3(rect.position.x,-.18,rect.position.y),Vector3(rect.size.x,.26,rect.size.y))
+		if slab.intersects_segment(local,end)!=null:return true
+	return false
+
+# The pump pier stands above shallow water. Only allow a pull-up onto
+# its open edges. Walls, railings and the sump remain solid.
+func pier_edge(a,b):
+	if absf(b.y-a.y)>1.48:return false
+	for d in pier:
+		var r=d[0]
+		if r.has_point(Vector2(a.x,a.z))!=r.has_point(Vector2(b.x,b.z)):
+			return on_deck(a if a.y>b.y else b)
+	return false
+
+var pier=[]
+var stairs=[]
+var routes=[]
+func build_routes():
+	# Two separate levels can occupy one cell. Join them only where
+	# successive steps agree in height, including both stair landings.
+	for id in ["Post","Station"]:
+		var base=get_node(SITES[id].title).position
+		var graph=AStar3D.new()
+		var grid={}
+		for z in range(-10,28):
+			for x in range(-19,20):
+				var p=base+Vector3(x*.75,0,z*.75)
+				var cell=Vector2i(x,z)
+				var levels=[land.h(p.x,p.z)]
+				for d in decks:
+					if not d[3] or not d[0].has_point(Vector2(p.x,p.z)):continue
+					var y=deck_height(d,Vector2(p.x,p.z))
+					if y>levels[0]+.26:levels.append(y)
+				grid[cell]=[]
+				for y in levels:
+					p.y=y
+					var q=land.walk(p,true)
+					if q.distance_to(p)>.26:continue
+					var index=graph.get_point_count()
+					graph.add_point(index,q)
+					grid[cell].append(index)
+					for offset in [Vector2i.LEFT,Vector2i.UP,Vector2i(-1,-1),Vector2i(1,-1)]:
+						for prev in grid.get(cell+offset,[]):
+							var other=graph.get_point_position(prev)
+							if absf(other.y-q.y)>.48:continue
+							if blocked(q+UP*.45,other+UP*.45):continue
+							if land.walk(q.lerp(other,.5),true).distance_to(q.lerp(other,.5))>.085:continue
+							graph.connect_points(index,prev)
+		routes.append([base,graph])
+
+func near_structure(a,b):
+	for pair in routes:
+		if a.distance_squared_to(pair[0])<=21.*21. and b.distance_squared_to(pair[0])<=26.*26.:return true
+	return false
+
+func pursuit_path(a,b):
+	for pair in routes:
+		var base=pair[0]
+		if a.distance_squared_to(base)>21.*21. or b.distance_squared_to(base)>26.*26.:continue
+		var g=pair[1]
+		var start=g.get_closest_point(a)
+		var end=g.get_closest_point(b)
+		if g.get_point_position(start).distance_to(a)>1.25:continue
+		return g.get_point_path(start,end)
+	return PackedVector3Array()

@@ -40,7 +40,8 @@ var reserve=-1
 var climates:Image
 var atlas:Texture2D
 static func map_image(index):
-	var folder="ui" if index==0 else RESERVES[index][3]
+	if index==0:return preload("res://textures/ui/atlas.png")
+	var folder=RESERVES[index][3]
 	return load("res://textures/"+folder+"/atlas.png")
 
 func load_ground(index):
@@ -63,11 +64,12 @@ func load_ground(index):
 	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
 	var folder="res://textures/"+RESERVES[index][3]+"/"
-	var zones=load(folder+"zones.png")
+	var zones=preload("res://textures/terrain/zones.png") if index==0 else load(folder+"zones.png")
 	climates=zones.get_image()
 	earth.set_shader_parameter("zones",zones)
 	atlas=map_image(index)
-	var im=load(folder+"altitude.png").get_image()
+	var altitude=preload("res://textures/terrain/altitude.png") if index==0 else load(folder+"altitude.png")
+	var im=altitude.get_image()
 	im.convert(Image.FORMAT_RGB8)
 	var bytes=im.get_data()
 	heights.resize(1025*1025)
@@ -698,7 +700,7 @@ func gradient(p:Vector3)->Vector2:
 	return Vector2(e-c,e-b)/CELL
 func accessible(p:Vector3)->bool:
 	return p.y<=HUNTER_CEILING and (gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p)))
-func hunter_move(origin:Vector3,destination:Vector3)->Vector3:
+func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var delta=destination-origin
 	delta.y=0.
 	if delta.length_squared()<.00000001:return origin
@@ -708,6 +710,13 @@ func hunter_move(origin:Vector3,destination:Vector3)->Vector3:
 	var p=origin
 	for j in n:
 		var q=walk(p+inc,true)
+		if district and absf(q.y-p.y)>.03 and district.pier_edge(p,q):
+			if q.y<=p.y+.22 or (jump!=null and jump.get("lift",0.)>.38):
+				if jump!=null and jump.has("rise"):
+					jump.lift=maxf(0.,jump.lift+p.y-q.y)
+					if jump.lift==0.:jump.rise=0.
+				p=q
+				continue
 		if accessible(q) and absf(q.y-p.y)<=MAX_GRADE*inc.length()+.0001:
 			p=q
 			continue

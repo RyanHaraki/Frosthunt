@@ -261,6 +261,10 @@ var reserves=Control.new()
 var hunt_mode=0
 var network_menu=Control.new()
 var pause_menu=preload("res://scripts/ui/pause_menu.gd").new()
+var death_menu=ColorRect.new()
+var death_title:Label
+var death_score:Label
+var death_hint:Label
 var join_status:Label
 var connect_button:TextureButton
 
@@ -438,6 +442,17 @@ func lobby():
 	ui.add_child(pause_menu)
 	command(pause_menu,preload("res://textures/ui/resume.png"),"Resume",445,288,pause_menu.resume)
 	command(pause_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,366,leave)
+	ui.add_child(death_menu)
+	death_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	death_menu.color=Color("08090288")
+	death_menu.hide()
+	death_title=label(death_menu,"",0,233,36,Color("fff0c9"))
+	death_score=label(death_menu,"",0,290,20,AMBER)
+	death_hint=label(death_menu,"",0,438,16,Color("e6cfaa"))
+	for line in [death_title,death_score,death_hint]:
+		line.size.x=1280
+		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	command(death_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,355,leave)
 	add_child(rim)
 	rim.position=valley.ground(1.,11.)+UP*3.4
 	rim.light_color=Color("ffc989")
@@ -557,7 +572,10 @@ func bleed(d,dt):
 	if d.hp<=0:die(d,killer,"Blood loss")
 func _ready():
 	get_tree().auto_accept_quit=true
-	menu_scene=load("res://hunt.tscn")
+	# Retain the scene across exits, including a local build replacement.
+	if not get_tree().has_meta("lobby_scene"):
+		get_tree().set_meta("lobby_scene",load("res://hunt.tscn"))
+	menu_scene=get_tree().get_meta("lobby_scene")
 	add_child(valley)
 	valley.setup()
 	add_child(trails)
@@ -1838,7 +1856,8 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	if u.hp<=0 or life!=u.life:return
 	var now=Time.get_ticks_msec()
 	var before=u.p
-	u.p=valley.hunter_move(before,before.move_toward(p,clamp((now-u.stamp)*.009,.27,2.)))
+	var flat=Vector3(p.x,before.y,p.z)
+	u.p=valley.hunter_move(before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)),u)
 	u.stamp=now
 	u.a=a
 	u.aiming=aiming
@@ -2304,6 +2323,64 @@ func think(d,dt):
 	move_raptor(d,dt)
 	if d.hp>0.:turn_head(d,dt)
 
+func raptor_step(p):
+	return valley.walk(p,true)
+
+func bite_clear(p,u):
+	var feet=u.p+UP*u.get("lift",0.)
+	if not valley.clear_line(p+UP,feet+UP):return false
+	# A head ray can clear a low wall while the body is still behind it.
+	if valley.district:
+		if absf(feet.y-p.y)>1.12:return false
+		if valley.district.blocked(p+UP*.23,feet+UP*.23):return false
+	return true
+
+func follow_structure(d,dt):
+	if d.prey==0 or d.hunt.mode=="escape" or d.stun>0 or d.cool>0 or d.lunge>0 or d.reaction>0:
+		d.erase("route")
+		return false
+	if d.mem<=0 and not d.has("route"):return false
+	# Keep ordinary hunting tactics on unobstructed ground.
+	if not d.has("route"):
+		if d.get("route_retry",0.)>elapsed:return false
+		if not valley.district.near_structure(d.p,d.goal):
+			d.route_retry=elapsed+.25
+			return false
+		if absf(d.p.y-d.goal.y)<.4 and bite_clear(d.p,{"p":d.goal}):
+			d.route_retry=elapsed+.12
+			return false
+	if d.p.distance_to(d.goal)<2.85 and bite_clear(d.p,{"p":d.goal}):
+		d.erase("route")
+		return false
+	# Use only the last seen or heard position. Finish investigating that
+	# location even when the hunter moves silently out of sight.
+	if not d.has("route") or d.route.goal.distance_to(d.goal)>1.1:
+		var path=valley.district.pursuit_path(d.p,d.goal)
+		if path.is_empty():
+			d.erase("route")
+			d.route_retry=elapsed+.32
+			return false
+		d.route={points=path,index=0,goal=d.goal,until=elapsed+9.}
+	var route=d.route
+	while route.index<route.points.size() and d.p.distance_to(route.points[route.index])<.17:
+		route.index+=1
+	if route.index>=route.points.size() or elapsed>=route.until:
+		d.erase("route")
+		return false
+	d.waypoint=route.points[route.index]
+	var diff=d.waypoint-d.p
+	diff.y=0.
+	d.steering=diff.normalized()
+	d.a=rotate_toward(d.a,atan2(-diff.x,-diff.z),dt*8.)
+	var before=d.p
+	var speed=6.8*d.mobility*smoothstep(-.18,.8,Vector3.FORWARD.rotated(UP,d.a).dot(d.steering))
+	d.p=raptor_step(before+d.steering*minf(diff.length(),dt*speed))
+	d.speed=before.distance_to(d.p)/dt
+	d.phase+=dt*gait.phase(d.speed)
+	d.avoid=0.
+	d.charge=0.
+	return true
+
 func move_raptor(d,dt):
 	d.activity=0
 	# A stopped animal has no active waypoint, even if a previous plan remains.
@@ -2345,6 +2422,7 @@ func move_raptor(d,dt):
 	if d.hunt.turn_to_sound(d,dt):return
 	if d.hunt.mode=="stalk" and (tick+d.id)%6==0:
 		d.hunt.watch(d,players,valley,tick)
+	if valley.district and follow_structure(d,dt):return
 	var tactical=d.hunt.plan(d,valley,dt)
 	rush_warning(d,tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0)
 	if d.hunt.stopped:
@@ -2355,7 +2433,7 @@ func move_raptor(d,dt):
 		var start=d.p
 		d.waypoint=d.hunt.point
 		d.steering=start.direction_to(d.waypoint)
-		d.p=valley.walk(start.move_toward(d.waypoint,tactical*dt*d.mobility))
+		d.p=raptor_step(start.move_toward(d.waypoint,tactical*dt*d.mobility))
 		d.speed=start.distance_to(d.p)/dt
 		d.phase+=dt*gait.phase(d.speed)
 		d.a=rotate_toward(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z),dt*5.)
@@ -2365,7 +2443,7 @@ func move_raptor(d,dt):
 		if d.pause9<=0 and delta9.length()>4.:d.waypoint=d.goal
 		d.a=rotate_toward(d.a,atan2(-delta9.x,-delta9.z),dt*2.45)
 		d.speed=move_toward(d.speed,2.35 if d.pause9<=0 and delta9.length()>4. else 0.,dt*9.)
-		d.p=valley.walk(d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
+		d.p=raptor_step(d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	if tactical<0 and d.mem<=0:
@@ -2435,11 +2513,11 @@ func move_raptor(d,dt):
 	if d.cool>0:
 		var before=d.p
 		if d.cool>.75:
-			d.p=valley.walk(d.p-forward*dt*3.45)
+			d.p=raptor_step(d.p-forward*dt*3.45)
 			d.speed=0.
 		else:
 			d.speed=move_toward(d.speed,0.,dt*68.)
-			d.p=valley.walk(d.p+forward*dt*d.speed)
+			d.p=raptor_step(d.p+forward*dt*d.speed)
 		if dist>.08:d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*5.3)
 		d.phase+=dt*gait.phase(before.distance_to(d.p)/dt)
 		d.avoid=0.
@@ -2447,7 +2525,7 @@ func move_raptor(d,dt):
 	if d.reaction>0:
 		d.speed=move_toward(d.speed,0.,dt*17.)
 		d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*3.5)
-		d.p=valley.walk(d.p+forward*dt*d.speed)
+		d.p=raptor_step(d.p+forward*dt*d.speed)
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	# Limit the turning radius before committing to the final leap. The
@@ -2466,15 +2544,16 @@ func move_raptor(d,dt):
 			d.speed=0.
 			speed=0.
 		if dist<.62:
-			d.p=valley.walk(d.p-forward*dt*2.3)
+			d.p=raptor_step(d.p-forward*dt*2.3)
 	if d.stun>0:
 		speed=0.
 		turn=7.
 	if d.avoid<=0 and d.lunge<=0:
 		var probe=d.p+dir*clamp(d.speed*.14+.55,.58,2.65)
-		if valley.walk(probe).distance_to(valley.floor_at(probe))>.025:
+		var pushed=raptor_step(probe)
+		if Vector2(pushed.x-probe.x,pushed.z-probe.z).length()>.025:
 			d.avoid=.19
-			d.veer=1 if dir.cross(probe-valley.walk(probe)).y<0 else -1
+			d.veer=1 if dir.cross(probe-pushed).y<0 else -1
 	if d.avoid>0 and d.lunge<=0:
 		dir=dir.rotated(UP,d.veer*.59*smoothstep(0.,.15,d.avoid))
 		turn=3.6
@@ -2485,17 +2564,17 @@ func move_raptor(d,dt):
 	d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*turn)
 	d.speed=move_toward(d.speed,speed*d.mobility,dt*(49 if d.stun>0 else 39))
 	forward=Vector3.FORWARD.rotated(UP,d.a)
-	var next=valley.walk(d.p+forward*dt*d.speed)
+	var next=raptor_step(d.p+forward*dt*d.speed)
 	if d.speed>1 and next.distance_to(d.p)<dt*d.speed*.42:
 		d.avoid=.26
 		d.veer=d.side
 		d.steering=forward.rotated(UP,d.veer*1.39)
-		next=valley.walk(d.p+d.steering*dt*d.speed)
+		next=raptor_step(d.p+d.steering*dt*d.speed)
 	d.phase+=dt*gait.phase(minf(d.speed,next.distance_to(d.p)/dt))
 	d.p=next
 	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0:
 		for u in players.values():
-			if u.hp>0 and (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*1.37).distance_to(u.p)<1.56 and valley.clear_line(d.p+UP,u.p+UP):
+			if u.hp>0 and (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*1.37).distance_to(u.p)<1.56 and bite_clear(d.p,u):
 				u.hp=0
 				u.noise=0.
 				u.reload=0.
@@ -2795,7 +2874,7 @@ func _physics_process(dt):
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
 		var before=pos
-		pos=valley.hunter_move(pos,pos+v*dt*pace)
+		pos=valley.hunter_move(pos,pos+v*dt*pace,jumping)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
 		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
 		if jumping.has("rise"):noise=0.
@@ -2895,9 +2974,13 @@ func _physics_process(dt):
 	center.text=""
 	if u.hp<=0:
 		var survivors=players.values().any(func(other):return other.hp>0)
-		var result="You're out" if survivors else "Hunt over"
-		var action="End session" if multiplayer.is_server() and players.size()>1 else "Leave hunt"
-		center.text="%s    /    Kills  %d    /    Q   %s" % [result,u.score,action]
+		if not death_menu.visible:
+			ui.move_child(death_menu,-1)
+			death_menu.show()
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		death_title.text="YOU'RE OUT" if survivors else "HUNT OVER"
+		death_score.text="KILLS    %d" % u.score
+		death_hint.text="Q   End session for all hunters" if multiplayer.is_server() and players.size()>1 else "Q   Leave hunt"
 	elif overlay.opened or debug_panel.opened:center.text=""
 	elif nearest and live:center.text="E    Examine Utahraptor"
 	elif tracking.reading!=null or tracking.candidate!=null:center.text=""

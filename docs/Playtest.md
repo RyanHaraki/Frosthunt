@@ -2,7 +2,7 @@
 
 Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-77.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
-A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
+A single raptor hit ends your hunt. There are no respawns. Click **Main menu** or press **Q** after a hit. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Five hunting reserves
 
@@ -25,6 +25,8 @@ Look for the egg under the lab lamp at Research Station 01. Climb to the telesco
 Walk through the hollow trunk at the Ancients. Watch the spray at the base of the falls. Check the continuous spray at the base from both sides of the falls. Wade behind the lower waterfall at the Hollow. Follow the east bank to the survey camp. Look for tag MB-417 among the broken eggs at the Nursery. Follow the ribs to the skull at the Boneyard. The equipment and tags are scenery.
 
 Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. The line connects each name to its exact position. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
+
+Jump onto the open sides of the pump walkway from shallow water. Raptors can follow you up the stairs at the observation post and research station. Walls and stair treads block bites.
 
 Take the outside stairs at Research Station 01 for a view from the upper floor. Follow the ramp inside to the basement. Head north through the Ancients to find the falls at the Hollow. Look east of the pool for a rock shelter.
 
