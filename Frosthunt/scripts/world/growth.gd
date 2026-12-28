@@ -120,6 +120,9 @@ func make(g,kind):
 			for k in 3:
 				var v=dir.rotated(UP,k*2.4)
 				floret(p+v*.21+UP*random.randf_range(-.16,.12),(v+UP*.26).normalized(),random.randf_range(.071,.133),blossom_color)
+	trunk.index()
+	leaves.index()
+	flowers.index()
 	var mesh=trunk.commit()
 	leaves.commit(mesh)
 	flowers.commit(mesh)
@@ -144,4 +147,5 @@ func herb(g,kind):
 				flowers.set_color(Color("9dad47"))
 				flowers.add_vertex(p)
 		floret(top,(UP+side*.96).normalized(),random.randf_range(.055,.103),color)
+	flowers.index()
 	return flowers.commit()

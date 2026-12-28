@@ -21,8 +21,20 @@ float caustic(vec2 p,float t){
  return 1.-smoothstep(.02,.19+min(.4,fwidth(v)),d);
 }
 varying float steep;
+uniform sampler2D relief : filter_nearest,repeat_disable;
+uniform sampler2D shore : filter_nearest,repeat_disable;
+float height_at(ivec2 cell){
+ return texelFetch(relief,clamp(cell,ivec2(0),ivec2(1024)),0).r;
+}
 void vertex(){
- w=VERTEX;
+ float step_m=span/1024.;
+ vec2 xz=VERTEX.xz+MODEL_MATRIX[3].xz;
+ ivec2 cell=ivec2(round(xz/step_m))+ivec2(512);
+ VERTEX.y=height_at(cell);
+ w=vec3(xz.x,VERTEX.y,xz.y);
+ NORMAL=normalize(vec3(height_at(cell-ivec2(1,0))-height_at(cell+ivec2(1,0)),2.*step_m,
+                       height_at(cell-ivec2(0,1))-height_at(cell+ivec2(0,1))));
+ COLOR=vec4(texelFetch(shore,clamp(cell,ivec2(0),ivec2(1024)),0).r,.75,0.,1.);
  steep=1.-NORMAL.y;
 }
 void fragment(){

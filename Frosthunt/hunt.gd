@@ -747,9 +747,8 @@ func set_reserve(index,anchors):
 	dens=anchors
 	pack.resize(dens.size())
 	for i in range(dens.size(),models.size()):models[i].hide()
-	var relief=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,valley.heights.to_byte_array())
 	var surface=trails.multimesh.mesh.material
-	surface.set_shader_parameter("relief",ImageTexture.create_from_image(relief))
+	surface.set_shader_parameter("relief",valley.relief)
 	surface.set_shader_parameter("cell_size",valley.CELL)
 	territories.setup(valley,dens)
 	for i in pack.size():

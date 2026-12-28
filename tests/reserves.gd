@@ -5,6 +5,10 @@ func _process(_dt):
 	checked_reserve=true
 	var errors=[]
 	if valley.reserve!=launch_reserve() or valley.atlas==null:errors.append("map")
+	# Shared terrain must match the collision grid for both map scales.
+	var cells=roundi(valley.TILE/valley.CELL)
+	if valley.grid.surface_get_array_len(0)!=(cells+1)*(cells+1) or valley.grid.surface_get_array_index_len(0)!=cells*cells*6:errors.append("terrain grid")
+	if valley.earth.get_shader_parameter("relief")!=valley.relief or trails.multimesh.mesh.material.get_shader_parameter("relief")!=valley.relief:errors.append("terrain texture")
 	if dens.size()!=valley.population or survey.points.size()!=valley.population:errors.append("survey")
 	for i in pack.size():
 		var p=pack[i].home

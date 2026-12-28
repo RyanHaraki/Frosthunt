@@ -40,8 +40,8 @@ func setup(host):
 			land.forest.erase(q)
 			land.undergrowth.erase(q)
 			land.formations.erase(q)
-	var relief=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,land.heights.to_byte_array())
-	game.trails.multimesh.mesh.material.set_shader_parameter("relief",ImageTexture.create_from_image(relief))
+	land.upload_relief()
+	game.trails.multimesh.mesh.material.set_shader_parameter("relief",land.relief)
 	land.update_view(LINE)
 	game.trails.owners=PackedInt32Array(range(game.pack.size()))
 	for d in game.pack:

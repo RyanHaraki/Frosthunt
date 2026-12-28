@@ -1,6 +1,17 @@
 extends Node3D
 # Static geometry batches by site. A shared collision index serves movement,
 # projectile segments and vision. Heights use the same datum as the water plane.
+# Names match the actual scene nodes. Offsets are in map pixels.
+const LANDMARKS={
+	"The Ancients":Vector2(-13,23),
+	"The Hollow":Vector2(0,-23),
+	"The Nursery":Vector2(-14,23),
+	"Research Station 01":Vector2(18,-24),
+	"Observation Post 3":Vector2(18,-24),
+	"The Wreck":Vector2(8,24),
+	"Pumping Station":Vector2(0,24),
+	"The Boneyard":Vector2(-17,24)
+}
 const UP=Vector3.UP
 const EAST=Vector3.RIGHT
 const SOUTH=Vector3.BACK
@@ -229,9 +240,9 @@ func pump():
 	var lane=[Vector2(77,532),Vector2(216,511),Vector2(340,557),Vector2(450,525),Vector2(620,575)]
 	# Keep distant poles out of the station bounds. Each bend culls independently.
 	for i in lane.size()-1:
-		site("Flood markers %d"%i,lane[i].x,20.,lane[i].y)
 		for j in 8:
 			var point=lane[i].lerp(lane[i+1],j/8.)
+			if j%4==0:site("Flood markers %d-%d"%[i,j],point.x,20.,point.y)
 			var p=Vector3(point.x,20.,point.y)
 			beam(p-origin-UP,p-origin+UP*1.25,.09,DARK)
 			beam(p-origin+UP*1.25,p-origin+UP*1.6,.1,PAINT)
@@ -242,6 +253,7 @@ func build(world):
 	ball.radial_segments=9
 	ball.rings=4
 	ball.height=1.
+	pole.height=1. # beam() scales this unit cylinder by the endpoint distance.
 	pole.radial_segments=7
 	pole.rings=0
 	pole.top_radius=1.
@@ -450,25 +462,27 @@ func skirt(x,z,radius,amount,margin):
 		leaves.append(Transform3D(Basis(UP,i*2.2).scaled(Vector3.ONE*rng.randf_range(.71,1.76)),p))
 	land.scatter(self,land.grove.meshes[5],leaves,104.)
 
-func rainforest():
+func rainforest(title,points):
+	# Keep the roots, trees and canopy of each clearing in local batches.
+	site(title,points[0].x,0,points[0].y)
 	var timber=[]
-	var tops=[]
-	for a in [Vector2(-585,-40),Vector2(-560,-34),Vector2(-576,-32),Vector2(-555,-61),Vector2(-586,-57),Vector2(-645,504),Vector2(-621,510),Vector2(636,-455),Vector2(606,-457)]:
+	for a in points:
 		var p=land.ground(a.x,a.y)
 		var scale_=rng.randf_range(1.69,2.48)
 		var frame=Transform3D(Basis(UP,a.x).scaled(Vector3.ONE*scale_),p)
 		timber.append(frame)
-		tops.append(frame)
 		solid(p-origin+UP*7,Vector3(1.28,15,1.28))
 		for j in 7:
 			var axis=EAST.rotated(UP,j*.9)
 			beam(p-origin+UP*3.,p-origin+axis*2.-UP*.35,.33,"503e2c")
 	land.scatter(self,land.grove.meshes[0],timber,0.)
-	land.scatter(self,land.grove.meshes[3],tops,0.)
+	land.scatter(self,land.grove.meshes[3],timber,0.)
 
 func ruins():
+	rainforest("Station roots",[Vector2(-585,-40),Vector2(-560,-34),Vector2(-576,-32),Vector2(-555,-61),Vector2(-586,-57)])
+	rainforest("Wreck roots",[Vector2(-645,504),Vector2(-621,510)])
+	rainforest("Nursery roots",[Vector2(636,-455),Vector2(606,-457)])
 	site("Vines",-570,60,-55)
-	rainforest()
 	overgrowth(Vector3(0,6.78,7.55),10.,23)
 	overgrowth(Vector3(-5,3.48,7.5),4.6,11)
 	skirt(-570,-55,23,260,3.)

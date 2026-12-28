@@ -78,6 +78,9 @@ func load_ground(index):
 		heights[i]=minf(y,140.)+excess/(1.+excess/130.)
 	shore.resize(1025*1025)
 	for i in shore.size():shore[i]=bytes[i*3+2]
+	upload_relief()
+	earth.set_shader_parameter("shore",ImageTexture.create_from_image(Image.create_from_data(1025,1025,false,Image.FORMAT_R8,shore)))
+	build_grid()
 	if index==BASIN:
 		district=preload("res://scripts/world/blackwater.gd").new()
 		add_child(district)
@@ -185,7 +188,7 @@ func scatter(parent,mesh,ts,limit):
 	o.multimesh=mm
 	o.visibility_range_end=limit
 	o.visibility_range_end_margin=5. if limit>0 else 0.
-	if limit>0 or mesh==thicket or mesh==broadleaf:o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if (limit>0 and limit<SIGHT) or mesh==thicket or mesh==broadleaf:o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 var canopy={}
 var cover_bins={}
 var thicket
@@ -226,6 +229,7 @@ func fern_mesh():
 				st.set_color(Color(.32,.44,.29).lerp(Color(1.04,1.08,.92),t))
 				st.set_normal((Vector3.UP*.75+axis*(1.2*t-.8*f)).normalized())
 				st.add_vertex(axis*(.12+t*length)+side*((uv.x-.5)*width)+Vector3.UP*y)
+	st.index()
 	return st.commit()
 
 func setup():
@@ -248,6 +252,7 @@ func setup():
 			st.set_color(Color(.38,.39,.29).lerp(Color(.89,.98,.79),t))
 			st.set_uv(uv)
 			st.add_vertex(base+side*(uv.x-.5)*2.63+axis*t*.39+Vector3.UP*(t*height-.38))
+	st.index()
 	thicket=st.commit()
 	earth.shader=preload("res://shaders/basin.gdshader")
 	earth.set_shader_parameter("micro",preload("res://textures/terrain/scree_pbr.png"))
@@ -388,30 +393,37 @@ func trees(q):
 	forest[q]=a
 	return a
 func tile(p):return Vector2i(floori(p.x/TILE),floori(p.z/TILE))
-func make_tile(q):
-	var node=Node3D.new()
-	add_child(node)
-	tiles[q]=node
+# Render each tile from the same indexed grid. The shader samples the
+# collision heightfield, including the modified shooting range corridor.
+var relief:ImageTexture
+var grid:ArrayMesh
+func upload_relief():
+	var image=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,heights.to_byte_array())
+	relief=ImageTexture.create_from_image(image)
+	earth.set_shader_parameter("relief",relief)
+
+func build_grid():
 	var count=roundi(TILE/CELL)
-	var start=q*count+Vector2i(512,512)
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(earth)
 	for j in count+1:
 		for i in count+1:
-			var x=start.x+i
-			var z=start.y+j
-			var y=sample_at(x,z)
-			var norm=Vector3(sample_at(x-1,z)-sample_at(x+1,z),2*CELL,sample_at(x,z-1)-sample_at(x,z+1)).normalized()
-			st.set_normal(norm)
-			st.set_color(Color(moisture((x-512)*CELL,(z-512)*CELL),.75,0))
-			st.set_uv(Vector2(x,z)*(CELL*.16384))
-			st.add_vertex(Vector3((x-512)*CELL,y,(z-512)*CELL))
+			st.add_vertex(Vector3(i*CELL,0.,j*CELL))
 			if i<count and j<count:
 				var a=j*(count+1)+i
 				for k in [a,a+1,a+count+1,a+1,a+count+2,a+count+1]:st.add_index(k)
+	grid=st.commit()
+
+func make_tile(q):
+	var node=Node3D.new()
+	add_child(node)
+	tiles[q]=node
 	var land=MeshInstance3D.new()
-	land.mesh=st.commit()
+	land.mesh=grid
+	land.position=Vector3(q.x*TILE,0.,q.y*TILE)
+	# Height displacement happens after culling. Include the full elevation span.
+	land.custom_aabb=AABB(Vector3.ZERO,Vector3(TILE,270.,TILE))
 	node.add_child(land)
 	if district:district.decorate(node,q)
 	var sets=[]
@@ -517,7 +529,16 @@ func make_tile(q):
 	for i in sets.size():
 		# Only small non-colliding detail has a near range. Preserve the whole
 		# tree, rock formations and terrain until well behind the fog.
-		if i in [5,6,7,8,16,17,18]:
+		if i in [13,14,15]:
+			# The flowering trees have several surfaces. Bounds for a whole
+			# 125 m tile keep many hidden trees in both camera and shadow draws.
+			var quadrants=[[],[],[],[]]
+			for tr in sets[i]:
+				var x=int(tr.origin.x>=(q.x+.5)*TILE)
+				var z=int(tr.origin.z>=(q.y+.5)*TILE)
+				quadrants[x+z*2].append(tr)
+			for group in quadrants:scatter(node,grove.meshes[i],group,SIGHT+64.)
+		elif i in [5,6,7,8,16,17,18]:
 			var cells={}
 			for tr in sets[i]:
 				var c=Vector2i(floori(tr.origin.x/42.),floori(tr.origin.z/42.))

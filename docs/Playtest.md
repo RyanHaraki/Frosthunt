@@ -1,6 +1,6 @@
-# Frosthunt 67 · Blackwater Basin pumping station
+# Frosthunt 68 · Blackwater Basin landmarks
 
-Use this build on all four computers. Open Frosthunt-67.app on Mac or Frosthunt-67.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-68.app on Mac or Frosthunt-68.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -17,6 +17,8 @@ Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
 
 ## Blackwater Basin
+
+Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. The line connects each name to its exact position. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
 
 Take the outside stairs at Research Station 01 for a view from the upper floor. Follow the ramp inside to the basement. Head north through the Ancients to find the falls at the Hollow. Look east of the pool for a rock shelter.
 
@@ -249,7 +251,7 @@ Each impact restores the animal’s pose. Cyan lines show other pellet hits from
 
 The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Check your hands with a weapon or the scanner. Ranger has bare forearms. Scout wears orange sleeves, Veteran wears blue and Tracker wears olive. Each hunter has matching gloves in both views. Outfits do not change hunter abilities.
 
-Use version 67 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 68 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

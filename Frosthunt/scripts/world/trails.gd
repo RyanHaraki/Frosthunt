@@ -47,8 +47,7 @@ func setup(valley):
 	rng.randomize()
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://shaders/traces.gdshader")
-	var heights=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,land.heights.to_byte_array())
-	mat.set_shader_parameter("relief",ImageTexture.create_from_image(heights))
+	mat.set_shader_parameter("relief",land.relief)
 	var plane=PlaneMesh.new()
 	plane.size=Vector2.ONE
 	plane.subdivide_width=5

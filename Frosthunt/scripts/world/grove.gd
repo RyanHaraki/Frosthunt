@@ -65,6 +65,7 @@ func trunk(palm):
 				st.set_normal(d)
 				st.set_uv(Vector2((i+uv.x)/11.,y*.43))
 				st.add_vertex(d*r+UP*y+Vector3.RIGHT*(.58 if palm else .22)*pow(max(0.,y)/14.,2.))
+	st.index()
 	return st.commit()
 func crown(kind):
 	var st=surface(branch([preload("res://textures/effects/spray0.png"),preload("res://textures/foliage/sprig.png"),preload("res://textures/foliage/frond.png")][kind]))
@@ -79,6 +80,7 @@ func crown(kind):
 			blade(st,Vector3(.22,7.8+t*5.88,0),axis,(5.-t*2.5)*shade,3.56,.48,2.3*t+rng.randf_range(-.84,.6),2,shade)
 		else:
 			blade(st,Vector3(.15,6.6+t*7.25,0),axis,(3.63-2.74*t)*shade,3.16-t*1.8,.4,-1.+2.8*t,2,shade*1.14)
+	st.index()
 	return st.commit()
 func plant(tex,kind):
 	var m=branch(tex)
@@ -91,6 +93,7 @@ func plant(tex,kind):
 			blade(st,Vector3.DOWN*.055,axis,(1.55-f)*(.86 if kind==0 else 1.1),.53 if kind==0 else .84,.37,f*.9,2,rng.randf_range(.79,1.23))
 		else:
 			blade(st,-axis*.07-UP*.067,axis,.14,.96,.0,.56,1,1.05)
+	st.index()
 	return st.commit()
 func rock():
 	var m=physical(preload("res://textures/terrain/granite.png"),preload("res://textures/terrain/mineral_pbr.png"),1.92)
@@ -105,6 +108,7 @@ func rock():
 		st.set_uv(Vector2(v.x+v.y,v.z+v.y))
 		st.set_color(Color("94a156") if n.y>.46 else Color("afa997"))
 		st.add_vertex(p*Vector3(1.59,.87,1.))
+	st.index()
 	return st.commit()
 func _init():
 	rng.seed=284
@@ -147,4 +151,5 @@ func outcrop(red):
 				st.set_normal((normal+UP*(1.2 if y>=rows.size()-2 else .35)).normalized())
 				st.set_uv(Vector2(angle*.78,t*3.2))
 				st.add_vertex(point*r*Vector3(1.,1.,.91)+UP*(t+.046*sin(angle*3.+t))+Vector3.RIGHT*t*.21)
+	st.index()
 	return st.commit()

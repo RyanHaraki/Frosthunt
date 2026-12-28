@@ -4,6 +4,16 @@ func _process(_dt):
 	checked=true
 	var errors=[]
 	# Godot measures visibility from the mesh bounds centre, even at the door.
+	# Catch distant sites accidentally sharing a mesh, including scenery batches.
+	for mesh in valley.district.get_children():
+		if mesh is MeshInstance3D and mesh.visibility_range_end>0:
+			if mesh.get_aabb().size.length()*.5+valley.SIGHT>mesh.visibility_range_end:
+				errors.append(["oversized batch",mesh.name,mesh.get_aabb().size])
+	if valley.district.LANDMARKS.size()!=8:errors.append("landmark count")
+	for title in valley.district.LANDMARKS:
+		var site=valley.district.get_node(title)
+		var pin=overlay.uv(site.position)
+		if not overlay.MAP.has_point(pin) or not site.mesh:errors.append(["missing landmark",title])
 	var pump=valley.district.get_node("Pumping Station")
 	var centre=pump.to_global(pump.get_aabb().get_center())
 	for eye in [Vector3(-26,22.32,520),Vector3(36,22.32,516)]:

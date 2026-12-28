@@ -35,6 +35,50 @@ func uv(p):
 func dot(p,col,r):
 	draw_circle(p,r+2,DARK,true,-1,true)
 	draw_circle(p,r,col,true,-1,true)
+func draw_landmarks(district):
+	var font=ThemeDB.fallback_font
+	var ink=Color("141911")
+	var cream=Color("ffedbc")
+	# Keep survey dots and the hunter visible without moving their coordinates.
+	var avoid=[uv(game.pos)]
+	if game.debug_panel.flags[2]:
+		for animal in game.pack:
+			if animal.hp>0:avoid.append(uv(animal.p))
+	else:
+		for p in game.sightings.estimates.values():avoid.append(uv(p))
+		for p in game.sightings.pins.values():avoid.append(uv(p))
+	for hunter in game.players.values():avoid.append(uv(hunter.p))
+	if destination!=null:avoid.append(uv(Vector3(destination.x,0,destination.y)))
+	var placed=[]
+	for title in district.LANDMARKS:
+		var pin=uv(district.get_node(title).position).round()
+		var at=pin+district.LANDMARKS[title]
+		var w=ceilf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*.5)+6
+		var plaque=Rect2(at-Vector2(w,9),Vector2(w*2,18))
+		for scale_y in [1.,-1.,1.8,-1.8]:
+			var candidate=plaque
+			candidate.position.y=roundf(pin.y+(at.y-pin.y)*scale_y)-9
+			if not MAP.encloses(candidate.grow(3.)):continue
+			if placed.any(func(other):return candidate.grow(3.).intersects(other)):continue
+			if avoid.any(func(p):return candidate.grow(7.).has_point(p)):continue
+			plaque=candidate
+			break
+		placed.append(plaque)
+		at=plaque.get_center()
+		draw_line(pin,at,ink,3.,true)
+		draw_line(pin,at,cream,1.,true)
+		draw_rect(plaque.grow(1),ink)
+		draw_rect(plaque,Color("1e221be8"))
+		draw_rect(plaque,Color("b59a62"),false,1.)
+		centered(plaque,title,12,cream)
+		# Square survey posts mark installations. Diamonds mark field sites.
+		var facility=title.contains("Station") or title.contains("Post")
+		draw_set_transform(pin,0. if facility else PI*.25)
+		draw_rect(Rect2(-6,-6,12,12),ink)
+		draw_rect(Rect2(-5,-5,10,10),cream)
+		draw_rect(Rect2(-3,-3,6,6),ink)
+		draw_set_transform(Vector2.ZERO)
+
 func _draw():
 	if not game.playing:return
 	var me=game.players.get(multiplayer.get_unique_id())
@@ -46,6 +90,7 @@ func _draw():
 		draw_rect(MAP.grow(2),Color("172e37"))
 		draw_texture_rect(game.valley.atlas,MAP,false,Color(.85,.91,.87))
 		draw_rect(MAP,Color("cbb67c"),false,1.5)
+		if game.valley.district:draw_landmarks(game.valley.district)
 		if game.debug_panel.flags[2]:
 			game.debug_panel.live_map(self)
 		else:
