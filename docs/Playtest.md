@@ -1,6 +1,6 @@
-# Frosthunt 74 · The Hollow
+# Frosthunt 75 · The Hollow
 
-Use this build on all four computers. Open Frosthunt-74.app on Mac or Frosthunt-74.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-75.app on Mac or Frosthunt-75.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 

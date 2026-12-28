@@ -43,7 +43,7 @@ void vertex(){
   offset=mat2(vec2(cos(turn),sin(turn)),vec2(-sin(turn),cos(turn)))*corner;
   offset*=size*(high ? vec2(.97,1.26) : vec2(1.38,.86));
   if(seed.y<.5)UV.x=1.-UV.x;
-  opacity=lod*smoothstep(0.,.14,age)*(1.-smoothstep(.38,1.,age))*(high ? .74 : .94);
+  opacity=lod*smoothstep(0.,.14,age)*(1.-smoothstep(.51,1.,age))*(high ? .74 : .94);
  }
  float k=floor(frame);
  tiles=vec4(tile(k,UV),tile(min(k+1.,31.),UV));
@@ -65,6 +65,8 @@ void fragment(){
   mask=1.-smoothstep(.18,1.,length(UV*2.-1.));
  }else{
   mask=mix(texture(atlas,tiles.xy).r,texture(atlas,tiles.zw).r,blend);
+  // Thicken the low mist without adding sprites or flattening its edges.
+  mask+=mask*(1.-mask)*(UV2.x<1.5 ? 1. : .55);
  }
  // Compatibility uses OpenGL NDC. The transparent lagoon does not write
  // depth, so also fade at the local water level of each impact.
