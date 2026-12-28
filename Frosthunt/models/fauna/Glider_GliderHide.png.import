@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4312cg6llxs3"
-path="res://.godot/imported/Fish_Freckles.png-8f1b8794ef0ff309a1c90f01c5e3a320.ctex"
+uid="uid://5kt08likhjho"
+path="res://.godot/imported/Glider_GliderHide.png-aeae54950201ecde9d0da46c37021240.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "70018e96c64cfcf729a64f5ed35760bb"
+"md5": "969155eeef3e4b5a11958d07a230acc3"
 }
 
 [deps]
 
-source_file="res://models/fauna/Fish_Freckles.png"
-dest_files=["res://.godot/imported/Fish_Freckles.png-8f1b8794ef0ff309a1c90f01c5e3a320.ctex"]
+source_file="res://models/fauna/Glider_GliderHide.png"
+dest_files=["res://.godot/imported/Glider_GliderHide.png-aeae54950201ecde9d0da46c37021240.ctex"]
 
 [params]
 

@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cn5q1g067660k"
-path="res://.godot/imported/Frog_Freckles.png-ccd6fd3d892606142bb7ad969dd9211c.ctex"
+uid="uid://b7gm0rnifwkaf"
+path="res://.godot/imported/Runner_RunnerHide.png-851abdae9c380676c02ba519cadb98a4.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "70018e96c64cfcf729a64f5ed35760bb"
+"md5": "a06f40bbeefb1abc40f7b9c4a32c56eb"
 }
 
 [deps]
 
-source_file="res://models/fauna/Frog_Freckles.png"
-dest_files=["res://.godot/imported/Frog_Freckles.png-ccd6fd3d892606142bb7ad969dd9211c.ctex"]
+source_file="res://models/fauna/Runner_RunnerHide.png"
+dest_files=["res://.godot/imported/Runner_RunnerHide.png-851abdae9c380676c02ba519cadb98a4.ctex"]
 
 [params]
 

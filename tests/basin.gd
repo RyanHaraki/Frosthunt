@@ -99,6 +99,9 @@ func _process(_dt):
 	for k in 5:
 		critters.spawn(k,k,Vector3(-634+k,28.42,506))
 		var test_animal=critters.animals[k]
+		var skin=test_animal.rig.find_children("*","MeshInstance3D")[0].mesh
+		var paint=skin.surface_get_material(0).albedo_texture
+		if not paint or paint.get_width()<512:errors.append(["wildlife texture",k])
 		critters.animate(test_animal,.03)
 		if test_animal.rig.get_bone_count()<3:errors.append(["missing bones",k])
 	var runner=critters.animals[3]

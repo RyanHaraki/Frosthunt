@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4bppe43fh7uo"
-path="res://.godot/imported/Skimmer_Freckles.png-a96236af29472483bbb23d844458b248.ctex"
+uid="uid://ckv6qnlvt4a51"
+path="res://.godot/imported/Frog_FrogHide.png-d48173ea35fe544d9486e07cfaffb409.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "70018e96c64cfcf729a64f5ed35760bb"
+"md5": "c3f16c94ef8497350bb9925af317fda4"
 }
 
 [deps]
 
-source_file="res://models/fauna/Skimmer_Freckles.png"
-dest_files=["res://.godot/imported/Skimmer_Freckles.png-a96236af29472483bbb23d844458b248.ctex"]
+source_file="res://models/fauna/Frog_FrogHide.png"
+dest_files=["res://.godot/imported/Frog_FrogHide.png-d48173ea35fe544d9486e07cfaffb409.ctex"]
 
 [params]
 

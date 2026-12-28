@@ -2,19 +2,19 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c18jsjfepg5ds"
-path="res://.godot/imported/Runner_Freckles.png-2c033018b23d12c6c6ffbcff98976bfc.ctex"
+uid="uid://1ojmb01ea33x"
+path="res://.godot/imported/Skimmer_SkimmerHide.png-3063cf9f03a4d8165d4cb87080d0744f.ctex"
 metadata={
 "vram_texture": false
 }
 generator_parameters={
-"md5": "70018e96c64cfcf729a64f5ed35760bb"
+"md5": "7dc582207682608ec12cff0fe896bded"
 }
 
 [deps]
 
-source_file="res://models/fauna/Runner_Freckles.png"
-dest_files=["res://.godot/imported/Runner_Freckles.png-2c033018b23d12c6c6ffbcff98976bfc.ctex"]
+source_file="res://models/fauna/Skimmer_SkimmerHide.png"
+dest_files=["res://.godot/imported/Skimmer_SkimmerHide.png-3063cf9f03a4d8165d4cb87080d0744f.ctex"]
 
 [params]
 
