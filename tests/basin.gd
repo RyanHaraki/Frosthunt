@@ -3,6 +3,12 @@ func _process(_dt):
 	if checked or not playing:return
 	checked=true
 	var errors=[]
+	# Each trunk joint shares seven vertices and one UV seam duplicate.
+	for species in range(13,16):
+		var indices=valley.grove.meshes[species].surface_get_arrays(0)[Mesh.ARRAY_INDEX]
+		var used={}
+		for i in 3*7*6:used[indices[i]]=true
+		if used.size()!=4*8:errors.append(["split trunk rings",species,used.size()])
 	# Godot measures visibility from the mesh bounds centre, even at the door.
 	# Catch distant sites accidentally sharing a mesh, including scenery batches.
 	for mesh in valley.district.get_children():
@@ -31,7 +37,7 @@ func _process(_dt):
 		for i in range(-27,28):
 			for side in [-1.5,0.,1.5]:
 				if valley.h(i*.5,z+side)>20.42:errors.append(["soil above planks",i,z,side])
-	for entry in [[-4,-591,-4,-607,19.26],[-8,-607,1,-607,19.26],[-31,516,50.5,516,20.385],[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
+	for entry in [[16,-607,-16,-607,20.86],[-4,-591,-4,-607,19.26],[-8,-607,1,-607,19.26],[-31,516,50.5,516,20.385],[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
 			[603,575,626,575,20.87],[617,-462,617,-476,49],
 			[-16,-579,-36,-579,27.8],[6,-592,6,-606,20.47],
 			[-4,-620,-4,-614,33.235],[16,-620,16,-604,34.086],

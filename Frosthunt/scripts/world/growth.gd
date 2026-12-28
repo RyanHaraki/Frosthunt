@@ -67,20 +67,41 @@ func colonize():
 		if points.size()==first:break
 	for i in range(points.size()-1,0,-1):
 		load_size[parent[i]]+=load_size[i]
-func branch(a,b,r0,r1):
-	var axis=a.direction_to(b)
-	var cross=axis.cross(Vector3.RIGHT if abs(axis.x)<.88 else Vector3.FORWARD).normalized()
-	var count=7 if r0>.1 else 4
-	for j in count:
-		for off in [0,1,2,2,1,3]:
-			var f=(j+float(off%2))/count
-			var n=cross.rotated(axis,f*TAU)
-			var root=off<2
-			var p=(a-axis*r0*.32 if root else b+axis*r1*.22)
-			trunk.set_color(Color("8b6949") if p.y<.25 else Color("c5a483"))
-			trunk.set_normal(n)
-			trunk.set_uv(Vector2(f,p.y*.37+p.x*.21+p.z*.13))
-			trunk.add_vertex(p+n*(r0 if root else r1))
+# Continue the thickest limb through each fork. Share its end ring with
+# the next segment, including normals and UVs, so indexing welds the bend.
+func grow_wood():
+	var leader=[]
+	var rings=[]
+	leader.resize(points.size())
+	leader.fill(-1)
+	rings.resize(points.size())
+	for i in range(1,points.size()):
+		var prev=parent[i]
+		if leader[prev]<0 or load_size[i]>load_size[leader[prev]]:
+			leader[prev]=i
+	for i in range(1,points.size()):
+		var prev=parent[i]
+		var axis=points[prev].direction_to(points[i])
+		var radius=.31*sqrt(load_size[i]/load_size[0])
+		var lower=rings[prev]
+		if prev==0 or leader[prev]!=i:
+			var side=axis.cross(Vector3.RIGHT if abs(axis.x)<.88 else Vector3.FORWARD).normalized()
+			lower=[points[prev],axis,side,radius*(1.37 if prev==0 else 1.08),7 if radius>.1 else 4,0.]
+		var tangent=axis
+		if leader[i]>=0:
+			tangent=(axis+points[i].direction_to(points[leader[i]])).normalized()
+		var normal=(Quaternion(lower[1],tangent)*lower[2]).normalized()
+		var upper=[points[i],tangent,normal,radius,lower[4],lower[5]+points[prev].distance_to(points[i])*.37]
+		rings[i]=upper
+		for j in lower[4]:
+			for off in [0,1,2,2,1,3]:
+				var ring=lower if off<2 else upper
+				var f=(j+float(off%2))/ring[4]
+				var n=ring[2].rotated(ring[1],f*TAU if f<1. else 0.)
+				trunk.set_color(Color("8b6949") if ring[0].y<.25 else Color("c5a483"))
+				trunk.set_normal(n)
+				trunk.set_uv(Vector2(f,ring[5]))
+				trunk.add_vertex(ring[0]+n*ring[3])
 func floret(p,n,size,col):
 	var ray=n.cross(Vector3.FORWARD if abs(n.z)<.9 else Vector3.RIGHT).normalized()
 	for i in 5:
@@ -100,12 +121,11 @@ func make(g,kind):
 	blossom_color=[Color("ffe3aa"),Color("f1938c"),Color("fff4d7")][form]
 	scaffold()
 	colonize()
+	grow_wood()
 	for i in range(1,points.size()):
 		var prev=parent[i]
 		var a=points[prev]
 		var b=points[i]
-		var radius=.31*sqrt(load_size[i]/load_size[0])
-		branch(a,b,radius*(1.37 if i<2 else 1.18),radius)
 		if hits[i]>0:continue
 		var axis=a.direction_to(b)
 		# Tip -> paired leaf fans and a raceme of open blossoms.

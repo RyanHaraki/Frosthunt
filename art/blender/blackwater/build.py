@@ -160,15 +160,43 @@ def tent(x,y,z):
     desk(x-.26,y,z-.74,kit={"Hollow":"cores","Bones":"logs"}.get(key,"samples"))
     crate(x+1.33,y,z+.42,.84)
 def track(x,y,z,s):
-    # One continuous print. Trace each tapered toe from the heel pad.
-    outline=[(-.13,-.14),(-.24,.01),(-.44,.2),(-.48,.34),(-.35,.28),
-             (-.09,.08),(-.08,.39),(0,.59),(.075,.41),(.09,.08),
-             (.37,.27),(.49,.31),(.43,.18),(.23,.0),(.13,-.14),
-             (.08,-.22),(-.07,-.22)]
+    # Pressed soil, with rounded toe pads narrowing to three claw marks.
+    outline=[(-.11,-.17),(-.15,-.08),(-.17,-.015),(-.25,.036),
+             (-.28,.085),(-.365,.155),(-.38,.205),(-.445,.31),
+             (-.335,.251),(-.284,.236),(-.214,.164),(-.165,.156),
+             (-.092,.098),(-.064,.142),(-.079,.244),(-.062,.288),
+             (-.071,.359),(-.038,.433),(.008,.573),(.045,.427),
+             (.069,.376),(.062,.286),(.081,.235),(.069,.137),
+             (.103,.088),(.183,.147),(.239,.152),(.327,.208),
+             (.37,.215),(.475,.262),(.405,.165),(.369,.114),
+             (.277,.068),(.24,.018),(.152,-.039),(.119,-.147),
+             (.068,-.213),(-.024,-.228)]
     yaw=.19*sin(z*5)
-    tints[len(faces)]=(.48,.4,.32)
-    face([(x+s*(u*cos(yaw)-v*sin(yaw)),y,z+s*(u*sin(yaw)+v*cos(yaw))) for u,v in outline],
-         DUFF,[(.5+.8*u,.35+.8*v) for u,v in outline])
+    seed=x*17+z*31
+    # Expand along the outward edge bisector so the rim follows the
+    # hollows between toes. Keep the impression above the terrain plane.
+    def ring(width,height):
+        result=[]
+        for i,(u,v) in enumerate(outline):
+            a,b=outline[i-1]
+            c,d=outline[(i+1)%len(outline)]
+            n=V((b-d,c-a)).normalized()
+            offset=width*(1+.19*sin(i*43+seed))
+            u+=offset*n.x
+            v+=offset*n.y
+            result.append((x+s*(u*cos(yaw)-v*sin(yaw)),y+height*s,z+s*(u*sin(yaw)+v*cos(yaw))))
+        return result
+    def soil(poly,tone):
+        tints[len(faces)]=(tone,tone*.78,tone*.48)
+        face(poly,MUD,[(.5+.62*(a-x)/s+.1*sin(seed),.46+.62*(b-z)/s+.08*cos(seed)) for a,_,b in poly])
+    bed=ring(0,0)
+    rim=ring(.026,.022)
+    edge=ring(.049,0)
+    soil(bed,.82)
+    for i in range(len(bed)):
+        shade=.68+.36*sin(i*1.3+seed)
+        soil([bed[i-1],bed[i],rim[i],rim[i-1]],shade)
+        soil([rim[i-1],rim[i],edge[i],edge[i-1]],1.22-.32*shade)
 def egg(p,r,h,broken=False):
     # Taper toward the crown and keep a continuous mottled UV unwrap.
     rings=[]
@@ -685,9 +713,12 @@ for bay in [-15,-12,0,3]:
         cord(x,y-.31,z+.28,1.9+1.45*sin(x*4)+.35*cos(x*11))
 solid((19,7.8,5),(20,6.4,16))
 for x in [10,28]:
-    for z in [1,5,9]:
-        lump((x,1.5,z),(rand(2.35,2.57),rand(4.7,5.8),3.43),ROCK,7,.075,hit=False)
-    solid((x,2,3.6),(5.15,8,17.6))
+    # Leave a passage behind the western buttress to the waterfall.
+    rear=.25 if x==10 else -5.2
+    for z in ([3,5.8,9] if x==10 else [1,5,9]):
+        depth=2.55 if z==3 else 3.43
+        lump((x,1.5,z),(rand(2.35,2.57),rand(4.7,5.8),depth),ROCK,7,.075,hit=False)
+    solid((x,2,(12.4+rear)/2),(5.15,8,12.4-rear))
 for j in range(34):
     x=rand(-33,33)
     if 11<x<27 or -10<x<5:continue
