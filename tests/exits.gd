@@ -41,6 +41,11 @@ func _process(_dt):
 			q.keycode=KEY_Q
 			q.pressed=true
 			get_viewport().push_input(q,true)
+			if closing or not death_menu.visible:
+				push_error("Q left the hunt")
+				tree.quit(1)
+				return
+			death_menu.get_node("Main menu").pressed.emit()
 	if not closing:
 		push_error("Exit input failed")
 		tree.quit(1)

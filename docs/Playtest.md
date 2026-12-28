@@ -2,7 +2,7 @@
 
 Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-77.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
-A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** or press **Q** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
+A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Five hunting reserves
 

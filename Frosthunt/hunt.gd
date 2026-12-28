@@ -265,7 +265,6 @@ var death_menu=ColorRect.new()
 var again_button:TextureButton
 var death_title:Label
 var death_score:Label
-var death_hint:Label
 var join_status:Label
 var connect_button:TextureButton
 
@@ -449,8 +448,7 @@ func lobby():
 	death_menu.hide()
 	death_title=label(death_menu,"",0,194,36,Color("fff0c9"))
 	death_score=label(death_menu,"",0,251,20,AMBER)
-	death_hint=label(death_menu,"",0,477,16,Color("e6cfaa"))
-	for line in [death_title,death_score,death_hint]:
+	for line in [death_title,death_score]:
 		line.size.x=1280
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	again_button=command(death_menu,preload("res://textures/ui/hunt_again.png"),"Hunt again",445,316,hunt_again)
@@ -1053,7 +1051,6 @@ func _input(event):
 		consumed_click=false
 	var me=players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:
-		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_Q:leave()
 		return
 	if exam.visible:
 		if event is InputEventKey and event.echo:return
@@ -3018,7 +3015,6 @@ func _physics_process(dt):
 		again_button.visible=multiplayer.is_server() and not survivors
 		death_title.text="YOU'RE OUT" if survivors else "HUNT OVER"
 		death_score.text="KILLS    %d" % u.score
-		death_hint.text="Q   End session for all hunters" if multiplayer.is_server() and players.size()>1 else "Q   Leave hunt"
 	elif overlay.opened or debug_panel.opened:center.text=""
 	elif nearest and live:center.text="E    Examine Utahraptor"
 	elif tracking.reading!=null or tracking.candidate!=null:center.text=""
