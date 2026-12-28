@@ -273,6 +273,7 @@ func setup():
 	earth.set_shader_parameter("earth",preload("res://textures/terrain/loam.png"))
 	earth.set_shader_parameter("grass",preload("res://textures/terrain/turf.png"))
 	earth.set_shader_parameter("sand",preload("res://textures/terrain/beach.png"))
+	earth.set_shader_parameter("spring_atlas",preload("res://models/blackwater/surfaces.png"))
 	earth.set_shader_parameter("stone",preload("res://textures/terrain/granite.png"))
 	earth.set_shader_parameter("leaves",preload("res://textures/terrain/litter.png"))
 	water=ShaderMaterial.new()

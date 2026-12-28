@@ -22,7 +22,7 @@ Open **Hunt solo** or **Host hunt** and select **The Ashlands**. Press **M** to 
 - Look for mineral rings on the fallen trunk at Stonewood. Check the hot ground for striped basalt lizards.
 - Follow the tracks under the ribs at the Ossuary and look for the field camp.
 - Cross the bridge at Sulfur Steps. Listen for bubbling near each of the four pools. Check that the sound fades as you leave.
-- Follow the sound of falling water to Fernspring. Trace the creek upstream from the falls to the spring pool. Look for frogs, fish and small runners.
+- Follow the sound of falling water to Fernspring. Check the mossy banks from both sides of the pool. Trace the creek upstream to the spring. Look for frogs, fish and small runners.
 - Climb the control room stairs at Meridian Borefield. Raptors can follow you.
 - Follow the cables along the outer walls of Cinder Tubes. Check the braces under each lamp. Use the openings to change tunnels.
 - Walk up the ridge to Rim Station. Listen for the rumble near the crater.

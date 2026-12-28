@@ -11,6 +11,7 @@ func build(world):
 	rng.seed=744
 	var basalt=ShaderMaterial.new()
 	basalt.shader=preload("res://shaders/basalt.gdshader")
+	basalt.set_shader_parameter("spring_atlas",preload("res://models/blackwater/surfaces.png"))
 	basalt.set_shader_parameter("stone",preload("res://textures/terrain/granite.png"))
 	basalt.set_shader_parameter("detail",preload("res://textures/terrain/mineral_pbr.png"))
 	basalt.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
@@ -19,7 +20,7 @@ func build(world):
 		var item=LOCATIONS[id]
 		offsets[item.title]=Vector2(0,-24 if id in ["Bore","Landing","Rim"] else 24)
 	waterfall=Vector3(740,20,529)
-	cascade()
+	cascade(true)
 	headwaters()
 	skirt(740,529,31,164,9.)
 	skirt(-889,-180,21,260,3.)

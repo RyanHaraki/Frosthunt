@@ -344,7 +344,7 @@ func spill(mesh,impacts,x,width,drift,speed,upper):
 				impacts.append(point)
 				previous=point
 
-func cascade():
+func cascade(terrain_banks=false):
 	var impacts=[]
 	var ribbons=SurfaceTool.new()
 	ribbons.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -399,7 +399,14 @@ func cascade():
 	cascade_mesh(spray,"Hollow spray",preload("res://shaders/spray.gdshader"),2)
 	random.seed=607 # Keep the bank foliage independent of particle counts.
 	var leaves=[]
-	for i in 72:
+	if terrain_banks:
+		for patch in [Vector2(-25,-6),Vector2(-19,-9),Vector2(-13,-7),Vector2(-16,2),Vector2(2,-7),Vector2(8,-4),Vector2(18,1),Vector2(25,-5)]:
+			for i in 21:
+				var offset=patch+Vector2.from_angle(i*2.4)*random.randf_range(.3,5.)
+				var root=land.ground(waterfall.x+offset.x,waterfall.z+offset.y)
+				if root.y<20.1 or absf(offset.x+5.)<6.:continue
+				leaves.append(Transform3D(Basis(UP,i*2.2).scaled(Vector3.ONE*random.randf_range(.74,2.12)),root))
+	for i in (0 if terrain_banks else 72):
 		var x=-14.+20.*i/72.
 		var p=Vector3(x,13.08+maxf(0.,absf(x+6.)-2.)*.35,-8.55)
 		if absf(x+6.)<2.8:continue
@@ -409,7 +416,7 @@ func cascade():
 	for i in 80:
 		var x=random.randf_range(6.2,8.1) if i%2 else random.randf_range(-16.,-11.)
 		var p=land.ground(waterfall.x+x,waterfall.z+random.randf_range(1.,17.))
-		if p.y>19.88:
+		if p.y>(20.04 if terrain_banks else 19.88):
 			leaves.append(Transform3D(Basis(UP,i*1.8).scaled(Vector3.ONE*random.randf_range(.7,2.7)),p))
 	land.scatter(self,land.grove.meshes[5],leaves,115.)
 
@@ -499,7 +506,9 @@ func skirt(x,z,radius,amount,margin):
 		var off=Vector2.from_angle(i*2.4)*rng.randf_range(radius*.69,radius)
 		if absf(off.x)<margin:continue
 		var p=land.ground(x+off.x,z+off.y)
-		leaves.append(Transform3D(Basis(UP,i*2.2).scaled(Vector3.ONE*rng.randf_range(.71,1.76)),p))
+		var scale_factor=rng.randf_range(.71,1.76)
+		if land.reserve==land.ASHLANDS and p.y<20.:continue
+		leaves.append(Transform3D(Basis(UP,i*2.2).scaled(Vector3.ONE*scale_factor),p))
 	land.scatter(self,land.grove.meshes[5],leaves,104.)
 
 func rainforest(points):

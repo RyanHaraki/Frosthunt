@@ -193,25 +193,46 @@ def sulfur():
     finish()
 def spring():
     start('Spring','Fernspring',740,20.78,529)
-    # Recess the rock into the terrain. Leave the channel open at both lips.
-    for i in range(-10,11):
-        x=i*2.02-4
-        top=8.18-.11*(x+4)
-        basalt(x,-5.46,top+1.82,2.14,-1.82)
-        lump((x,top-.26,-4.8),(1.91,.53,1.92),MOSS)
-        if abs(x+6)>4.5:
-            h=rand(12.4,15.75)
-            basalt(x,-8.7,h+1.6,2.26,-1.6)
-            lump((x,h-.3,-8.4),(2.18,.69,2.28),MOSS)
-    for side in signs:
-        for j in range(9):
-            x=side*(16+j*1.43)
-            z=-4+j*1.66
-            h=10.5-j+rand(-.6,.6)
-            basalt(x,z,h+1.52,rand(1.94,2.85),-1.52)
-            lump((x,h-.26,z),(2.1,.68,2.15),MOSS)
-    for i in range(2):
-        rod((14+i,0,2),(14+i,2.8,3),.17,BONE,8,.06)
+    # Keep the original random streams for the three sites built after this one.
+    for stream,count in [(rng,4504),(geo,5726)]:
+        for _ in range(count):stream.getrandbits(32)
+    state=rng.getstate()
+    rng.seed(8093)
+    # Sample the baked terrain triangles, including the PNG's inverted Y axis.
+    image=bpy.data.images.load(str(out.parents[1]/'textures/maps/ashlands/altitude.png'))
+    image.colorspace_settings.name='Non-Color'
+    pixels=image.pixels[:]
+    bpy.data.images.remove(image)
+    def ground(x,z):
+        u,v=(740+x)*1024/3000+512,(529+z)*1024/3000+512
+        i,j=int(u),int(v)
+        def h(a,b):
+            k=4*((1024-b)*1025+a)
+            return (256*round(255*pixels[k])+round(255*pixels[k+1]))/200-20.78
+        u-=i
+        v-=j
+        if u+v<1:return h(i,j)*(1-u-v)+u*h(i+1,j)+v*h(i,j+1)
+        return h(i+1,j+1)*(u+v-1)+(1-v)*h(i+1,j)+(1-u)*h(i,j+1)
+    # Fractured slabs break out of the banks in clusters along the bedding.
+    for x,z,r in [(-26,-2,3),(-17,1,4),(-13,-4,2.6),(-11,2,1.5),
+                  (2,-4,2.3),(6,1,3.1),(10,-2,3),(20,-3,4),(27,2,2.2),
+                  (13,8,1.6),(-19,10,1.4),(-14,14,1.1),(9,15,.95)]:
+        tilt=rand(-.29,.29)
+        for i in range(9):
+            a=x+rand(-1.6,1.6)*r
+            b=z+rand(-1,1)*r
+            size=r*(1 if i==0 else rand(.16,.68))
+            if -11.3-size<a<1.6+size:continue
+            height=size*rand(.36,.81)
+            depth=size*rand(.5,.95)
+            y=ground(a,b)-height*.27
+            first=len(verts)
+            lump((a,y,b),(size,height,depth),ROCK,12,.14,False)
+            for k in range(first,len(verts)):
+                vx,vy,vz=verts[k]
+                verts[k]=(vx,vy,vz+(vx-a)*tilt)
+            if height>.34:solid((a,y,b),(size*1.56,height*1.64,depth*1.56))
+    rng.setstate(state)
     finish()
 
 def bore():

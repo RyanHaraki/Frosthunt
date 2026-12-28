@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/fernspring.gdshaderinc"
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D earth : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -91,6 +92,10 @@ void fragment(){
  float summit_rock=max(smoothstep(155.,166.,w.y),smoothstep(.17,.26,steep));
  vec3 cliff=mix(texture(stone,vec2(p.x,w.y)*.18).rgb,texture(stone,vec2(p.y,w.y)*.18).rgb,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x));
  t=mix(t,cliff*vec3(.93,.91,.88)*band,summit_rock*.89);
+ if(volcanic && distance(p,vec2(735.,525.))<46.){
+  vec3 grain=texture(field,vec2(w.x+.49*w.z,w.y-.68*w.z)*.052).rgb;
+  t=spring_bank(w,(INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz,grain,t);
+ }
  t*=mix(.69,1.,smoothstep(19.91,20.38,w.y));
  ALBEDO=t*(.62+.51*n.b+.31*k.g)*(.85+.21*COLOR.g);
  vec4 m=texture(micro,uv*2.);

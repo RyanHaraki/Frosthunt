@@ -19,6 +19,12 @@ func _process(_dt):
 	for region in [["vent",657,-545],["falls",736,530],["cave",-574,-771],["metal",637,43],["caldera",0,-99]]:
 		basin_audio.locate(valley.ground(region[1],region[2]),valley)
 		if basin_audio.targets[region[0]]<.26:issues.append(region)
+	# The cliff follows the height field. Each large loose stone intersects its bank.
+	var spring=district.LOCATIONS.Spring
+	for box in spring.boxes:
+		var center=Vector3(box[0]+spring.origin[0],box[1]+spring.origin[1],box[2]+spring.origin[2])
+		var depth=valley.h(center.x,center.z)-center.y
+		if depth<0. or depth>box[4]*.5:issues.append(["unanchored rock",center,depth])
 	for up in 92:
 		var row=district.channel(up)
 		var bed=valley.ground(row.x,521.15-up)

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled;
+#include "res://shaders/fernspring.gdshaderinc"
 uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail : repeat_enable, filter_linear_mipmap;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
@@ -24,6 +25,10 @@ void fragment(){
  float wet=1.-smoothstep(20.,22.7,rock.y+veins.b*.63);
  vec3 tint=mix(vec3(.36,.4,.45),vec3(.83,.61,.44),smoothstep(.23,.8,veins.r));
  ALBEDO=mix(base,mottling,.32)*COLOR.rgb*tint*(.68+.64*micro.b)*(1.-.42*wet);
+ if(distance(rock.xz,vec2(735.,525.))<46.){
+  vec3 grain=texture(noise_tex,vec2(rock.x+.49*rock.z,rock.y-.68*rock.z)*.052).rgb;
+  ALBEDO=spring_bank(rock,normalize(face_normal),grain,ALBEDO)*COLOR.rgb;
+ }
  ROUGHNESS=mix(micro.a,.35,wet);
  SPECULAR=.29+wet*.16;
  AO=micro.b;
