@@ -3,6 +3,33 @@ func _process(_dt):
 	if checked or not playing:return
 	checked=true
 	var errors=[]
+	var sound=basin_audio
+	for key in sound.loops:
+		var stream=sound.loops[key].stream
+		if not stream.loop or stream.get_length()<15.:errors.append(["ambient loop",key])
+	var jungle=Vector3(-400,60,-400)
+	var swamp=Vector3(120,20,516)
+	sound.locate(jungle,valley)
+	if sound.targets.jungle<.7 or sound.wet>.1:errors.append("jungle")
+	sound.locate(swamp,valley)
+	if sound.targets.marsh<.95 or sound.targets.frogs<.8:errors.append("wetlands")
+	sound.locate(Vector3(-3,21,-605),valley)
+	if sound.targets.falls<.95:errors.append("waterfall")
+	sound.locate(Vector3(18,21,-602),valley)
+	if sound.targets.cave<.95 or sound.targets.falls>.2:errors.append("cave")
+	sound.locate(Vector3(18,34,-602),valley)
+	if sound.cave!=0.:errors.append("cave roof")
+	for at in [Vector3(-570,60,-55),Vector3(-571,56,-72),Vector3(-20,20.65,510),Vector3(42,30,80)]:
+		sound.locate(at,valley)
+		if sound.inside<.9:errors.append(["indoor",at])
+	sound.locate(Vector3(42,24,80),valley)
+	if sound.inside!=0.:errors.append("under tower")
+	for j in 180:sound.advance(self,jungle,1./60.,0.)
+	for j in 12:sound.advance(self,swamp,1./60.,0.)
+	if sound.loops.jungle.volume_db< -15. or sound.loops.marsh.volume_db< -25.:errors.append("crossfade")
+	sound.next_quiet=0.
+	for j in 130:sound.advance(self,swamp,1./60.,0.)
+	if sound.loops.marsh.volume_db> -20.:errors.append("lull")
 	# Each trunk joint shares seven vertices and one UV seam duplicate.
 	for species in range(13,16):
 		var indices=valley.grove.meshes[species].surface_get_arrays(0)[Mesh.ARRAY_INDEX]

@@ -56,6 +56,7 @@ var closing=false
 var birds=AudioStreamPlayer.new()
 var wind=AudioStreamPlayer.new()
 var bird_level=-3.
+var basin_audio
 var hush=0.
 var cue_rng=RandomNumberGenerator.new()
 var epoch=-1
@@ -248,7 +249,13 @@ func quit_game():
 		if a is AudioStreamPlayer or a is AudioStreamPlayer3D:
 			a.stop()
 			a.stream=null
-	get_tree().quit()
+	if basin_audio:
+		# Let the audio mixer release stopped streams before shutdown.
+		basin_audio.stop_all()
+		var tree=get_tree()
+		tree.create_timer(.12,true,false,true).timeout.connect(tree.quit)
+	else:
+		get_tree().quit()
 
 var commands=Control.new()
 var page=Control.new()
@@ -794,6 +801,15 @@ func send_rest(id,at,rotations):
 
 func set_reserve(index,anchors):
 	valley.load_ground(index)
+	if valley.district and not basin_audio:
+		basin_audio=preload("res://scripts/world/basin_audio.gd").new()
+		add_child(basin_audio)
+	elif not valley.district and basin_audio:
+		basin_audio.queue_free()
+		basin_audio=null
+		if DisplayServer.get_name()!="headless":
+			wind.play()
+			birds.play()
 	if wildlife and not valley.district:
 		wildlife.queue_free()
 		wildlife=null
@@ -2822,22 +2838,20 @@ func _physics_process(dt):
 	tick+=1
 	elapsed+=dt
 	if not echoes.is_empty():play_due()
-	if playing and tick%12==0:
-		var habitat=valley.zone(pos.x,pos.z)
-		bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b+.9*sin(elapsed*.21),.18)
 	hush=maxf(0.,hush-dt)
 	var dip=3.2*smoothstep(0.,.69,hush)
-	var wind_level=14.
-	if valley.district:
-		var wet=1.-smoothstep(20.,26.,pos.y)
-		var falls=1.-smoothstep(12.,110.,pos.distance_to(Vector3(0,20,-606)))
-		var inside=absf(pos.x+570)<10. and pos.z>-78. and pos.z< -48.
-		wind_level+=wet*2.+falls*8.-(9. if inside else 0.)
-		dip+=6. if inside else 0.
-		birds.pitch_scale=lerpf(.92,.71,wet)
-		wind.pitch_scale=lerpf(.95,1.26,falls)
-	wind.volume_db=move_toward(wind.volume_db,wind_level-dip,dt*38.)
-	birds.volume_db=move_toward(birds.volume_db,bird_level-dip,dt*38.)
+	if basin_audio and playing:
+		basin_audio.advance(self,pos,dt,dip)
+		for old in [wind,birds]:
+			if old.playing:
+				old.volume_db-=dt*68.
+				if old.volume_db<=-60.:old.stop()
+	else:
+		if playing and tick%12==0:
+			var habitat=valley.zone(pos.x,pos.z)
+			bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b+.9*sin(elapsed*.21),.18)
+		wind.volume_db=move_toward(wind.volume_db,14.-dip,dt*38.)
+		birds.volume_db=move_toward(birds.volume_db,bird_level-dip,dt*38.)
 	if not playing:
 		pack[0].phase=elapsed*1.45
 		animate(dt)
