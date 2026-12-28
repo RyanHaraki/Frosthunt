@@ -88,6 +88,9 @@ pad(19,-598,12,9,20.64,5)
 # Bring the bank forward into the back of the rock shelf.
 ridge=14.8*smooth((46-abs(x))/16)*smooth((-z-610)/8)
 y=np.maximum(y,19.25+ridge)
+# Ease the approach to the moss cap without raising the cave floor.
+crest=smooth((42-abs(x))/14)*smooth((-z-614)/4)*smooth((z+641)/10)
+y+=(np.maximum(34.05,gaussian_filter(y,2.3))-y)*crest
 # Bed below grade behind the lab and a ramp at its eastern end.
 basement=np.maximum(abs(x+571)-9,abs(z+72)-5.8)
 y-=3.9*smooth(1-basement/4)

@@ -147,8 +147,6 @@ def dress():
             path([(-.4+j*.38,3.26,1),(-.27+j*.38,2.48,1.13),(-.38+j*.38,2.15+j*.18,1.24)],.034,TARP,4)
             box(-.38+j*.38,2.15+j*.18,1.24,.115,.124,.069,TIN)
         for y in [.24,1.1]:rod((-1.49,y,.72),(-1.49,y+.084,.72),.18,IRON)
-        for j in range(4):
-            box(-3-j*1.39,.019,2.68+j*.45,2.11,.036,.38,MUD,angle=.29)
         lantern(-2.18,0,2.67)
     elif key=='Grove':
         for z in [3.24,3.67]:
@@ -183,7 +181,7 @@ def dress():
             if -11<x<6:continue
             z=-6+max(0,min(1,(14-abs(x-19))/7))*11
             cord(x,12.5+sin(x*.21),z,rand(1.6,6))
-        for x in [-11,-9,6,8]:
+        for x in [-13,-11]:
             for j in range(4):
                 lump((x+rand(-1.,1.),.1,rand(1,6)),(1.5,rand(.46,1.2),1.41),ROCK,8)
     elif key=='Nursery':

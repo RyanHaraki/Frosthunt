@@ -681,7 +681,7 @@ func update_view(p):
 			var delta=(Vector2(a)*TILE+Vector2.ONE*TILE*.5-centre).abs()-Vector2.ONE*TILE*.5
 			if not tiles.has(a) and delta.max(Vector2.ZERO).length()<SIGHT+29.:make_tile(a)
 const HUNTER_CEILING=165.
-const MAX_GRADE=.83909963 # tan(40 degrees)
+const MAX_GRADE=2.14450692 # tan(65 degrees)
 # Same two triangles as h() and make_tile(). A diagonal approach cannot
 # defeat a face limit by reducing just the rise along the walking direction.
 func gradient(p:Vector3)->Vector2:

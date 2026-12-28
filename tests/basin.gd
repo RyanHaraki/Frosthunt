@@ -33,6 +33,8 @@ func _process(_dt):
 				if valley.h(i*.5,z+side)>20.42:errors.append(["soil above planks",i,z,side])
 	for entry in [[-4,-591,-4,-607,19.26],[-8,-607,1,-607,19.26],[-31,516,50.5,516,20.385],[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
 			[603,575,626,575,20.87],[617,-462,617,-476,49],
+			[-16,-579,-36,-579,27.8],[6,-592,6,-606,20.47],
+			[-4,-620,-4,-614,33.235],[16,-620,16,-604,34.086],
 			[16,-590,16,-600,20.64],[-20,526,-20,513.4,20.65],
 			[-22.87,513.4,-22.87,505.4,20.65],[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.31],[-15,-380,15,-380,20.31],[-15,300,15,300,20.31],[-14,516,28,516,20.65]]:
 		var p=valley.walk(Vector3(entry[0],0,entry[1]))
@@ -49,6 +51,17 @@ func _process(_dt):
 				if p.distance_to(start_at)<.16:break
 				p=valley.hunter_move(p,p-inc)
 			if p.distance_to(start_at)>.2:errors.append(["return",start_at,p])
+	# The ledge must support the hunter above the same position as the camp.
+	# Drive against the back and both side walls at normal frame steps.
+	for x in [14,16,18,21,23,24]:
+		var p=valley.walk(Vector3(x,0,-601))
+		for j in 180:p=valley.hunter_move(p,p+Vector3.FORWARD*.08)
+		if p.z < -611 or p.z > -604 or p.y>23:errors.append(["cave rear",x,p])
+	for direction in [-1,1]:
+		var p=valley.walk(Vector3(18,0,-600))
+		for j in 150:p=valley.hunter_move(p,p+Vector3.RIGHT*direction*.08)
+		if p.x < 12.55 or p.x > 25.45:errors.append(["cave side",p])
+	if valley.accessible(valley.ground(-4,-613)):errors.append("steep face")
 	if valley.clear_line(Vector3(-582,61,-55),Vector3(-577,61,-55)):errors.append("station wall")
 	for p in [Vector3(-750,0,760),Vector3(489,0,-533)]:
 		if overlay.world(overlay.uv(p)).distance_to(Vector2(p.x,p.z))>.01:errors.append("projection")

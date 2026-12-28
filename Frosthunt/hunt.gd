@@ -2690,7 +2690,7 @@ func _physics_process(dt):
 		var wet=1.-smoothstep(20.,26.,pos.y)
 		var falls=1.-smoothstep(12.,110.,pos.distance_to(Vector3(0,20,-606)))
 		var inside=absf(pos.x+570)<10. and pos.z>-78. and pos.z< -48.
-		wind_level+=wet*2.+falls*5.-(9. if inside else 0.)
+		wind_level+=wet*2.+falls*8.-(9. if inside else 0.)
 		dip+=6. if inside else 0.
 		birds.pitch_scale=lerpf(.92,.71,wet)
 		wind.pitch_scale=lerpf(.95,1.26,falls)

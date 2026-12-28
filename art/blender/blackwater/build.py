@@ -36,6 +36,9 @@ def start(name,title,x,y,z):
     key=name
     info=data[name]=dict(title=title,origin=[x,y,z],boxes=[],decks=[],lights=[])
     verts,faces,uvs,slots=[],[],[],[]
+    tints.clear()
+
+tints={}
 
 def solid(p,size):
     info['boxes'].append([round(v,4) for v in (*p,*size)])
@@ -87,7 +90,7 @@ def skin(rings,t,wrap=1):
             a=j/(len(rings)-1)
             b=(j+1)/(len(rings)-1)
             face([low[i],low[k],high[k],high[i]],t,[(u,1-a),(u+1/wrap,1-a),(u+1/wrap,1-b),(u,1-b)])
-def lump(p,size,t,n=8,rough=.1):
+def lump(p,size,t,n=8,rough=.1,hit=True):
     rings=[]
     for y,r in [(-.97,.08),(-.52,.88),(.19,1),(.76,.67),(.99,.035)]:
         ring=[]
@@ -97,7 +100,7 @@ def lump(p,size,t,n=8,rough=.1):
             ring.append(V(p)+V((cos(a)*size[0]*b,y*size[1],-sin(a)*size[2]*b)))
         rings.append(ring)
     skin(rings,t,2)
-    if key in ("Hollow","Grove") and t in (ROCK,MOSS) and p[1]<2 and size[1]>.27:
+    if hit and key in ("Hollow","Grove") and t in (ROCK,MOSS) and p[1]<2 and size[1]>.27:
         solid(p,(1.57*size[0],1.84*size[1],1.57*size[2]))
 def rail(a,b,n=4,t=GOLD,hit=False):
     a,b=V(a),V(b)
@@ -157,8 +160,15 @@ def tent(x,y,z):
     desk(x-.26,y,z-.74,kit={"Hollow":"cores","Bones":"logs"}.get(key,"samples"))
     crate(x+1.33,y,z+.42,.84)
 def track(x,y,z,s):
-    for i in [-1,0,1]:
-        panel((x+i*s*.25,y,z),V((.16,0,-i*.09))*s,V((-i*.54,0,-.79))*s,MUD)
+    # One continuous print. Trace each tapered toe from the heel pad.
+    outline=[(-.13,-.14),(-.24,.01),(-.44,.2),(-.48,.34),(-.35,.28),
+             (-.09,.08),(-.08,.39),(0,.59),(.075,.41),(.09,.08),
+             (.37,.27),(.49,.31),(.43,.18),(.23,.0),(.13,-.14),
+             (.08,-.22),(-.07,-.22)]
+    yaw=.19*sin(z*5)
+    tints[len(faces)]=(.48,.4,.32)
+    face([(x+s*(u*cos(yaw)-v*sin(yaw)),y,z+s*(u*sin(yaw)+v*cos(yaw))) for u,v in outline],
+         DUFF,[(.5+.8*u,.35+.8*v) for u,v in outline])
 def egg(p,r,h,broken=False):
     # Taper toward the crown and keep a continuous mottled UV unwrap.
     rings=[]
@@ -201,7 +211,8 @@ def finish():
             if key=="Hollow" and slots[poly.index]==0:
                 wet=max(0,min(1,(11-abs(p.x+4))/4,(8.7-p.z)/2,(p.y+.4)/3))
                 c*=1-.79*wet
-            colors.extend([c,c,c,1])
+            r,g,b=tints.get(poly.index,(1,1,1))
+            colors.extend([c*r,c*g,c*b,1])
     ao.data.foreach_set('color',colors)
     mesh.color_attributes.active_color=ao
     obj=bpy.data.objects.new(key,mesh)
@@ -540,8 +551,8 @@ rod((-13,.55,-2.76),(-7,1.1,-1),.32,GREEN,8,.96)
 rod((-13,.52,-2.76),(-14,3.68,-2.8),.59,GREEN,6,.26)
 box(-13.7,2.97,-2.8,.95,.31,.85,GOLD)
 solid((-10,.58,-1.9),(6,1.1,1.35))
-for i in range(10):track(.1+sin(i*.89)*.31,.035,1.6+i*.91,.47)
-for i in range(16):box(rand(-9,-4),.12,rand(-3,4),rand(.3,1.53),.17,.32,IRON,angle=i)
+for i in range(10):track(.16*(-1)**i+sin(i*.89)*.14,.009,2.5+i*.87,.53)
+for i in range(16):box(rand(-9,-4),.085,rand(-3,4),rand(.3,1.53),.17,.32,IRON,angle=i)
 finish()
 
 start('Grove','The Ancients',-464,78,-508)
@@ -611,6 +622,7 @@ start('Hollow','The Hollow',0,20,-606)
 # An eroded bank with a dark undercut, sloping shoulders and a moss cap.
 # The central notch feeds the cataract. The east shoulder roofs the camp.
 prev=None
+info['cap']=[]
 for i in range(33):
     x=-48+i*3
     east=max(0,1-abs(x-19)/14)
@@ -638,10 +650,29 @@ for i in range(33):
              (x,shelf,nose),(x,shelf+.49,-6.9),
              (x,lip-.45,-7.7),(x,lip,-8.1),(x,lip+.36,-17)]
         front=-3.2
+    # The hunter samples these same triangles, including the overhang.
+    info['cap'].append([[round(v,4) for v in pt] for pt in col[6:]])
     if prev:
         for j in range(len(col)-1):
-            face([prev[j],col[j],col[j+1],prev[j+1]],MOSS if j>=6 else ROCK)
-        solid((x-1.5,lip/2,front-2),(3,lip,5))
+            quad=[prev[j],col[j],col[j+1],prev[j+1]]
+            if j>=6:
+                for ids in [(0,1,2),(0,2,3)]:
+                    face([quad[k] for k in ids],MOSS,[[(0,1),(1,1),(1,0),(0,0)][k] for k in ids])
+                continue
+            # Vary the bedding scale and offset. Keep adjacent sections of each
+            # course continuous and break the dry stone with damp seams.
+            span=[2,3,2,3,2,3][j]
+            def u(k):
+                return abs(((k+j*7)/span)%2-1)
+            v=.12+.1*sin(i*.64+j)
+            tone=.83+.16*sin(x*.35+j*1.3)
+            tints[len(faces)]=(tone,tone*(.92 if j==4 else 1),tone*(.77 if j==4 else .94))
+            mat=MOSS if (j==2 or j==5) and sin(x*.36+j)>.38 else ROCK
+            face(quad,mat,[(u(i-1),1),(u(i),1),(u(i),v),(u(i-1),v)])
+        # Cover the sloping foot of the wall, including the join at each bay.
+        end=max(prev[0][2],col[0][2])
+        height=min(prev[7][1],col[7][1])-.75
+        solid((x-1.5,(height-2)/2,(end-10)/2),(3,height+2,end+10))
     prev=col
 # Root tendrils drape over the outer edge of the exposed strata.
 for bay in [-15,-12,0,3]:
@@ -652,16 +683,18 @@ for bay in [-15,-12,0,3]:
         y=8.85-.11*(x+4)+.19*((1-u)*cos(bay)+u*cos(bay+3))
         path([(x,y-.16,z-.18),(x,y+.04,z),(x,y-.31,z+.28)],.044,MOSS,5)
         cord(x,y-.31,z+.28,1.9+1.45*sin(x*4)+.35*cos(x*11))
-solid((19,8,5),(20,6.8,16))
+solid((19,7.8,5),(20,6.4,16))
 for x in [10,28]:
     for z in [1,5,9]:
-        lump((x,1.5,z),(rand(2,3),rand(4.7,5.8),3.43),ROCK,7,.22)
-        solid((x,2,z),(3.6,7,4.36))
+        lump((x,1.5,z),(rand(2.35,2.57),rand(4.7,5.8),3.43),ROCK,7,.075,hit=False)
+    solid((x,2,3.6),(5.15,8,17.6))
 for j in range(34):
     x=rand(-33,33)
     if 11<x<27 or -10<x<5:continue
     z=rand(-4,3)
     r=rand(.65,2.75)
+    # Keep loose stone off the footpath between the spray and the camp.
+    if x>0 and x<31:x=34+sin(j)*2
     lump((x,.3,z),(1.56*r,r,.95*r),MOSS if j%3 else ROCK,7,.22)
 for j in range(48):
     x=rand(14,24)
@@ -673,7 +706,7 @@ for j in range(28):
 for x,z in [(13,8),(20,3),(25,13)]:
     rod((x,0,z),(x,3,z),.81,ROCK,7,.35)
     rod((x,3,z),(x,5.8,z),.35,ROCK,7,1.12)
-    solid((x,2.6,z),(1.13,5,1.13))
+    solid((x,2.6,z),(1.52,5,1.52))
 tent(22,.64,8)
 # Open core sample case, stone cylinders, rope coil.
 box(20, .78,11,1.6,.28,.71,IRON,True,CASE)
@@ -682,7 +715,7 @@ for i in range(3):rod((19.29,.97,10.81+i*.2),(20.71,.97,10.81+i*.2),.087,ROCK)
 for j in range(3):
     path([(18+.56*cos(i*tau/12),.68+j*.063,11+.56*sin(i*tau/12)) for i in range(13)],.042,TARP,5)
 for j in range(10):
-    lump(((-11 if j<5 else 6)+sin(j*4)*1.2,-.12,7+cos(j)*3),(.84,.41,.92),ROCK,7,.23)
+    lump(((-13 if j<5 else -11)+sin(j*4)*1.2,-.12,7+cos(j)*3),(.84,.41,.92),ROCK,7,.23)
 rail((11,.6,14),(11,.6,16),2)
 for j in range(6):
     x=12+j*.87+(3.3 if j>=3 else 0)

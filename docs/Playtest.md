@@ -146,7 +146,7 @@ Press M to open the map. North is up. The gold dot marks your position. The arro
 
 Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
 
-You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
+You cannot cross slopes steeper than 65° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
 
 ## Choose an approach
 

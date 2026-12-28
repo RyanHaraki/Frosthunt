@@ -90,8 +90,35 @@ func blocked(a,b):
 					if box.intersects_segment(a,b)!=null:return true
 	return false
 
+# A height field alone cannot represent both the camp and its roof.
+# Use the same diagonal as the two triangles in each Blender quad.
+var cap=[]
+var cap_origin=Vector3.ZERO
+func cap_height(v:Vector2)->float:
+	if cap.is_empty():return -INF
+	var x=v.x-cap_origin.x
+	var z=v.y-cap_origin.z
+	if z < -17. or z > 10. or x<cap[0][0].x or x>cap[-1][0].x:return -INF
+	var width=cap[1][0].x-cap[0][0].x
+	var index=min(int((x-cap[0][0].x)/width),cap.size()-2)
+	var left=cap[index]
+	var right=cap[index+1]
+	var u=(x-left[0].x)/width
+	var top=-INF
+	for j in left.size()-1:
+		var a:Vector3=left[j].lerp(right[j],u)
+		var b:Vector3=left[j].lerp(right[j+1],u)
+		var c:Vector3=left[j+1].lerp(right[j+1],u)
+		for edge in 2:
+			if absf(b.z-a.z)>.00001 and z>=minf(a.z,b.z) and z<=maxf(a.z,b.z):
+				top=maxf(top,lerpf(a.y,b.y,(z-a.z)/(b.z-a.z)))
+			a=b
+			b=c
+	return top+cap_origin.y
+
 func on_deck(p):
 	var point=Vector2(p.x,p.z)
+	if absf(cap_height(point)-p.y)<.01:return true
 	for d in decks:
 		if d[0].has_point(point) and absf(deck_height(d,point)-p.y)<.01:return true
 	return false
@@ -104,6 +131,9 @@ func resolve(p,hunter):
 	var base=land.h(p.x,p.z)
 	var foot=p.y if hunter else base
 	var v=Vector2(p.x,p.z)
+	var roof=cap_height(v)
+	if roof>base and foot>=roof-.45:
+		return Vector3(p.x,roof,p.z)
 	for box in bins.get(key(p),[]):
 		if foot>=box.end.y-(.24 if box.size.y<.3 else .03) or foot+1.76<=box.position.y:continue
 		var offset=v-Vector2(box.get_center().x,box.get_center().z)
@@ -152,6 +182,12 @@ func install_sites():
 		var item=SITES[id]
 		var p=item.origin
 		origin=Vector3(p[0],p[1],p[2])
+		if item.has("cap"):
+			cap_origin=origin
+			for column in item.cap:
+				var strip=PackedVector3Array()
+				for pt in column:strip.append(Vector3(pt[0],pt[1],pt[2]))
+				cap.append(strip)
 		var model=source.get_node(id)
 		model.owner=null
 		source.remove_child(model)
