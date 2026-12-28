@@ -282,3 +282,9 @@ Tall grass uses three edited clips from [tall grass rustling 2.wav](https://free
 The wildlife calls use edited excerpts from the public domain crane, raven and alligator recordings listed above. Wings and feeding sounds reuse the game's foliage recordings.
 
 The files `ripple.wav`, `sip.wav` and `splash.wav` in `audio/fauna` adapt [Water sound 02 by Anasskoko](https://commons.wikimedia.org/wiki/File:Water_sound_02.ogg). These three clips retain the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). Changes include trimming, mono conversion, pitch, filtering, fades and repetition.
+
+## Bamboo and water
+
+Crouch and stop inside bamboo to hide. Dense stands also block sight across the stalks. Partial cover hides more of a still hunter at long range. Moving through the leaves makes a sound. A raptor can still investigate your last known position.
+
+Listen for light splashes in the shallows and heavier steps in deeper water. Hunters, raptors and small runners use the same recordings. Dry decks stay quiet above the water.

@@ -61,7 +61,7 @@ func load_ground(index):
 	if e.sky:
 		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2),Vector3(.91,1.,.88)][index])
 	for node in tiles.values():node.queue_free()
-	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,fern_sites]:cache.clear()
+	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
 	var folder="res://textures/"+RESERVES[index][3]+"/"
 	var zones=preload("res://textures/terrain/zones.png") if index==0 else load(folder+"zones.png")
@@ -190,9 +190,10 @@ func scatter(parent,mesh,ts,limit):
 	o.multimesh=mm
 	o.visibility_range_end=limit
 	o.visibility_range_end_margin=5. if limit>0 else 0.
-	if (limit>0 and limit<SIGHT) or mesh==thicket or mesh==broadleaf:o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if (limit>0 and limit<SIGHT) or mesh==thicket or mesh==broadleaf or (district and mesh==district.bamboo):o.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 var canopy={}
 var cover_bins={}
+var bamboo_sites={}
 var thicket
 var reeds=ShaderMaterial.new()
 var fronds=ShaderMaterial.new()
@@ -588,14 +589,23 @@ func brush(q):
 				if i<268 or i%3!=0:fern_sites[b]=true
 			if range_lane.has_point(b):continue
 			patches.append(b)
-			canopy[b]=rng.randf_range(1.37,2.28) if extra else rng.randf_range(1.47,1.91)+.25*c.r+.14*fringe
-			for bx in range(floori((b.x-3.)/8.),floori((b.x+3.)/8.)+1):
-				for bz in range(floori((b.y-3.)/8.),floori((b.y+3.)/8.)+1):
-					var key=Vector2i(bx,bz)
-					if not cover_bins.has(key):cover_bins[key]=[]
-					cover_bins[key].append(b)
+			register_cover(b,rng.randf_range(1.37,2.28) if extra else rng.randf_range(1.47,1.91)+.25*c.r+.14*fringe)
+	if district:
+		for stand in district.layout(q).bamboo:
+			var pt=Vector2(stand.origin.x,stand.origin.z)
+			bamboo_sites[pt]=true
+			register_cover(pt,2.57*stand.basis.y.length())
 	undergrowth[q]=patches
 	return patches
+
+func register_cover(b,height):
+	canopy[b]=height
+	for bx in range(floori((b.x-3.)/8.),floori((b.x+3.)/8.)+1):
+		for bz in range(floori((b.y-3.)/8.),floori((b.y+3.)/8.)+1):
+			var key=Vector2i(bx,bz)
+			if not cover_bins.has(key):cover_bins[key]=[]
+			cover_bins[key].append(b)
+
 func cover_near(pt):
 	var lo=pt-Vector2(2,2)
 	var hi=pt+Vector2(2,2)
@@ -660,7 +670,8 @@ func foliage_visibility(a,b):
 			tested[bush]=true
 			var depth=h(bush.x,bush.y)+canopy[bush]-(a.y+ray.y*(entry+exit)*.5)
 			if depth<=0.:continue
-			visibility-=(exit-entry)*length_m*.22*lerpf(.3,1.,smoothstep(0.,.55,depth))
+			var opacity=.39 if bamboo_sites.has(bush) else .22
+			visibility-=(exit-entry)*length_m*opacity*lerpf(.3,1.,smoothstep(0.,.55,depth))
 			if visibility<=.12:return 0.
 	return visibility
 func update_view(p):

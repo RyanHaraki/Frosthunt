@@ -412,7 +412,9 @@ func cascade():
 	land.scatter(self,land.grove.meshes[5],leaves,115.)
 
 # One deterministic batch per plant type per streamed tile.
-func decorate(node,q):
+var layouts={}
+func layout(q):
+	if layouts.has(q):return layouts[q]
 	var rand=RandomNumberGenerator.new()
 	rand.seed=hash(q)^81501
 	var ferns=[]
@@ -445,35 +447,25 @@ func decorate(node,q):
 			crowns.append(Transform3D(turn.scaled_local(size_),p))
 		elif i<225:
 			ferns.append(Transform3D(turn.scaled(Vector3.ONE*rand.randf_range(.75,1.59)),p))
-	land.scatter(node,land.grove.meshes[5],ferns,69.)
-	land.scatter(node,land.grove.meshes[1],bark,93.)
-	land.scatter(node,land.grove.meshes[4],crowns,93.)
-	land.scatter(node,land.grove.meshes[0],limbs,115.)
-	land.scatter(node,reeds,stalks,78.)
-	land.scatter(node,pads,lilies,58.)
+	layouts[q]={ferns=ferns,bark=bark,crowns=crowns,limbs=limbs,bamboo=stalks,lilies=lilies}
+	return layouts[q]
 
-var reeds
+func decorate(node,q):
+	var batch=layout(q)
+	land.scatter(node,land.grove.meshes[5],batch.ferns,69.)
+	land.scatter(node,land.grove.meshes[1],batch.bark,93.)
+	land.scatter(node,land.grove.meshes[4],batch.crowns,93.)
+	land.scatter(node,land.grove.meshes[0],batch.limbs,115.)
+	land.scatter(node,bamboo,batch.bamboo,land.SIGHT+land.TILE*.72)
+	land.scatter(node,pads,batch.lilies,58.)
+
+var bamboo
 var pads
 func plants():
+	bamboo=preload("res://scripts/world/bamboo.gd").mesh(land.grove)
+	# Preserve the existing pad and wilderness seeds.
+	for i in 5:rng.randf()
 	var base=land.grove.surface(land.grove.petals())
-	var leaves=land.grove.surface(land.grove.branch(preload("res://textures/foliage/fan.png")))
-	for i in 5:
-		var p=EAST.rotated(UP,i*2.4)*sqrt(i)*.38
-		var high=1.3+rng.randf()*1.3
-		for j in 5:
-			var a=p+UP*(high*j/5.-.25)
-			var b=a+UP*high/5.
-			for k in 5:
-				var v=EAST.rotated(UP,k*TAU/5.)
-				var w=v.rotated(UP,TAU/5.)
-				for pt in [a+v*.066,b+v*.058,a+w*.066,b+w*.058,a+w*.066,b+v*.058]:
-					base.set_color(Color("8b9145") if pt.y>a.y else Color("393e1c"))
-					base.set_normal(v)
-					base.add_vertex(pt)
-				if j in [2,4]:land.grove.blade(leaves,b,v,.51,.29,.11,-.12,1,.72)
-	reeds=base.commit()
-	leaves.commit(reeds)
-	base=land.grove.surface(land.grove.petals())
 	for i in 34:
 		var p=EAST.rotated(UP,i*2.4)*sqrt(i)*.27
 		var r=rng.randf_range(.066,.21)

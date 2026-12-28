@@ -16,6 +16,7 @@ const MAX_REMAINS=16
 var remains={}
 var next_slot=0
 signal resting(id,at,pose)
+signal wading(feet,fast)
 var sleeping={}
 var land
 
@@ -188,7 +189,7 @@ func step_ok(a,p,q):
 	if maxf(absf(q.x),absf(q.z))>798.:return false
 	var h=land.h(q.x,q.z)
 	if a.k==FISH:return h<19.72
-	if a.k==RUNNER and h<20.:return false
+	if a.k==RUNNER and h<19.90:return false
 	if a.k==FROG and h<19.65 and h<=land.h(p.x,p.z):return false
 	if a.k in [FROG,RUNNER]:
 		if absf(h-land.h(p.x,p.z))>p.distance_to(q)*1.1+.002:return false
@@ -248,12 +249,15 @@ func animate(a,dt):
 	var fast=a.state==FLEE
 	var feeding=a.state in [FEED,DRINK]
 	var rate=[55.,7.,5.,7.5,5.6][a.k]
+	var previous=a.phase
 	a.phase+=dt*rate*(2.05 if fast else (.52 if feeding else a.pace))
 	var t=a.phase
 	a.bend=move_toward(a.bend,1. if feeding else 0.,dt*3.)
 	var f=a.bend
 	match a.k:
 		RUNNER:
+			if not feeding and a.node.position.y<20.42 and a.velocity.length_squared()>.01 and signf(cos(previous))!=signf(cos(t)):
+				wading.emit(a.node.position-UP*.42,fast)
 			var reach=(.78 if fast else .36)*(1.-f)
 			var dip=f*(1.72+.105*sin(t))
 			pose(a,"Body",-.37*f)
@@ -310,7 +314,9 @@ func receive(data):
 
 func interpolate(dt):
 	for a in animals.values():
+		var before=a.node.position
 		a.node.position=a.node.position.lerp(a.target,minf(1.,dt*14.))
+		a.velocity=(a.node.position-before)/maxf(dt,.0001)
 		a.node.rotation.y=lerp_angle(a.node.rotation.y,a.yaw,minf(1.,dt*14.))
 		animate(a,dt)
 
@@ -389,7 +395,9 @@ func cue(a,dt):
 	elif a.state==FEED:
 		clip=CHEW if a.k==RUNNER else RIPPLE
 		a.call=1.37
-	elif a.k==RUNNER:a.call=.65/a.pace
+	elif a.k==RUNNER:
+		a.call=.65/a.pace
+		if a.node.position.y<20.42:return
 	elif a.k==FROG:
 		if a.get("last_ribbit",false) and a.rng.randf()<.3:
 			clip=preload("res://audio/fauna/croak.wav")

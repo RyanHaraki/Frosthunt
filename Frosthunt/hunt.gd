@@ -818,6 +818,7 @@ func set_reserve(index,anchors):
 		add_child(wildlife)
 		wildlife.setup(valley)
 		wildlife.resting.connect(send_rest)
+		wildlife.wading.connect(runner_step)
 	dens=anchors
 	pack.resize(dens.size())
 	for i in range(dens.size(),models.size()):models[i].hide()
@@ -1495,7 +1496,7 @@ func brush_at(pt,radius):
 	var clip=-1
 	for b in valley.cover_near(pt):
 		if b.distance_squared_to(pt)>radius*radius:continue
-		if valley.fern_sites.has(b):return 3
+		if valley.fern_sites.has(b) or valley.bamboo_sites.has(b):return 3
 		clip=0
 	return clip
 
@@ -1803,7 +1804,27 @@ func confirm(power,killed,metres):
 	if practice:return
 	overlay.notice="KILL    +1" if killed else ("HEAD HIT" if power==2 else "")
 	overlay.timeout=elapsed+(.93 if killed else (.44 if power==2 else 0.))
+const SHALLOW_STEPS=[preload("res://audio/movement/splash0.wav"),preload("res://audio/movement/splash1.wav"),preload("res://audio/movement/splash2.wav")]
+const DEEP_STEPS=[preload("res://audio/movement/wade0.wav"),preload("res://audio/movement/wade1.wav"),preload("res://audio/movement/wade2.wav")]
+
+# Use resolved foot height. Terrain can be underwater beneath a dry deck.
+func water_steps(feet):
+	if feet.y>=20.:return null
+	return DEEP_STEPS if feet.y<19.76 else SHALLOW_STEPS
+
+func splash(feet,local,vol,rate,reach=42.,linear=false):
+	var bank=water_steps(feet)
+	if not bank:return false
+	var surface=Vector3(feet.x,20.,feet.z)
+	sample_sound(bank[cue_rng.randi_range(0,2)],surface,local,vol,rate,reach,true,linear)
+	return true
+
+func runner_step(feet,fast):
+	if feet.distance_squared_to(pos)<25.*25.:
+		splash(feet,false,-16. if fast else -21.,cue_rng.randf_range(1.28,1.45),25.)
+
 func play_clip(key,p,local,vol,rate):
+	if key=="foot" and splash(p,local,vol,rate):return
 	sample_sound(sounds.pick_random() if key=="foot" else clips[key],p,local,vol,rate,110.,key=="foot")
 func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false):
 	if not stream or DisplayServer.get_name()=="headless":return
@@ -2052,6 +2073,7 @@ func check_grass(id,u,before):
 func check_debris(id,u,before):
 	if u.noise<=0. or u.hp<=0 or u.get("next_contact",0.)>elapsed:return
 	if valley.district and u.p.y<20.:
+		check_grass(id,u,before)
 		record_contact(u,u.p,0 if u.low else (2 if u.noise>25. else 1),[2.,9.,22.])
 		return
 	var t=debris.contact(before,u.p)
@@ -2145,7 +2167,8 @@ func senses_at(d,p,low,noise,aware,fleeing):
 			visibility=valley.foliage_visibility(eye,head)
 			if visibility>0. and low and noise<=0.:
 				visibility*=1.-valley.enclosing_cover(eye)
-				if visibility<=.12:visibility=0.
+				# Distant, still silhouettes lose contrast against partial cover.
+				if visibility<=lerpf(.12,.82,smoothstep(25.,reach,dist)):visibility=0.
 	return [visibility>0.,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach,visibility]
 
 func sense(d):
@@ -2757,8 +2780,11 @@ func animate(dt):
 			r.set_meta("stride",contact)
 			if distance<(RUN_REACH if d.speed>=6. else 42.) and d.lunge<=0:
 				var plant=r.get_node("FootL" if contact%2 else "FootR").global_position
+				plant.y=d.p.y
 				if d.speed>=6.:
-					sample_sound(RUN_STEPS[contact%3],plant,false,run_gain(distance),cue_rng.randf_range(.94,1.06),RUN_REACH,true,true)
+					var gain=run_gain(distance)
+					if not splash(plant,false,gain,cue_rng.randf_range(.78,.9),RUN_REACH,true):
+						sample_sound(RUN_STEPS[contact%3],plant,false,gain,cue_rng.randf_range(.94,1.06),RUN_REACH,true,true)
 				else:
 					play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
 		var skull=r.get_node("Skull")
@@ -2819,7 +2845,13 @@ func animate(dt):
 			other.set_meta("slot",u.slot)
 			other.gun_pose=0.
 			other.recoil=0.
+		var swing=cos(other.cycle)
 		other.step_pose(dt,u,peer_profile,valley)
+		# Remote rigs alternate foot contact when the swing changes sign.
+		if u.hp>0 and feet.y<20. and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
+			var speed=other.velocity.length()
+			if speed>.1 and signf(swing)!=signf(cos(other.cycle)):
+				splash(feet,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14))
 		if peer_profile.energy_bolt and peer_profile.world_model:
 			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
 			other.get_node("Held/Flux").advance(dt,level)

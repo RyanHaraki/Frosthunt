@@ -142,6 +142,10 @@ func obstacles(origin):
 			var rect=Rect2(Vector2(key)*125.,Vector2.ONE*125.)
 			if not rect.intersects(Rect2(corner,Vector2.ONE*384.)):continue
 			for b in land.brush(key):stamp(tex,(b-corner)/.375,land.COVER_RADIUS/.375,-(land.h(b.x,b.y)+land.canopy[b]))
+			if land.reserve==land.BASIN:
+				for cane in land.district.layout(key).bamboo:
+					var pt=Vector2(cane.origin.x,cane.origin.z)
+					stamp(tex,(pt-corner)/.375,land.COVER_RADIUS/.375,-(cane.origin.y+land.canopy[pt]))
 			for cap in land.columns(key):
 				var p=cap[0]
 				stamp(tex,(p-corner)/.375,cap[1]*sqrt(.77)/.375,land.h(p.x,p.y)+cap[2])
