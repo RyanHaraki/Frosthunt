@@ -79,9 +79,8 @@ func _process(_dt):
 	if local.is_empty():errors.append("no wildlife")
 	else:
 		var replica=preload("res://scripts/world/fauna.gd").new()
-		replica.meshes=wildlife.meshes
 		replica.receive(local)
-		if replica.animals.size()*6!=local.size() or replica.animals[int(local[0])].target.distance_to(Vector3(local[2],local[3],local[4]))>.001:errors.append("wildlife sync")
+		if replica.animals.size()*wildlife.STRIDE!=local.size() or replica.animals[int(local[0])].target.distance_to(Vector3(local[2],local[3],local[4]))>.001:errors.append("wildlife sync")
 		replica.free()
 		var id=int(local[0])
 		var animal=wildlife.animals[id]
@@ -93,6 +92,60 @@ func _process(_dt):
 		wildlife.strike(id)
 		wildlife.refresh(players)
 		if wildlife.animals.has(id):errors.append("wildlife respawn")
+	# Check the live rigs, independent movement and the multiplayer state.
+	var critters=preload("res://scripts/world/fauna.gd").new()
+	add_child(critters)
+	critters.setup(valley)
+	for k in 5:
+		critters.spawn(k,k,Vector3(-634+k,28.42,506))
+		var test_animal=critters.animals[k]
+		critters.animate(test_animal,.03)
+		if test_animal.rig.get_bone_count()<3:errors.append(["missing bones",k])
+	var runner=critters.animals[3]
+	var initial=runner.node.position
+	runner.dir=Vector3.RIGHT
+	runner.timer=10.
+	runner.thirst=20.
+	runner.meal=20.
+	for j in 180:critters.advance(1./30.,0.,{})
+	if runner.node.position.distance_to(initial)<3.1:errors.append(["tethered",runner.node.position])
+	var here=runner.node.position
+	critters.scare(here+Vector3.RIGHT*3.01,3.)
+	if runner.startle>0.:errors.append("startled too far")
+	critters.advance(.01,0.,{1:{"p":here+Vector3.RIGHT*2.9}})
+	if runner.startle<=0. or runner.dir.x>=0.:errors.append("approach")
+	runner.startle=0.
+	critters.passing_shot(here+Vector3(-8,1,2),here+Vector3(8,1,2))
+	if runner.startle<=0. or runner.dir.z>=0.:errors.append("near miss")
+	var proxy=preload("res://scripts/world/fauna.gd").new()
+	proxy.receive(critters.snapshot(here))
+	if proxy.animals[3].state!=critters.FLEE:errors.append("escape sync")
+	proxy.free()
+	critters.prune({})
+	critters.spawn(3,3,valley.ground(6,-592)+UP*.42)
+	runner=critters.animals[3]
+	runner.thirst=0.
+	runner.meal=40.
+	var drank=false
+	for j in 900:
+		critters.advance(1./30.,0.,{})
+		if runner.state==critters.DRINK:
+			drank=true
+			break
+	if not drank:errors.append(["drink",runner.node.position,runner.state])
+	# Put a runner in a real grass patch and verify the feeding transition.
+	var grazed=false
+	for patch in valley.canopy:
+		if valley.fern_sites.has(patch) or valley.h(patch.x,patch.y)<23.:continue
+		runner.node.position=valley.ground(patch.x,patch.y)+UP*.42
+		runner.state=critters.ROAM
+		runner.meal=0.
+		runner.thirst=10.
+		critters.advance(.02,0.,{})
+		grazed=runner.state==critters.FEED
+		if grazed:break
+	if not grazed:errors.append("graze")
+	critters.free()
 	var before=me.life
 	if debug_panel.flags[5]:errors.append("default teleport")
 	for k in [KEY_N,KEY_6,KEY_M]:

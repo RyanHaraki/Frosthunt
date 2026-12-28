@@ -1,51 +1,41 @@
 extends Node3D
-# Sparse, host-owned populations. Cell IDs persist when hunters leave a site.
+# The server owns paths and decisions. Clients pose the same rigs locally.
 enum {SKIMMER, FROG, FISH, RUNNER, GLIDER}
+enum {ROAM, FEED, DRINK, FLEE, SEEK_WATER}
 const STEP=34
 const UP=Vector3.UP
+const SPEED=[1.42,.54,.68,.88,3.8]
+const ESCAPE=[4.8,2.15,2.9,5.6,7.4]
+const MODELS=[preload("res://models/fauna/Skimmer.glb"),preload("res://models/fauna/Frog.glb"),
+	preload("res://models/fauna/Fish.glb"),preload("res://models/fauna/Runner.glb"),
+	preload("res://models/fauna/Glider.glb")]
+const STRIDE=8
 var animals={}
 var lost={}
-var meshes=[]
+var sleeping={}
 var land
 
 func setup(world):
 	land=world
-	var g=world.district
-	for k in 5:
-		g.st=SurfaceTool.new()
-		g.st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		g.st.set_material(g.material)
-		var tint=["199e96","88a142","80ae98","bd7737","785442"][k]
-		var length_=[.26,.22,.53,.52,.45][k]
-		var rise=[.04,.13,.17,.23,.15][k]
-		g.shape(g.ball,Vector3.ZERO,Vector3(rise,rise,length_),tint)
-		var head=Vector3(0,rise*.53,-length_*.42)
-		if k>=RUNNER:
-			head+=Vector3(0,.14,-.12)
-			g.beam(Vector3.ZERO,head,.052,tint)
-			g.beam(head,head+Vector3(0,-.03,-.22),.035,"dcad53")
-		g.shape(g.ball,head,Vector3.ONE*rise*.79,tint)
-		for side in [-1,1]:
-			g.shape(g.ball,head+Vector3(side*.31,.14,-.18)*rise,Vector3.ONE*.22*rise,"201b15")
-			if k==GLIDER or k==SKIMMER:
-				g.shape(g.ball,Vector3(side*.55,.13,.08)*length_,Vector3(1.5,.065,.44)*length_,"c1c3ab" if k==SKIMMER else "a47556",Basis(Vector3.BACK,side*.25))
-			elif k==FISH:
-				g.beam(Vector3(0,0,.18),Vector3(0,side*.1,.36),.035,"567473")
-			else:
-				var knee=Vector3(side*.55,-.22,.14)*rise
-				g.beam(Vector3.ZERO,knee,.042,tint)
-				g.beam(knee,knee-UP*rise*.75,.022,"654424")
-		if k==RUNNER:g.beam(Vector3.ZERO,Vector3(0,.09,.78),.044,"854723")
-		meshes.append(g.st.commit())
-	g.st=null
 
 func spawn(id,k,p):
-	var m=MeshInstance3D.new()
-	m.mesh=meshes[k]
-	m.position=p
-	m.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var m=MODELS[k].instantiate()
 	add_child(m)
-	animals[id]={node=m,k=k,home=p,target=p,startle=0.,dir=Vector3.ZERO}
+	m.position=p
+	var rig=m.find_children("*","Skeleton3D")[0]
+	var bones={}
+	for i in rig.get_bone_count():bones[String(rig.get_bone_name(i))]=i
+	var sound=AudioStreamPlayer3D.new()
+	sound.max_distance=[8.,24.,11.,25.,40.][k]
+	sound.unit_size=3.
+	m.add_child(sound)
+	var rng=RandomNumberGenerator.new()
+	rng.seed=hash(id)
+	var dir=Vector3.FORWARD.rotated(UP,rng.randf()*TAU)
+	animals[id]={node=m,k=k,rig=rig,bones=bones,sound=sound,rng=rng,dir=dir,
+		target=p,yaw=0.,startle=0.,state=ROAM,timer=0.,phase=rng.randf()*TAU,
+		meal=rng.randf_range(4.,13.),thirst=rng.randf_range(2.,9.),call=rng.randf_range(.4,3.),
+		bend=0.,water=p,pace=1.}
 
 func refresh(players):
 	var keep={}
@@ -55,15 +45,37 @@ func refresh(players):
 			for z in range(cell.y-2,cell.y+3):
 				var id=(x+32)*64+z+32
 				if lost.has(id) or hash(id)%5==0:continue
-				keep[id]=true
-				if animals.has(id):continue
+				if animals.has(id) or sleeping.has(id):continue
 				var p=land.ground(x*STEP+5+hash(id*23)%24,z*STEP+5+hash(id*17)%24)
 				if absf(p.x)>799 or absf(p.z)>799:continue
 				var k=RUNNER if id%3 else GLIDER
 				if p.y<19.7:k=FISH if id%2 else SKIMMER
 				elif p.y<23.:k=FROG if id%2 else SKIMMER
+				if k in [RUNNER,FROG]:
+					var safe=land.walk(p)
+					if safe.distance_squared_to(p)>.01:continue
+				if k==GLIDER:p.y+=5.6
+				elif k==SKIMMER:p.y=maxf(p.y,20.)+1.04
+				elif k==FISH:p.y=19.81
+				elif k==RUNNER:p.y+=.42
+				else:p.y=maxf(19.94,p.y)+.098
 				spawn(id,k,p)
+	# Stream by current position, not the cell where the animal was born.
+	for id in sleeping.keys():
+		var record=sleeping[id]
+		if near_player(record[1],players,76.):
+			spawn(id,record[0],record[1])
+			sleeping.erase(id)
+	for id in animals:
+		var a=animals[id]
+		if near_player(a.node.position,players,95.):keep[id]=true
+		else:sleeping[id]=[a.k,a.node.position]
 	prune(keep)
+
+func near_player(p,players,r):
+	for u in players.values():
+		if p.distance_squared_to(u.p)<r*r:return true
+	return false
 
 func prune(keep):
 	for id in animals.keys():
@@ -71,39 +83,188 @@ func prune(keep):
 			animals[id].node.queue_free()
 			animals.erase(id)
 
+func flee(a,point):
+	if a.startle>.4:return
+	var away=a.node.position-point
+	away.y=0
+	if away.length_squared()>.0001:a.dir=away.normalized()
+	a.startle=a.rng.randf_range(2.1,3.4)
+	a.state=FLEE
+	a.timer=0.
+	a.call=0.
+
 func scare(p,r):
 	for a in animals.values():
-		var away=a.node.position-p
-		away.y=0
-		if away.length_squared()<r*r and a.startle<.2:
-			a.dir=away.normalized()
-			a.startle=1.6
+		var offset=a.node.position-p
+		offset.y=0.
+		if offset.length_squared()<r*r:flee(a,p)
 
-func advance(dt,t,players):
-	for u in players.values():scare(u.p,6.)
-	for id in animals:
-		var a=animals[id]
-		var phase=t*.65+id
-		a.startle=maxf(a.startle-dt,0.)
-		var m=a.node
-		var goal=a.home+Vector3(sin(phase),0,cos(phase*.72))*3.
-		var dir=goal-m.position
-		dir.y=0
-		if a.startle>0.:dir=a.dir*5.
-		var v=m.position+dir.limit_length(5. if a.startle>0 else 1.75)*dt
-		var h=land.h(v.x,v.z)
-		if a.k==FISH and h>19.72 or a.k==RUNNER and h<20.:
-			v=m.position
-			h=land.h(v.x,v.z)
-		v.y=maxf(h,20.)
-		match a.k:
-			FISH:v.y=19.82
-			SKIMMER:v.y+=1.1+.36*sin(phase*7.)
-			GLIDER:v.y+=6.+sin(phase*3.)+2.*sin(a.startle*1.96)
-			FROG:v.y+=.11+.26*maxf(0.,sin(phase*10.))
-			RUNNER:v.y+=.23+.07*absf(sin(phase*19.))
-		m.position=v
-		m.rotation.y=atan2(-dir.x,-dir.z)
+func passing_shot(p,end):
+	for a in animals.values():
+		var closest=Geometry3D.get_closest_point_to_segment(a.node.position,p,end)
+		if closest.distance_squared_to(a.node.position)<36.:flee(a,closest)
+
+func choose(a):
+	a.dir=a.dir.rotated(UP,a.rng.randf_range(-1.45,1.45))
+	a.timer=a.rng.randf_range(2.,5.)
+	a.state=ROAM
+	a.pace=a.rng.randf_range(.72,1.2)
+
+# Find a shallow shore. Approach on foot, stopping with the muzzle over water.
+func seek(a):
+	var p=a.node.position
+	a.thirst=a.rng.randf_range(8.,15.)
+	for j in 12:
+		var d=a.dir.rotated(UP,j*TAU/12.)
+		for i in range(1,17):
+			var q=p+d*i
+			if land.h(q.x,q.z)>20.:continue
+			var shore=q-d
+			for step in 6:
+				var mid=(shore+q)*.5
+				if land.h(mid.x,mid.z)>20.:shore=mid
+				else:q=mid
+			if land.h(shore.x-d.x*.32,shore.z-d.z*.32)>20.14:break
+			a.water=q
+			a.state=SEEK_WATER
+			a.timer=24.
+			a.dir=d
+			return
+
+func decide(a,dt):
+	a.timer-=dt
+	a.meal-=dt
+	a.thirst-=dt
+	if a.startle>0.:
+		a.startle=maxf(0.,a.startle-dt)
+		if a.startle==0.:choose(a)
+		return
+	if a.timer<=0.:choose(a)
+	if a.state==ROAM:
+		if a.k==RUNNER and a.thirst<=0.:seek(a)
+		if a.state==ROAM and a.meal<=0. and a.k in [RUNNER,FROG,FISH]:
+			if a.k==RUNNER:
+				var p=a.node.position
+				var cover=land.cover_near(Vector2(p.x,p.z))
+				var nearest=5.
+				var food=Vector3.ZERO
+				for patch in cover:
+					if land.fern_sites.has(patch):continue
+					var delta=Vector3(patch.x-p.x,0,patch.y-p.z)
+					if delta.length()<nearest:
+						nearest=delta.length()
+						food=delta
+				if nearest>1.1:
+					if nearest<5.:
+						a.dir=food.normalized()
+						a.timer=nearest/SPEED[RUNNER]/a.pace
+						a.meal=maxf(.15,a.timer-.6)
+					else:a.meal=2.
+					return
+				if nearest>.01:a.dir=food.normalized()
+			a.state=FEED
+			a.timer=a.rng.randf_range(2.4,4.5)
+			a.meal=a.rng.randf_range(13.,28.)
+			a.call=0.
+	if a.state==SEEK_WATER:
+		var delta=a.water-a.node.position
+		delta.y=0
+		if delta.length()<.34:
+			a.state=DRINK
+			a.timer=3.1
+			a.call=0.
+			a.thirst=a.rng.randf_range(28.,48.)
+		else:a.dir=delta.normalized()
+
+func step_ok(a,p,q):
+	if maxf(absf(q.x),absf(q.z))>798.:return false
+	var h=land.h(q.x,q.z)
+	if a.k==FISH:return h<19.72
+	if a.k==RUNNER and h<20.:return false
+	if a.k==FROG and h<19.65 and h<=land.h(p.x,p.z):return false
+	if a.k in [FROG,RUNNER]:
+		if absf(h-land.h(p.x,p.z))>p.distance_to(q)*1.1+.002:return false
+		var floor_p=land.walk(Vector3(q.x,h,q.z))
+		return Vector2(floor_p.x-q.x,floor_p.z-q.z).length_squared()<.0001 and absf(floor_p.y-h)<.15
+	return not land.district.blocked(p,q)
+
+func move_animal(a,dt):
+	var k=a.k
+	var m=a.node
+	var p=m.position
+	var speed=ESCAPE[k] if a.state==FLEE else SPEED[k]*a.pace
+	if a.state in [FEED,DRINK]:speed=0.
+	if k==FROG:speed*=maxf(0.,sin(a.phase))*PI
+	var q=p
+	if speed>0.:
+		for angle in [0.,.64,-.64,1.23,-1.23,2.1,-2.1,PI]:
+			var direction=a.dir.rotated(UP,angle)
+			var next=p+direction*speed*dt
+			if not step_ok(a,p,next):continue
+			q=next
+			if angle!=0. and a.state==SEEK_WATER:choose(a)
+			a.dir=direction
+			break
+		if q==p and a.state!=FLEE:choose(a)
+	var h=land.h(q.x,q.z)
+	match k:
+		RUNNER:q.y=h+.42
+		FROG:q.y=maxf(19.94,h)+.098+.16*maxf(0.,sin(a.phase)) if speed>0 else maxf(19.94,h)+.098
+		FISH:q.y=19.81+.055*sin(a.phase*.3)
+		SKIMMER,GLIDER:
+			var height=1.04 if k==SKIMMER else 5.6
+			var goal=maxf(h,20.)+height*(1.5 if a.state==FLEE else 1.)+.22*sin(a.phase*.23)
+			q.y=maxf(h+.4,move_toward(p.y,goal,dt*4.))
+	m.position=q
+	m.rotation.y=lerp_angle(m.rotation.y,atan2(-a.dir.x,-a.dir.z),minf(1.,dt*(16. if a.state==FLEE else 6.)))
+
+func advance(dt,_t,players):
+	for u in players.values():scare(u.p,3.)
+	for a in animals.values():
+		decide(a,dt)
+		move_animal(a,dt)
+		animate(a,dt)
+
+func pose(a,bone,x=0.,y=0.,z=0.):
+	a.rig.set_bone_pose_rotation(a.bones[bone],Quaternion.from_euler(Vector3(x,y,z)))
+
+func animate(a,dt):
+	var fast=a.state==FLEE
+	var feeding=a.state in [FEED,DRINK]
+	var rate=[55.,7.,5.,7.5,5.6][a.k]
+	a.phase+=dt*rate*(2.05 if fast else (.52 if feeding else a.pace))
+	var t=a.phase
+	a.bend=move_toward(a.bend,1. if feeding else 0.,dt*3.)
+	var f=a.bend
+	match a.k:
+		RUNNER:
+			var reach=(.78 if fast else .36)*(1.-f)
+			var dip=f*(1.72+.105*sin(t))
+			pose(a,"Body",-.37*f)
+			pose(a,"Neck",-dip,.12*sin(.44*t))
+			pose(a,"Head",dip*.61+.08*sin(2.*t))
+			pose(a,"Tail",-.1*f,.17*sin(t))
+			pose(a,"Tip",.05*sin(t),.18*sin(t-.75))
+			for side in [-1,1]:
+				var swing=reach*sin(t)*side
+				var fold=reach*maxf(0.,cos(t)*side)
+				pose(a,"Hip"+str(side),swing+.32*fold+.37*f)
+				pose(a,"Knee"+str(side),-fold)
+				pose(a,"Foot"+str(side),.72*fold-swing*.38)
+		FROG:
+			pose(a,"Head",.14*sin(t)-.38*f)
+			for side in [-1,1]:pose(a,"Leg"+str(side),.92*maxf(0.,sin(t))*(1.-f))
+		FISH:
+			pose(a,"Body",-.24*f,.13*sin(t))
+			pose(a,"Tail",0.,.34*sin(t-.7))
+			pose(a,"Tip",0.,.52*sin(t-1.3))
+		GLIDER,SKIMMER:
+			var flap=.62*sin(t)
+			if a.k==GLIDER:
+				if not fast:flap*=smoothstep(-.55,.35,sin(t*.18))
+				pose(a,"Head",-.18,.24*sin(.34*t))
+			for side in [-1,1]:pose(a,"Wing"+str(side),0.,0.,side*(.12+flap))
+	cue(a,dt)
 
 func snapshot(p):
 	var data=PackedFloat32Array()
@@ -111,23 +272,30 @@ func snapshot(p):
 		var a=animals[id]
 		var v=a.node.position
 		if p.distance_squared_to(v)<90.*90.:
-			data.append_array(PackedFloat32Array([id,a.k,v.x,v.y,v.z,a.node.rotation.y]))
+			data.append_array(PackedFloat32Array([id,a.k,v.x,v.y,v.z,a.node.rotation.y,a.state,a.pace]))
 	return data
 
 func receive(data):
+	if data.size()%STRIDE:return
 	var keep={}
-	for i in range(0,data.size(),6):
+	for i in range(0,data.size(),STRIDE):
 		var id=int(data[i])
 		keep[id]=true
 		var p=Vector3(data[i+2],data[i+3],data[i+4])
 		if not animals.has(id):spawn(id,int(data[i+1]),p)
-		animals[id].target=p
-		animals[id].node.rotation.y=data[i+5]
+		var a=animals[id]
+		a.target=p
+		a.yaw=data[i+5]
+		if a.state!=int(data[i+6]):a.call=0.
+		a.state=int(data[i+6])
+		a.pace=data[i+7]
 	prune(keep)
 
 func interpolate(dt):
 	for a in animals.values():
 		a.node.position=a.node.position.lerp(a.target,minf(1.,dt*14.))
+		a.node.rotation.y=lerp_angle(a.node.rotation.y,a.yaw,minf(1.,dt*14.))
+		animate(a,dt)
 
 func trace(p,dir,limit):
 	var result=null
@@ -136,7 +304,7 @@ func trace(p,dir,limit):
 		var v=a.node.position-p
 		var d=v.dot(dir)
 		if d<0 or d>limit:continue
-		var r=.12 if a.k<=FROG else .21
+		var r=[.09,.13,.2,.23,.21][a.k]
 		if (v-dir*d).length_squared()>r*r:continue
 		result=[id,d]
 		limit=d
@@ -146,3 +314,37 @@ func strike(id):
 	lost[id]=true
 	animals[id].node.queue_free()
 	animals.erase(id)
+
+const FLUTTER=preload("res://audio/fauna/flutter.wav")
+const RIPPLE=preload("res://audio/fauna/ripple.wav")
+const SPLASH=preload("res://audio/fauna/splash.wav")
+const ALARM=preload("res://audio/fauna/alarm.wav")
+const CHEW=preload("res://audio/movement/crackle.wav")
+const NORMAL=[FLUTTER,preload("res://audio/fauna/croak.wav"),RIPPLE,
+	preload("res://audio/movement/litter1.wav"),preload("res://audio/fauna/call.wav")]
+const ALERT=[FLUTTER,SPLASH,SPLASH,ALARM,preload("res://audio/fauna/wings.wav")]
+
+func cue(a,dt):
+	a.call-=dt
+	if a.call>0.:return
+	var fast=a.state==FLEE
+	var s=a.sound
+	var clip=NORMAL[a.k]
+	a.call=a.rng.randf_range(3.,8.)
+	if fast:
+		clip=ALERT[a.k]
+		a.call=1.25 if a.k!=RUNNER else 3.5
+	elif a.state==DRINK:
+		clip=preload("res://audio/fauna/sip.wav")
+		a.call=1.5
+	elif a.state==FEED:
+		clip=CHEW if a.k==RUNNER else RIPPLE
+		a.call=1.37
+	elif a.k==RUNNER:a.call=.65/a.pace
+	if a.k==FROG and land and land.h(a.node.position.x,a.node.position.z)>20.18:
+		if fast:clip=preload("res://audio/movement/grass2.wav")
+		elif a.state==FEED:clip=preload("res://audio/movement/twig0.wav")
+	s.stream=clip
+	s.pitch_scale=a.rng.randf_range(.92,1.08)*(1.45 if a.k==SKIMMER or clip==CHEW or clip==NORMAL[RUNNER] else 1.)
+	s.volume_db=[-23.,-13.,-22.,-17.,-12.][a.k]+(4. if fast else 0.)
+	if DisplayServer.get_name()!="headless" and s.is_inside_tree():s.play()

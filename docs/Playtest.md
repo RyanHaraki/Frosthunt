@@ -30,7 +30,7 @@ Take the outside stairs at Research Station 01 for a view from the upper floor. 
 
 Cross the river at Observation Post 3. Head northeast to the Nursery or southeast to the marsh. A fallen tree spans a narrow channel east of the post. Look for the helicopter wreck in the southwest jungle.
 
-Skimmers, frogs, fish, small runners and gliders react to hunters and gunfire. Only Utahraptors count toward your score.
+Skimmers, frogs, fish, small runners and gliders roam freely. Runners stop to graze and drink at shallow banks. Wildlife flees within 3 m of a hunter, 48 m of a gunshot or 6 m of a passing projectile. All distances except projectile proximity use horizontal separation. Use the same build on all computers because wildlife updates include behavior and pace. Only Utahraptors count toward your score.
 
 **Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 
@@ -271,3 +271,10 @@ The Utahraptor calls are speculative. [Research on birds and crocodilians](https
 Twig snaps use six edited takes from [Twig being snapped (multiple takes)](https://freesound.org/people/ZoshP/sounds/552006/) by ZoshP, CC0.
 
 Tall grass uses three edited clips from [tall grass rustling 2.wav](https://freesound.org/people/jerry.berumen/sounds/542254/) by jerry.berumen, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The clips use mono audio, filtering, fades and gain adjustment.
+
+
+### Blackwater wildlife audio
+
+The wildlife calls use edited excerpts from the public domain crane, raven and alligator recordings listed above. Wings and feeding sounds reuse the game's foliage recordings.
+
+The files `ripple.wav`, `sip.wav` and `splash.wav` in `audio/fauna` adapt [Water sound 02 by Anasskoko](https://commons.wikimedia.org/wiki/File:Water_sound_02.ogg). These three clips retain the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). Changes include trimming, mono conversion, pitch, filtering, fades and repetition.

@@ -741,6 +741,9 @@ func fauna_frame(data:PackedFloat32Array):
 
 func set_reserve(index,anchors):
 	valley.load_ground(index)
+	if wildlife and not valley.district:
+		wildlife.queue_free()
+		wildlife=null
 	if valley.district and not wildlife:
 		wildlife=preload("res://scripts/world/fauna.gd").new()
 		add_child(wildlife)
@@ -1499,6 +1502,7 @@ func startled(d,id,incoming,shot,wounded):
 		if wounded:d.stun=.075
 
 func passing_shot(b,end):
+	if wildlife:wildlife.passing_shot(b.p,end)
 	if practice:return
 	var segment=end-b.p
 	var length2=segment.length_squared()
