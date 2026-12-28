@@ -310,7 +310,7 @@ func cascade():
 	# and phase. Vertex colour supplies independent random values per quad.
 	var random=RandomNumberGenerator.new()
 	random.seed=606
-	var counts=[560,49,34]
+	var counts=[384,64] # droplet bursts and soft puffs
 	# Cut transparent corners off the large sprites to reduce overdraw.
 	var quad=[Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]
 	var octagon=[]
@@ -323,7 +323,7 @@ func cascade():
 			var upper=(burst if layer==0 else i)%8==0
 			var dx=random.randf_range(-5.1,5.1)
 			if layer==0:dx=4.83*sin(burst*2.4)+dx*.06
-			var at=Vector3(-4.+dx,.04,3.52-.052*dx*dx)
+			var at=Vector3(-4.+dx,.04,4.03-.052*dx*dx)
 			if upper:at=Vector3(-5.+dx*.36,9.2,-3.8)
 			at.z+=random.randf_range(-.52,.52)
 			# Droplets launch in small groups. Shuffle the other layers.
@@ -338,6 +338,7 @@ func cascade():
 				spray.set_uv(uv)
 				spray.add_vertex(at)
 	cascade_mesh(spray,"Hollow spray",preload("res://shaders/spray.gdshader"),2)
+	random.seed=607 # Keep the bank foliage independent of particle counts.
 	var leaves=[]
 	for i in 72:
 		var x=-14.+20.*i/72.
