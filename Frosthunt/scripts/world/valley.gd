@@ -29,13 +29,12 @@ func nearby(p):
 			if bins.has(k):list.append_array(bins[k])
 	return list
 var water
-const RESERVES=[
-	["Frostpine Valley","Cretaceous","Lake islands and highland trails","terrain"],
-	["Red Crown","Triassic","Caldera passes and sandstone mesas","maps/crown"],
-	["Fern Delta","Carboniferous","Braided channels and fern islands","maps/delta"],
-	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"],
-	["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"],
-	["The Ashlands","Late Cretaceous","Basalt coast and volcanic rim","maps/ashlands"]]
+# Stable IDs are shared by the menu, command line, replay and network.
+const RESERVES={
+	0:["Frostpine Valley","Cretaceous","Lake islands and highland trails","terrain"],
+	BASIN:["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"],
+	ASHLANDS:["The Ashlands","Late Cretaceous","Basalt coast and volcanic rim","maps/ashlands"]
+}
 # Half width in metres, raptor count, number hunting in pairs.
 const SETTINGS={BASIN:[800.,12,0],ASHLANDS:[1500.,20,0]}
 var reserve=-1
@@ -65,7 +64,7 @@ func load_ground(index):
 		district.queue_free()
 		district=null
 	if e.sky:
-		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2),Vector3(.91,1.,.88),Vector3(1.25,.68,.43)][index])
+		e.sky.sky_material.set_shader_parameter("tint",{0:Vector3.ONE,BASIN:Vector3(.91,1.,.88),ASHLANDS:Vector3(1.25,.68,.43)}[index])
 	for node in tiles.values():node.queue_free()
 	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
@@ -147,7 +146,7 @@ func light_at(p):
 	e.fog_depth_end=sight
 	e.fog_light_color=Color("a9b5b6").lerp(Color("6d9085"),c.r).lerp(Color("c6ae9a"),c.g).lerp(Color("c2d2e2"),c.b)
 	if reserve>0:
-		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2"),Color("9daa80"),Color("f08d52")][reserve]
+		var tint=Color("9daa80") if reserve==BASIN else Color("f08d52")
 		e.fog_light_color=e.fog_light_color.lerp(tint,.34)
 	if reserve==ASHLANDS:
 		e.fog_light_color=Color("bb8063").lerp(Color("919576"),c.r)

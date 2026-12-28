@@ -4,16 +4,13 @@ Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
-## Six hunting reserves
+## Three hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Each of the other four reserves covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
 | Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
-| Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
-| Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
-| White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
 | The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
 
@@ -194,7 +191,7 @@ Look for clearer prints in mud or snow when you lose a trail on rock. Running an
 
 ## Read a territory
 
-Look for old bones at feeding sites. Check nearby cover before you approach. On larger reserves, hunting pairs can share one feeding site. Raptors return to sheltered resting places and hunting grounds. Some also visit nearby water. Check the banks for mud prints. A disturbance can interrupt the route.
+Look for old bones at feeding sites. Check nearby cover before you approach. In Frostpine Valley, hunting pairs can share one feeding site. Raptors return to sheltered resting places and hunting grounds. Some also visit nearby water. Check the banks for mud prints. A disturbance can interrupt the route.
 
 ## Track a wounded raptor
 

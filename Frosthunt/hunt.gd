@@ -358,13 +358,13 @@ func select_reserve(mode):
 	show_section(reserves)
 
 func reserve_list():
-	for i in valley.RESERVES.size():
+	for i in valley.RESERVES:
 		var entry=valley.RESERVES[i]
 		var row=Button.new()
 		reserves.add_child(row)
 		row.name=entry[0]
-		row.position=Vector2(72,206+i*66)
-		row.size=Vector2(390,63)
+		row.position=Vector2(72,216+row.get_index()*83)
+		row.size=Vector2(390,71)
 		row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		row.pressed.connect(func():start(hunt_mode,i))
 		for state in ["normal","hover","pressed","focus"]:
@@ -384,13 +384,13 @@ func reserve_list():
 		atlas.texture=valley.map_image(i)
 		atlas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		atlas.position=Vector2(6,6)
-		atlas.size=Vector2(51,51)
+		atlas.size=Vector2(59,59)
 		row.add_child(atlas)
-		label(row,entry[1].to_upper(),72,1,12,AMBER)
-		label(row,entry[0],72,15,21,Color("fff0c9"))
-		label(row,entry[2],72,42,14,Color("dfcfaa"))
+		label(row,entry[1].to_upper(),82,3,12,AMBER)
+		label(row,entry[0],82,18,22,Color("fff0c9"))
+		label(row,entry[2],82,48,14,Color("dfcfaa"))
 		for child in row.get_children():child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	command(reserves,preload("res://textures/ui/back.png"),"Back",72,607,back)
+	command(reserves,preload("res://textures/ui/back.png"),"Back",72,465,back)
 
 func lobby():
 	menu.size=Vector2(1280,720)
@@ -850,6 +850,7 @@ func beast(i):
 var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
 func initial_survey(index:int,anchors:PackedVector2Array,points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
+	if not valley.RESERVES.has(index):return
 	if not trails.survey_marks.is_empty() or points.size()!=anchors.size() or anchors.size()!=valley.SETTINGS.get(index,[2000.,24,12])[1]:return
 	if not multiplayer.is_server():set_reserve(index,anchors)
 	survey.points=points
@@ -860,7 +861,9 @@ func initial_survey(index:int,anchors:PackedVector2Array,points:PackedVector3Arr
 	territories.place_remains(points)
 func launch_reserve():
 	for arg in args:
-		if arg.begins_with("map="):return clampi(int(arg.trim_prefix("map=")),0,valley.RESERVES.size()-1)
+		if arg.begins_with("map="):
+			var id=int(arg.trim_prefix("map="))
+			if valley.RESERVES.has(id):return id
 	return 0
 
 func start_range():

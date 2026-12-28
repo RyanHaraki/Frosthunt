@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 6 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 3 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>
@@ -22,16 +22,13 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
-## Six hunting reserves
+## Three hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Each of the other four reserves covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
 | Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
-| Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
-| Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
-| White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Follow the orange poles east to the Boneyard. |
 | The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
 
@@ -79,7 +76,7 @@ Lower your sights and scroll to highlight an item. Left-click to equip it. Right
 | Inspect a print | Find a feeding site |
 | --- | --- |
 | ![A fresh, bloodied print and a saved compass bearing](docs/screenshots/tracking/Footprint-33.png) | ![Old ribs near the lakeshore](docs/screenshots/valley/Feeding-site-33.png) |
-| Hold **E** over a print. Press **T** to save its bearing. Release **E** and follow the blue compass mark. | Check the grass around old bones. On larger reserves, a hunting pair can return to the same feeding ground. |
+| Hold **E** over a print. Press **T** to save its bearing. Release **E** and follow the blue compass mark. | Check the grass around old bones. In Frostpine Valley, a hunting pair can return to the same feeding ground. |
 
 ### Watch a raptor notice you
 
