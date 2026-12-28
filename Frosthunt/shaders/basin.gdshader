@@ -8,6 +8,7 @@ uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D leaves : source_color, repeat_enable, filter_linear_mipmap;
 uniform float span=4000.;
 uniform bool blackwater;
+uniform bool volcanic;
 uniform sampler2D zones : filter_linear,repeat_disable;
 uniform sampler2D snow : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D micro : repeat_enable,filter_linear_mipmap_anisotropic;
@@ -67,6 +68,25 @@ void fragment(){
   vec3 path_color=mix(woodland,mud,.36+.35*n.g);
   path_color=mix(path_color,texture(stone,p*.19).rgb*.61,paved);
   t=mix(t,path_color,smoothstep(.18,.82,zone.a+.3*(k.b-.5)));
+ }
+ if(volcanic){
+  vec3 basalt=texture(stone,uv*.57).rgb*vec3(.39,.36,.38);
+  vec3 scoria=mix(dirt*vec3(.66,.38,.26),red*vec3(.49,.34,.31),patch);
+  float trail=smoothstep(.31,.86,zone.a+.25*(k.b-.5));
+  t=mix(scoria,turf*vec3(.67,.78,.43),zone.r*(1.-trail));
+  float ash=(1.-smoothstep(22.,34.,w.y+k.g*3.))*(1.-zone.r);
+  t=mix(t,basalt,max(max(ash,smoothstep(.028,.21,steep)),smoothstep(99.,151.,w.y))*.88);
+  float scree=smoothstep(.44,.75,k.b*.5+n.g*.4+patch*.21);
+  t=mix(t,basalt,scree*.74);
+  float woods=1.-smoothstep(45.,180.,distance(p,vec2(-889.,-180.)));
+  t=mix(t,mix(dirt*.41,turf*.5,patch),woods*.8);
+  t=mix(t,scoria*1.14,trail*.26*(1.-ash));
+  t=mix(t,basalt,1.-smoothstep(31.,52.,distance(p,vec2(-580.,-771.))));
+  t=mix(t,mix(basalt,turf*.68,patch),1.-smoothstep(42.,89.,distance(p,vec2(740.,557.))));
+  float sulfur=1.-smoothstep(65.,192.,length(p-vec2(657.,-545.)));
+  t=mix(t,texture(sand,uv).rgb*vec3(.81,.68,.13),sulfur*smoothstep(.51,.97,k.g+COLOR.r*.32+patch*.21)*.86);
+  float pan=1.-smoothstep(133.,281.,length(p-vec2(-662.,639.)));
+  t=mix(t,mix(scoria,texture(sand,uv*.72).rgb*vec3(.69,.52,.45),.68),pan*.73);
  }
  float summit_rock=max(smoothstep(155.,166.,w.y),smoothstep(.17,.26,steep));
  vec3 cliff=mix(texture(stone,vec2(p.x,w.y)*.18).rgb,texture(stone,vec2(p.y,w.y)*.18).rgb,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x));

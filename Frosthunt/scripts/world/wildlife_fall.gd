@@ -5,7 +5,7 @@ const UP=Vector3.UP
 const Z=Vector3.BACK
 const FISH=2
 const CORE=[Vector3(.024,.063,.023),Vector3(.079,.051,.09),Vector3(.057,.122,.16),
-	Vector3(.138,.079,1.),Vector3(.078,.069,.32)] # radius, half shaft, mass
+	Vector3(.138,.079,1.),Vector3(.078,.069,.32),Vector3(.061,.091,.36),Vector3(.105,.095,.56)] # radius, half shaft, mass
 var model
 var rig
 var parts=[]
@@ -122,6 +122,17 @@ func setup(a,land,motion,shot,offset,slot):
 				segment("Hip"+s,Vector3(0,-.131,-.104),.061,.32,1.21)
 				segment("Knee"+s,Vector3(0,-.154,.112),.03,.15,1.08)
 				segment("Foot"+s,Vector3(0,-.135,-.09),.019,.066,1.05)
+		5:
+			segment("Head",-Z*.13,.045,.085,.68)
+			segment("Tail",Z*.25,.031,.094,.85)
+			segment("Tip",Z*.29,.016,.045,1.)
+			for s in [-1,1]:
+				for part in ["Leg","Arm"]:segment(part+str(s),Vector3(.1*s,-.07,0),.02,.04,1.2)
+		6:
+			segment("Head",Vector3(0,.14,-.16),.061,.132,.89)
+			for s in [-1,1]:
+				segment("Leg"+str(s),Vector3(.014*s,-.244,-.012),.017,.059,1.29)
+				segment("Wing"+str(s),Z*.34,.04,.085,1.44)
 	var impulse=shot.normalized()
 	var local_hit=model.basis.inverse()*impulse
 	var spin=model.basis*Vector3(local_hit.z*2.,0.,-signf(local_hit.x+.001)*5.)

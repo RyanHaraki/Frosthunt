@@ -363,8 +363,8 @@ func reserve_list():
 		var row=Button.new()
 		reserves.add_child(row)
 		row.name=entry[0]
-		row.position=Vector2(72,207+i*76)
-		row.size=Vector2(390,71)
+		row.position=Vector2(72,206+i*66)
+		row.size=Vector2(390,63)
 		row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		row.pressed.connect(func():start(hunt_mode,i))
 		for state in ["normal","hover","pressed","focus"]:
@@ -384,13 +384,13 @@ func reserve_list():
 		atlas.texture=valley.map_image(i)
 		atlas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		atlas.position=Vector2(6,6)
-		atlas.size=Vector2(59,59)
+		atlas.size=Vector2(51,51)
 		row.add_child(atlas)
-		label(row,entry[1].to_upper(),82,3,12,AMBER)
-		label(row,entry[0],82,18,22,Color("fff0c9"))
-		label(row,entry[2],82,48,14,Color("dfcfaa"))
+		label(row,entry[1].to_upper(),72,1,12,AMBER)
+		label(row,entry[0],72,15,21,Color("fff0c9"))
+		label(row,entry[2],72,42,14,Color("dfcfaa"))
 		for child in row.get_children():child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	command(reserves,preload("res://textures/ui/back.png"),"Back",72,593,back)
+	command(reserves,preload("res://textures/ui/back.png"),"Back",72,607,back)
 
 func lobby():
 	menu.size=Vector2(1280,720)
@@ -801,8 +801,12 @@ func send_rest(id,at,rotations):
 
 func set_reserve(index,anchors):
 	valley.load_ground(index)
+	if basin_audio and basin_audio.volcanic!=(index==valley.ASHLANDS) and valley.district:
+		basin_audio.queue_free()
+		basin_audio=null
 	if valley.district and not basin_audio:
 		basin_audio=preload("res://scripts/world/basin_audio.gd").new()
+		basin_audio.volcanic=index==valley.ASHLANDS
 		add_child(basin_audio)
 	elif not valley.district and basin_audio:
 		basin_audio.queue_free()

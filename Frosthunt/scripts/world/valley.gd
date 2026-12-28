@@ -6,7 +6,8 @@ var population=24
 var paired=12
 var district
 const BASIN=4
-const TILE=125.
+const ASHLANDS=5
+var TILE=125.
 var heights=PackedFloat32Array()
 var tiles={}
 var forest={}
@@ -33,9 +34,10 @@ const RESERVES=[
 	["Red Crown","Triassic","Caldera passes and sandstone mesas","maps/crown"],
 	["Fern Delta","Carboniferous","Braided channels and fern islands","maps/delta"],
 	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"],
-	["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"]]
+	["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"],
+	["The Ashlands","Late Cretaceous","Basalt coast and volcanic rim","maps/ashlands"]]
 # Half width in metres, raptor count, number hunting in pairs.
-const SETTINGS={BASIN:[800.,12,0]}
+const SETTINGS={BASIN:[800.,12,0],ASHLANDS:[1500.,20,0]}
 var reserve=-1
 var climates:Image
 var atlas:Texture2D
@@ -52,6 +54,10 @@ func load_ground(index):
 	population=settings[1]
 	paired=settings[2]
 	CELL=extent/512.
+	# 32 complete heightfield cells per volcanic tile. No fractional seams.
+	TILE=32.*CELL if index==ASHLANDS else 125.
+	earth.set_shader_parameter("volcanic",index==ASHLANDS)
+	horizon.visible=index!=ASHLANDS
 	earth.set_shader_parameter("span",extent*2.)
 	earth.set_shader_parameter("blackwater",index==BASIN)
 	if water:water.set_shader_parameter("blackwater",index==BASIN)
@@ -59,7 +65,7 @@ func load_ground(index):
 		district.queue_free()
 		district=null
 	if e.sky:
-		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2),Vector3(.91,1.,.88)][index])
+		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2),Vector3(.91,1.,.88),Vector3(1.25,.68,.43)][index])
 	for node in tiles.values():node.queue_free()
 	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
@@ -83,8 +89,8 @@ func load_ground(index):
 	upload_relief()
 	earth.set_shader_parameter("shore",ImageTexture.create_from_image(Image.create_from_data(1025,1025,false,Image.FORMAT_R8,shore)))
 	build_grid()
-	if index==BASIN:
-		district=preload("res://scripts/world/blackwater.gd").new()
+	if index in [BASIN,ASHLANDS]:
+		district=preload("res://scripts/world/ashlands.gd").new() if index==ASHLANDS else preload("res://scripts/world/blackwater.gd").new()
 		add_child(district)
 		district.build(self)
 
@@ -141,8 +147,11 @@ func light_at(p):
 	e.fog_depth_end=sight
 	e.fog_light_color=Color("a9b5b6").lerp(Color("6d9085"),c.r).lerp(Color("c6ae9a"),c.g).lerp(Color("c2d2e2"),c.b)
 	if reserve>0:
-		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2"),Color("9daa80")][reserve]
+		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2"),Color("9daa80"),Color("f08d52")][reserve]
 		e.fog_light_color=e.fog_light_color.lerp(tint,.34)
+	if reserve==ASHLANDS:
+		e.fog_light_color=Color("bb8063").lerp(Color("919576"),c.r)
+		e.sky.sky_material.set_shader_parameter("crater",Vector2(-p.x,-390.-p.z))
 	water.set_shader_parameter("mist",e.fog_light_color)
 	water.set_shader_parameter("reach",sight)
 	e.ambient_light_energy=.64-.13*c.r+.03*c.b
@@ -372,6 +381,7 @@ func trees(q):
 		var density=(.32+.31*region.r+.21*patch)*lerpf(.23,1.,smoothstep(.12,.44,lane))*lerpf(.52,1.,edge)*(1.-.9*region.g)*(1.-.71*region.b)
 		if district:
 			density=clampf(density*1.32+.1*region.r,.02,.97)
+		if reserve==ASHLANDS:density*=1.-smoothstep(.31,.77,region.g)
 		if rng.randf()>density:continue
 		a.append(Vector4(x,h(x,z),z,rng.randf_range(.54,1.34)*(1.+.25*region.r)))
 	# Seed the understory separately to preserve the original mature trees.
@@ -428,7 +438,7 @@ func make_tile(q):
 	# Height displacement happens after culling. Include the full elevation span.
 	land.custom_aabb=AABB(Vector3.ZERO,Vector3(TILE,270.,TILE))
 	node.add_child(land)
-	if district:district.decorate(node,q)
+	if reserve==BASIN:district.decorate(node,q)
 	var sets=[]
 	for i in grove.meshes.size():sets.append([])
 	var rng=RandomNumberGenerator.new()
@@ -436,6 +446,9 @@ func make_tile(q):
 	for t in trees(q):
 		var tr=Transform3D(Basis(Vector3.UP,t.x*6.).scaled(Vector3.ONE*t.w),Vector3(t.x,t.y,t.z))
 		var c=zone(t.x,t.z)
+		if reserve==ASHLANDS and c.g>.39:
+			sets[0].append(tr)
+			continue
 		if district and t.w>=.54:
 			if t.y<21.8:
 				sets[0].append(tr)
@@ -590,7 +603,7 @@ func brush(q):
 			if range_lane.has_point(b):continue
 			patches.append(b)
 			register_cover(b,rng.randf_range(1.37,2.28) if extra else rng.randf_range(1.47,1.91)+.25*c.r+.14*fringe)
-	if district:
+	if reserve==BASIN:
 		for stand in district.layout(q).bamboo:
 			var pt=Vector2(stand.origin.x,stand.origin.z)
 			bamboo_sites[pt]=true
@@ -710,7 +723,7 @@ func gradient(p:Vector3)->Vector2:
 	var e=sample_at(i+1,j+1)
 	return Vector2(e-c,e-b)/CELL
 func accessible(p:Vector3)->bool:
-	return p.y<=HUNTER_CEILING and (gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p)))
+	return (reserve!=ASHLANDS or p.y>=18.65) and p.y<=HUNTER_CEILING and (gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p)))
 func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var delta=destination-origin
 	delta.y=0.

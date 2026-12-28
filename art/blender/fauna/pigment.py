@@ -2,7 +2,7 @@
 import numpy as np
 
 def pigment(species):
-    rng=np.random.default_rng(['Runner','Frog','Fish','Glider','Skimmer'].index(species)+74)
+    rng=np.random.default_rng(['Runner','Frog','Fish','Glider','Skimmer','Lizard','Shorebird'].index(species)+74)
     y,x=np.mgrid[:512,:512]/511.
     def noise(w,h):
         grid=rng.standard_normal((h+1,w+1))
@@ -28,6 +28,8 @@ def pigment(species):
     def spot(a,b,w,h):
         return fade((1-((u-a)/w)**2-((v-b)/h)**2)*4)
     back,side,belly={
+        'Lizard':('222520','736445','c19958'),
+        'Shorebird':('272320','9a8776','e7d7bd'),
         'Runner':('473927','b68d58','e3c798'),
         'Frog':('54532b','8e8645','decda4'),
         'Glider':('39302a','91603e','e2cdab'),
@@ -35,7 +37,14 @@ def pigment(species):
         'Skimmer':('202826','4b7463','b7a669')}[species]
     hide=wash(color(side),belly,(.41-t)*6)
     hide=wash(hide,back,(t-.51)*2.2)
-    if species=='Runner':
+    if species=='Lizard':
+        hide=wash(hide,'302921',fade(np.sin(78*u+3*t+cloud*.47)*3)*fade(4*t-1))
+        hide=wash(hide,'ef9d36',band(.63+.046*np.sin(u*36),.052))
+        hide=wash(hide,'bb4223',spot(.17,.39,.079,.23))
+    elif species=='Shorebird':
+        hide=wash(hide,'f5e5bf',band(.71,.14)*fade((.38-u)*20))
+        hide=wash(hide,'211a15',band(.57,.078)*fade((.33-u)*28))
+    elif species=='Runner':
         # Interrupted ochre bars, buff streaks on the shoulders and a dark eye mask.
         wave=np.sin(80*u+2*np.sin(23*u)+v*2.6+cloud*.29+broken*.18)
         hide=wash(hide,'372f23',(wave-.26)*3*fade((t-.51+.12*np.sin(37*u))*9))

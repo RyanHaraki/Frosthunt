@@ -1,4 +1,5 @@
 shader_type sky;
+uniform vec2 crater;
 uniform vec3 tint=vec3(1.);
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 float haze(vec2 uv){
@@ -14,6 +15,19 @@ void sky(){
  float lit=clamp(.51+7.0*(haze(p+vec2(.003,.005))-c),0.,1.);
  vec3 cloud=mix(vec3(.45,.49,.54),vec3(1.,.947,.844),lit);
  base=mix(base,cloud,smoothstep(.375,.61,c)*smoothstep(.0,.14,h)*.95);
+ if(tint.r>1.2){
+  vec2 radial=crater/max(1.,length(crater));
+  float along=dot(radial,e.xz);
+  float across=dot(vec2(radial.y,-radial.x),e.xz);
+  float peak=clamp(227./max(length(crater),520.),.16,.43);
+  float ridge=haze(vec2(across*3.4,.61));
+  float slope=peak*max(.0,1.-1.55*abs(across))+.11*(ridge-.48)+.04*(c-.5);
+  slope=min(slope,peak*.88+.055*ridge);
+  float plume=haze(vec2(across*1.8,h*1.3-TIME*.023));
+  float smoke=1.-smoothstep(.012,.08+max(0.,h-peak)*.48,abs(across-(h-peak)*.39+.11*(plume-.5)));
+  base=mix(base,vec3(.19,.17,.19),smoke*smoothstep(peak-.03,peak+.07,h)*step(.5,along)*smoothstep(.23,.53,plume));
+  base=mix(base,mix(vec3(.24,.19,.18),vec3(.53,.44,.39),ridge*.59+.25*lit),step(.5,along)*(1.-smoothstep(slope-.002,slope+.003,h)));
+ }
  float g=max(a,0.);
  COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
 }

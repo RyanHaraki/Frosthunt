@@ -139,7 +139,7 @@ func obstacles(origin):
 	for x in range(q.x-2,q.x+3):
 		for z in range(q.y-2,q.y+3):
 			var key=Vector2i(x,z)
-			var rect=Rect2(Vector2(key)*125.,Vector2.ONE*125.)
+			var rect=Rect2(Vector2(key)*land.TILE,Vector2.ONE*land.TILE)
 			if not rect.intersects(Rect2(corner,Vector2.ONE*384.)):continue
 			for b in land.brush(key):stamp(tex,(b-corner)/.375,land.COVER_RADIUS/.375,-(land.h(b.x,b.y)+land.canopy[b]))
 			if land.reserve==land.BASIN:

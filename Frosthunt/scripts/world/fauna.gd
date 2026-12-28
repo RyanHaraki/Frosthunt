@@ -1,14 +1,15 @@
 extends Node3D
 # The server owns paths and decisions. Clients pose the same rigs locally.
-enum {SKIMMER, FROG, FISH, RUNNER, GLIDER}
+enum {SKIMMER, FROG, FISH, RUNNER, GLIDER, LIZARD, SHOREBIRD}
 enum {ROAM, FEED, DRINK, FLEE, SEEK_WATER}
 const STEP=34
 const UP=Vector3.UP
-const SPEED=[1.42,.54,.68,.88,3.8]
-const ESCAPE=[4.8,2.15,2.9,5.6,7.4]
+const SPEED=[1.42,.54,.68,.88,3.8,.56,.81]
+const ESCAPE=[4.8,2.15,2.9,5.6,7.4,4.1,7.9]
 const MODELS=[preload("res://models/fauna/Skimmer.glb"),preload("res://models/fauna/Frog.glb"),
 	preload("res://models/fauna/Fish.glb"),preload("res://models/fauna/Runner.glb"),
-	preload("res://models/fauna/Glider.glb")]
+	preload("res://models/fauna/Glider.glb"),
+	preload("res://models/fauna/Lizard.glb"),preload("res://models/fauna/Shorebird.glb")]
 const STRIDE=8
 var animals={}
 var lost={}
@@ -35,7 +36,7 @@ func spawn(id,k,p):
 	var bones={}
 	for i in rig.get_bone_count():bones[String(rig.get_bone_name(i))]=i
 	var sound=AudioStreamPlayer3D.new()
-	sound.max_distance=[8.,24.,11.,25.,40.][k]
+	sound.max_distance=[8.,24.,11.,25.,40.,9.,32.][k]
 	sound.unit_size=3.
 	m.add_child(sound)
 	var rng=RandomNumberGenerator.new()
@@ -46,27 +47,45 @@ func spawn(id,k,p):
 		meal=rng.randf_range(4.,13.),thirst=rng.randf_range(2.,9.),call=rng.randf_range(.4,3.),
 		bend=0.,water=p,pace=1.,cruise=cruise_height(id) if k==GLIDER else 1.04}
 
+func island_kind(p,id):
+	var pt=Vector2(p.x,p.z)
+	if p.y<18.8 or p.y>165.:return -1
+	if pt.distance_to(Vector2(740,557))<165.:
+		if p.y<19.7:return FISH
+		if p.y<22.:return FROG if id%2 else SKIMMER
+		return GLIDER if id%4==0 else RUNNER
+	if p.y<19.98:return -1
+	if p.y<28. and pt.length()>970.:return GLIDER if id%4==0 else SHOREBIRD
+	if id%5==0:return GLIDER
+	if land.zone(p.x,p.z).r>.32 and id%2:return RUNNER
+	return LIZARD if id%3 else -1
+
 func refresh(players):
 	var keep={}
 	for u in players.values():
 		var cell=Vector2i(floori(u.p.x/STEP),floori(u.p.z/STEP))
 		for x in range(cell.x-2,cell.x+3):
 			for z in range(cell.y-2,cell.y+3):
-				var id=(x+32)*64+z+32
+				var id=(x+64)*128+z+64 if land.reserve==land.ASHLANDS else (x+32)*64+z+32
 				if lost.has(id) or hash(id)%5==0:continue
 				if animals.has(id) or sleeping.has(id):continue
 				var p=land.ground(x*STEP+5+hash(id*23)%24,z*STEP+5+hash(id*17)%24)
-				if absf(p.x)>799 or absf(p.z)>799:continue
+				if maxf(absf(p.x),absf(p.z))>land.extent-1.:continue
 				var k=RUNNER if id%3 else GLIDER
 				if p.y<19.7:k=FISH if id%2 else SKIMMER
 				elif p.y<23.:k=FROG if id%2 else SKIMMER
-				if k in [RUNNER,FROG]:
+				if land.reserve==land.ASHLANDS:
+					k=island_kind(p,id)
+					if k<0:continue
+				if k in [RUNNER,FROG,LIZARD,SHOREBIRD]:
 					var safe=land.walk(p)
 					if safe.distance_squared_to(p)>.01:continue
 				if k==GLIDER:p.y+=cruise_height(id)
 				elif k==SKIMMER:p.y=maxf(p.y,20.)+1.04
 				elif k==FISH:p.y=19.81
 				elif k==RUNNER:p.y+=.42
+				elif k==LIZARD:p.y+=.09
+				elif k==SHOREBIRD:p.y+=.32
 				else:p.y=maxf(19.94,p.y)+.098
 				spawn(id,k,p)
 	# Stream by current position, not the cell where the animal was born.
@@ -151,7 +170,7 @@ func decide(a,dt):
 	if a.timer<=0.:choose(a)
 	if a.state==ROAM:
 		if a.k==RUNNER and a.thirst<=0.:seek(a)
-		if a.state==ROAM and a.meal<=0. and a.k in [RUNNER,FROG,FISH]:
+		if a.state==ROAM and a.meal<=0. and a.k in [RUNNER,FROG,FISH,LIZARD,SHOREBIRD]:
 			if a.k==RUNNER:
 				var p=a.node.position
 				var cover=land.cover_near(Vector2(p.x,p.z))
@@ -173,7 +192,7 @@ func decide(a,dt):
 				if nearest>.01:a.dir=food.normalized()
 			a.state=FEED
 			a.timer=a.rng.randf_range(2.4,4.5)
-			a.meal=a.rng.randf_range(13.,28.)
+			a.meal=a.rng.randf_range(4.,9.) if a.k in [LIZARD,SHOREBIRD] else a.rng.randf_range(13.,28.)
 			a.call=0.
 	if a.state==SEEK_WATER:
 		var delta=a.water-a.node.position
@@ -186,12 +205,14 @@ func decide(a,dt):
 		else:a.dir=delta.normalized()
 
 func step_ok(a,p,q):
-	if maxf(absf(q.x),absf(q.z))>798.:return false
+	if maxf(absf(q.x),absf(q.z))>land.extent-2.:return false
 	var h=land.h(q.x,q.z)
 	if a.k==FISH:return h<19.72
 	if a.k==RUNNER and h<19.90:return false
 	if a.k==FROG and h<19.65 and h<=land.h(p.x,p.z):return false
-	if a.k in [FROG,RUNNER]:
+	if a.k==SHOREBIRD and a.state==FLEE:return h>19.97 and not land.district.blocked(p,q)
+	if a.k in [LIZARD,SHOREBIRD] and h<19.98:return false
+	if a.k in [FROG,RUNNER,LIZARD,SHOREBIRD]:
 		if absf(h-land.h(p.x,p.z))>p.distance_to(q)*1.1+.002:return false
 		var floor_p=land.walk(Vector3(q.x,h,q.z))
 		return Vector2(floor_p.x-q.x,floor_p.z-q.z).length_squared()<.0001 and absf(floor_p.y-h)<.15
@@ -217,6 +238,10 @@ func move_animal(a,dt):
 		if q==p and a.state!=FLEE:choose(a)
 	var h=land.h(q.x,q.z)
 	match k:
+		LIZARD:q.y=h+.09
+		SHOREBIRD:
+			var lift=2.6*smoothstep(0.,.92,a.startle)
+			q.y=maxf(h+.32,move_toward(p.y,h+.32+lift,dt*4.8))
 		RUNNER:q.y=h+.42
 		FROG:q.y=maxf(19.94,h)+.098+.16*maxf(0.,sin(a.phase)) if speed>0 else maxf(19.94,h)+.098
 		FISH:q.y=19.81+.055*sin(a.phase*.3)
@@ -248,13 +273,30 @@ func pose(a,bone,x=0.,y=0.,z=0.):
 func animate(a,dt):
 	var fast=a.state==FLEE
 	var feeding=a.state in [FEED,DRINK]
-	var rate=[55.,7.,5.,7.5,5.6][a.k]
+	var rate=[55.,7.,5.,7.5,5.6,13.,9.][a.k]
 	var previous=a.phase
 	a.phase+=dt*rate*(2.05 if fast else (.52 if feeding else a.pace))
 	var t=a.phase
 	a.bend=move_toward(a.bend,1. if feeding else 0.,dt*3.)
 	var f=a.bend
 	match a.k:
+		LIZARD:
+			var gait=(1.-f)*sin(t)
+			pose(a,"Body",0.,.11*gait)
+			pose(a,"Head",.18*f,-.12*gait+.14*sin(t*.17))
+			pose(a,"Tail",0.,-.27*gait)
+			pose(a,"Tip",0.,-.39*sin(t-.9)*(1.-.88*f))
+			for side in [-1,1]:
+				pose(a,"Leg"+str(side),0.,.56*gait,-.12*maxf(0.,side*gait)*side)
+				pose(a,"Arm"+str(side),0.,-.54*gait,.12*maxf(0.,-side*gait)*side)
+		SHOREBIRD:
+			var wing=move_toward(a.get("spread",0.),1. if fast else 0.,dt*5.)
+			a.spread=wing
+			pose(a,"Body",-.53*f+.05*sin(t*2.))
+			pose(a,"Head",-.83*f*(.77+.23*sin(t*2.)),.16*sin(t*.33))
+			for side in [-1,1]:
+				pose(a,"Leg"+str(side),.44*side*sin(t)*(1.-f)*(1.-wing)-1.13*wing)
+				pose(a,"Wing"+str(side),wing*.83*sin(t),side*wing*1.52)
 		RUNNER:
 			if not feeding and a.node.position.y<20.42 and a.velocity.length_squared()>.01 and signf(cos(previous))!=signf(cos(t)):
 				wading.emit(a.node.position-UP*.42,fast)
@@ -327,7 +369,7 @@ func trace(p,dir,limit):
 		var v=a.node.position-p
 		var d=v.dot(dir)
 		if d<0 or d>limit:continue
-		var r=[.09,.13,.2,.23,.21][a.k]
+		var r=[.09,.13,.2,.23,.21,.117,.18][a.k]
 		if (v-dir*d).length_squared()>r*r:continue
 		result=[id,d]
 		limit=d
@@ -376,8 +418,10 @@ const ALARM=preload("res://audio/fauna/alarm.wav")
 const CHEW=preload("res://audio/movement/crackle.wav")
 const RIBBIT=preload("res://audio/fauna/ribbit.wav")
 const NORMAL=[FLUTTER,RIBBIT,RIPPLE,
-	preload("res://audio/movement/litter1.wav"),preload("res://audio/fauna/call.wav")]
-const ALERT=[FLUTTER,SPLASH,SPLASH,ALARM,preload("res://audio/fauna/wings.wav")]
+	preload("res://audio/movement/litter1.wav"),preload("res://audio/fauna/call.wav"),
+	preload("res://audio/movement/litter1.wav"),preload("res://audio/fauna/shore.wav")]
+const ALERT=[FLUTTER,SPLASH,SPLASH,ALARM,preload("res://audio/fauna/wings.wav"),
+	preload("res://audio/movement/grass1.wav"),preload("res://audio/fauna/wings.wav")]
 
 func cue(a,dt):
 	a.call-=dt
@@ -393,7 +437,8 @@ func cue(a,dt):
 		clip=preload("res://audio/fauna/sip.wav")
 		a.call=1.5
 	elif a.state==FEED:
-		clip=CHEW if a.k==RUNNER else RIPPLE
+		if a.k==LIZARD:return
+		clip=CHEW if a.k in [RUNNER,SHOREBIRD] else RIPPLE
 		a.call=1.37
 	elif a.k==RUNNER:
 		a.call=.65/a.pace
@@ -407,6 +452,6 @@ func cue(a,dt):
 		elif a.state==FEED:clip=preload("res://audio/movement/twig0.wav")
 	s.stream=clip
 	s.pitch_scale=a.rng.randf_range(.92,1.08)*(1.45 if a.k==SKIMMER or clip==CHEW or clip==NORMAL[RUNNER] else 1.)
-	s.volume_db=[-23.,-13.,-22.,-17.,-12.][a.k]+(4. if fast else 0.)
+	s.volume_db=[-23.,-13.,-22.,-17.,-12.,-27.,-14.][a.k]+(4. if fast else 0.)
 	if clip==RIBBIT:s.volume_db+=4.
 	if DisplayServer.get_name()!="headless" and s.is_inside_tree():s.play()

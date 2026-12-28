@@ -163,9 +163,11 @@ func beam(a,b,r,c):
 const SITES=preload("res://models/blackwater/sites.gd").DATA
 const MODELS=preload("res://models/blackwater/sites.glb")
 
-func install_sites():
-	var source=MODELS.instantiate()
-	var finishes={}
+func landmark_offsets():return LANDMARKS
+
+func install_sites(items=SITES,models=MODELS,extra={}):
+	var source=models.instantiate()
+	var finishes=extra.duplicate()
 	for key_name in ["surfaces","details","records"]:
 		var mat=StandardMaterial3D.new()
 		mat.albedo_texture=preload("res://models/blackwater/surfaces.png") if key_name=="surfaces" else preload("res://models/blackwater/details.png") if key_name=="details" else preload("res://models/blackwater/records.png")
@@ -179,8 +181,8 @@ func install_sites():
 		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		finishes[key_name]=mat
-	for id in SITES:
-		var item=SITES[id]
+	for id in items:
+		var item=items[id]
 		var p=item.origin
 		origin=Vector3(p[0],p[1],p[2])
 		if item.has("cap"):
@@ -290,14 +292,14 @@ func wilderness():
 	add_child(pool)
 	cascade()
 
-const HOLLOW=Vector3(0,20,-606)
+var waterfall=Vector3(0,20,-606)
 
 func cascade_mesh(surface,label,shader,priority):
 	var node=MeshInstance3D.new()
 	node.name=label
 	surface.index()
 	node.mesh=surface.commit()
-	node.position=HOLLOW
+	node.position=waterfall
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end=190.
 	node.material_override=ShaderMaterial.new()
@@ -403,10 +405,10 @@ func cascade():
 		if absf(x+6.)<2.8:continue
 		if i%2 and (x<-10.6 or x>1.4):
 			p=Vector3(x,8.84-.11*(x+4.),-3.12)
-		leaves.append(Transform3D(Basis(UP,i*2.4).scaled(Vector3.ONE*(1.4+.6*sin(i))),HOLLOW+p))
+		leaves.append(Transform3D(Basis(UP,i*2.4).scaled(Vector3.ONE*(1.4+.6*sin(i))),waterfall+p))
 	for i in 80:
 		var x=random.randf_range(6.2,8.1) if i%2 else random.randf_range(-16.,-11.)
-		var p=land.ground(x,-606.+random.randf_range(1.,17.))
+		var p=land.ground(waterfall.x+x,waterfall.z+random.randf_range(1.,17.))
 		if p.y>19.88:
 			leaves.append(Transform3D(Basis(UP,i*1.8).scaled(Vector3.ONE*random.randf_range(.7,2.7)),p))
 	land.scatter(self,land.grove.meshes[5],leaves,115.)
@@ -560,11 +562,11 @@ func pier_edge(a,b):
 var pier=[]
 var stairs=[]
 var routes=[]
-func build_routes():
+func build_routes(names=["Post","Station"],items=SITES):
 	# Two separate levels can occupy one cell. Join them only where
 	# successive steps agree in height, including both stair landings.
-	for id in ["Post","Station"]:
-		var base=get_node(SITES[id].title).position
+	for id in names:
+		var base=get_node(items[id].title).position
 		var graph=AStar3D.new()
 		var grid={}
 		for z in range(-10,28):

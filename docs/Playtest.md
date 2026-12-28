@@ -4,9 +4,9 @@ Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
-## Five hunting reserves
+## Six hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Each of the other four reserves covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -15,6 +15,20 @@ Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separat
 | Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
 | White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
+| The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
+
+## The Ashlands
+
+Open **Hunt solo** or **Host hunt** and select **The Ashlands**. Press **M** to find the eight landmarks.
+
+- Start at Blackglass Landing. Walk out of the water onto the ship ramp. Listen for surf and shorebirds.
+- Look for mineral rings on the fallen trunk at Stonewood. Check the hot ground for striped basalt lizards.
+- Follow the tracks under the ribs at the Ossuary and look for the field camp.
+- Cross the bridge at Sulfur Steps. Watch for steam in the sightline.
+- Follow the sound of falling water to Fernspring. Look for frogs, fish and small runners.
+- Climb the control room stairs at Meridian Borefield. Raptors can follow you.
+- Follow the lamp cable through Cinder Tubes. Use the openings to change tunnels.
+- Walk up the ridge to Rim Station. Listen for the rumble near the crater.
 
 ## Blackwater Basin
 

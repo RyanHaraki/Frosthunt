@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 5 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 6 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>
@@ -22,9 +22,9 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
-## Five hunting reserves
+## Six hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Each of the other four reserves covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -33,6 +33,20 @@ Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separat
 | Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
 | White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Follow the orange poles east to the Boneyard. |
+| The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
+
+## The Ashlands
+
+Open **Hunt solo** or **Host hunt** and select **The Ashlands**. Press **M** to find the eight landmarks.
+
+- Start at Blackglass Landing. Walk out of the water onto the ship ramp. Listen for surf and shorebirds.
+- Look for mineral rings on the fallen trunk at Stonewood. Check the hot ground for striped basalt lizards.
+- Follow the tracks under the ribs at the Ossuary and look for the field camp.
+- Cross the bridge at Sulfur Steps. Watch for steam in the sightline.
+- Follow the sound of falling water to Fernspring. Look for frogs, fish and small runners.
+- Climb the control room stairs at Meridian Borefield. Raptors can follow you.
+- Follow the lamp cable through Cinder Tubes. Use the openings to change tunnels.
+- Walk up the ridge to Rim Station. Listen for the rumble near the crater.
 
 ## Blackwater Basin
 

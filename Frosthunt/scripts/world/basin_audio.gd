@@ -22,6 +22,14 @@ const ROOMS=[
 	AABB(Vector3(38.6,29.6,76.6),Vector3(6.8,4,6.8))
 ]
 const CAVERN=AABB(Vector3(10,18,-609),Vector3(18,7,15))
+var volcanic=false
+const ISLAND={
+	"surf":preload("res://audio/ambient/surf.wav"),
+	"vent":preload("res://audio/ambient/vent.wav"),
+	"caldera":preload("res://audio/ambient/caldera.wav"),
+	"wind":preload("res://audio/ambient/forest.wav"),
+	"falls":BEDS.falls,"metal":BEDS.metal,"cave":BEDS.cave,"jungle":BEDS.jungle
+}
 var rng=RandomNumberGenerator.new()
 var loops={}
 var targets={}
@@ -38,9 +46,14 @@ func _ready():
 	rng.randomize()
 	next_event=rng.randf_range(6.,16.)
 	next_quiet=rng.randf_range(52.,100.)
-	for key in BEDS:
+	var beds=ISLAND if volcanic else BEDS
+	for key in beds:
 		var player=AudioStreamPlayer.new()
-		player.stream=BEDS[key]
+		player.stream=beds[key]
+		if key in ["vent","caldera","wind","surf"]:
+			player.stream=player.stream.duplicate()
+			player.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+			player.stream.loop_end=roundi(player.stream.get_length()*player.stream.mix_rate)
 		player.volume_db=-80.
 		if key=="frogs":player.pitch_scale=.77
 		add_child(player)
@@ -51,6 +64,17 @@ func coverage(p,box):
 	return smoothstep(-1.3,.75,minf(edge.x,minf(edge.y,edge.z)))
 
 func locate(p,land):
+	if volcanic:
+		var pt=Vector2(p.x,p.z)
+		var heat=1.-smoothstep(21.,152.,pt.distance_to(Vector2(657,-545)))
+		var rim=1.-smoothstep(180.,850.,pt.distance_to(Vector2(0,-390)))
+		var shore=smoothstep(985.,1200.,pt.length())*(1.-smoothstep(21.,41.,p.y))
+		inside=1.-smoothstep(6.,36.,minf(pt.distance_to(Vector2(637,43)),pt.distance_to(Vector2(0,-99))))
+		cave=coverage(p,AABB(Vector3(-592,69,-809),Vector3(24,10,76)))
+		falls=1.-smoothstep(7.,92.,pt.distance_to(Vector2(736,530)))
+		targets={surf=shore*.32,caldera=.09+rim*.24,wind=(.72+shore*1.54)*(1.-cave*.96),vent=.32*heat+.11*inside,
+			cave=cave,metal=inside*.77,falls=falls*.8,jungle=.61*(1.-smoothstep(61.,250.,pt.distance_to(Vector2(740,557))))}
+		return
 	# Blackwater packs marsh density into 14% of the green channel.
 	wet=smoothstep(.008,.13,land.zone(p.x,p.z).g)
 	inside=0.
@@ -70,6 +94,9 @@ func locate(p,land):
 func accent(game,p):
 	var heading=Vector3.FORWARD.rotated(Vector3.UP,rng.randf()*TAU)
 	var pitch=rng.randf_range(.88,1.08)
+	if volcanic and inside<.65:
+		game.sample_sound(preload("res://audio/movement/crackle.wav"),p+heading*7.,false,-5.,pitch*.49,34.)
+		return
 	if inside>.65:
 		if rng.randf()<.45:
 			game.sample_sound(BUZZ,p+heading*2.,false,-2.,pitch,10.)

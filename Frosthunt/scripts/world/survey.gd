@@ -44,6 +44,8 @@ func route(d,land):
 			var p=d.p+dir*offset+side*(bend*sin(offset*.067)+(.19 if i%2 else -.19))
 			if maxf(absf(p.x),absf(p.z))>land.extent-60.:break
 			p=land.walk(p)
+			# Prints are projected onto soil and cannot follow a deck above it.
+			if absf(p.y-land.h(p.x,p.z))>.05:break
 			if p.y<20.3 or not land.accessible(p) or p.distance_to(path[-1])>5.5:break
 			path.append(p)
 			if i<6:continue
@@ -53,6 +55,10 @@ func route(d,land):
 			if value<=score:continue
 			if land.hidden(p) or land.hidden(path[-2]):value-=34.
 			if value>score:
+				# Leave a clear approach behind the ribs. A valid point can still
+				# have a tree or boulder between the viewer and the first clue.
+				var approach=p+(p-path[-2]).normalized()*1.4
+				if not land.clear_line(approach+Vector3.UP*1.67,p+Vector3.UP*.22):continue
 				best=path.duplicate()
 				score=value
 			if score>142.:return best

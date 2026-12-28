@@ -50,9 +50,9 @@ func draw_landmarks(district):
 	for hunter in game.players.values():avoid.append(uv(hunter.p))
 	if destination!=null:avoid.append(uv(Vector3(destination.x,0,destination.y)))
 	var placed=[]
-	for title in district.LANDMARKS:
+	for title in district.landmark_offsets():
 		var pin=uv(district.get_node(title).position).round()
-		var at=pin+district.LANDMARKS[title]
+		var at=pin+district.landmark_offsets()[title]
 		var w=ceilf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*.5)+6
 		var plaque=Rect2(at-Vector2(w,9),Vector2(w*2,18))
 		for scale_y in [1.,-1.,1.8,-1.8]:
