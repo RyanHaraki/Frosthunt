@@ -271,7 +271,7 @@ func cascade_mesh(surface,label,shader,priority):
 	add_child(node)
 
 # UV.y measures flight time. Each stream fans out and accelerates after the lip.
-func spill(mesh,x,width,drift,speed,upper):
+func spill(mesh,impacts,x,width,drift,speed,upper):
 	var last=[]
 	for i in range(-4,25):
 		var t=i/24.
@@ -293,16 +293,25 @@ func spill(mesh,x,width,drift,speed,upper):
 					mesh.set_uv2(v[2])
 					mesh.add_vertex(v[0])
 		last=row
+	# Follow the actual folded lip of each landing, including the side streams.
+	if not upper:
+		var previous=null
+		for v in last:
+			var point=Vector3(v[0].x,.19,v[0].z)
+			if previous==null or previous.distance_to(point)>.42:
+				impacts.append(point)
+				previous=point
 
 func cascade():
+	var impacts=[]
 	var ribbons=SurfaceTool.new()
 	ribbons.begin(Mesh.PRIMITIVE_TRIANGLES)
-	spill(ribbons,-6.,5.,.95,3.6,true)
-	spill(ribbons,-4.4,4.65,1.1,6.1,false)
-	spill(ribbons,-8.2,2.65,.2,4.8,false)
-	spill(ribbons,-10.2,.91,-.52,3.3,false)
-	spill(ribbons,-1.32,1.98,1.26,5.1,false)
-	spill(ribbons,.69,.77,1.52,3.6,false)
+	spill(ribbons,impacts,-6.,5.,.95,3.6,true)
+	spill(ribbons,impacts,-4.4,4.65,1.1,6.1,false)
+	spill(ribbons,impacts,-8.2,2.65,.2,4.8,false)
+	spill(ribbons,impacts,-10.2,.91,-.52,3.3,false)
+	spill(ribbons,impacts,-1.32,1.98,1.26,5.1,false)
+	spill(ribbons,impacts,.69,.77,1.52,3.6,false)
 	cascade_mesh(ribbons,"Hollow cascade",preload("res://shaders/falls.gdshader"),1)
 	var spray=SurfaceTool.new()
 	spray.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -317,6 +326,14 @@ func cascade():
 	for i in range(1,7):
 		for j in [0,i,i+1]:
 			octagon.append(Vector2(.5,.5)+Vector2.from_angle((j+.5)*TAU/8.)*.48)
+	# Keep a continuous layer of whitewater below the transient spray.
+	for point in impacts:
+		spray.set_uv2(Vector2(2.,random.randf()))
+		spray.set_color(Color(random.randf(),random.randf(),random.randf(),1.))
+		for uv in octagon:
+			spray.set_uv(uv)
+			spray.add_vertex(point)
+	random.seed=606
 	for layer in counts.size():
 		for i in counts[layer]:
 			var burst=floori(i/12.)

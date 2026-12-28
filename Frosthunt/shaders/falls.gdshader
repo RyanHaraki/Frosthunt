@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode unshaded,cull_disabled,depth_draw_never;
 uniform sampler2D noise_tex : repeat_enable,filter_linear_mipmap;
+varying float pool_height;
+void vertex(){pool_height=VERTEX.y;}
 void fragment(){
  float x=UV2.x;
  float air=clamp(UV.y,0.,1.);
@@ -19,5 +21,7 @@ void fragment(){
  float mask=smoothstep(.0,.44,edge+fold.x*.6+eddy.y*.45+lace*.31-.1);
  float foam=smoothstep(.06,.78,density+.17*air);
  ALBEDO=mix(vec3(.12,.26,.22),vec3(.93,.96,.95),foam)*(.83+.38*grain+.33*lace+.46*spray);
- ALPHA=(1.-smoothstep(45.,110.,length(VERTEX)))*mask*smoothstep(-.26,.48,density)*(.69+.26*foam+.22*spray)*smoothstep(-.17,-.02,UV.y);
+ // Dissolve the sheet into spray before it intersects the pool.
+ float landing=smoothstep(.12,1.05,pool_height+.27*lace);
+ ALPHA=landing*(1.-smoothstep(45.,110.,length(VERTEX)))*mask*smoothstep(-.26,.48,density)*(.69+.26*foam+.22*spray)*smoothstep(-.17,-.02,UV.y);
 }
