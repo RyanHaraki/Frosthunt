@@ -227,7 +227,9 @@ func pump():
 		box(x,y-.06,6,.57,.12,3,WOOD)
 	decks.append([Rect2(36.21,514.5,12.9,3),20.65,0.,false,-.096])
 	var lane=[Vector2(77,532),Vector2(216,511),Vector2(340,557),Vector2(450,525),Vector2(620,575)]
+	# Keep distant poles out of the station bounds. Each bend culls independently.
 	for i in lane.size()-1:
+		site("Flood markers %d"%i,lane[i].x,20.,lane[i].y)
 		for j in 8:
 			var point=lane[i].lerp(lane[i+1],j/8.)
 			var p=Vector3(point.x,20.,point.y)

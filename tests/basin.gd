@@ -3,6 +3,11 @@ func _process(_dt):
 	if checked or not playing:return
 	checked=true
 	var errors=[]
+	# Godot measures visibility from the mesh bounds centre, even at the door.
+	var pump=valley.district.get_node("Pumping Station")
+	var centre=pump.to_global(pump.get_aabb().get_center())
+	for eye in [Vector3(-26,22.32,520),Vector3(36,22.32,516)]:
+		if centre.distance_to(eye)>=pump.visibility_range_end:errors.append(["pump culled",eye,centre])
 	for entry in [[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.44],[-15,-380,15,-380,20.44],[-15,300,15,300,20.44],[-14,516,28,516,20.65]]:
 		var p=valley.ground(entry[0],entry[1])
 		var goal=Vector3(entry[2],entry[4],entry[3])
