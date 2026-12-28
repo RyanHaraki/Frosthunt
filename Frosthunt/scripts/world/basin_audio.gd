@@ -66,13 +66,16 @@ func coverage(p,box):
 func locate(p,land):
 	if volcanic:
 		var pt=Vector2(p.x,p.z)
-		var heat=1.-smoothstep(21.,152.,pt.distance_to(Vector2(657,-545)))
+		var nearest=INF
+		for pool in [Vector2(657,-545),Vector2(685,-508),Vector2(611,-532),Vector2(685,-596)]:
+			nearest=minf(nearest,pt.distance_to(pool))
+		var heat=1.-smoothstep(7.,43.,nearest)
 		var rim=1.-smoothstep(180.,850.,pt.distance_to(Vector2(0,-390)))
 		var shore=smoothstep(985.,1200.,pt.length())*(1.-smoothstep(21.,41.,p.y))
 		inside=1.-smoothstep(6.,36.,minf(pt.distance_to(Vector2(637,43)),pt.distance_to(Vector2(0,-99))))
 		cave=coverage(p,AABB(Vector3(-592,69,-809),Vector3(24,10,76)))
 		falls=1.-smoothstep(7.,92.,pt.distance_to(Vector2(736,530)))
-		targets={surf=shore*.32,caldera=.09+rim*.24,wind=(.72+shore*1.54)*(1.-cave*.96),vent=.32*heat+.11*inside,
+		targets={surf=shore*.32,caldera=.09+rim*.24,wind=(.72+shore*1.54)*(1.-cave*.96),vent=.28*heat,
 			cave=cave,metal=inside*.77,falls=falls*.8,jungle=.61*(1.-smoothstep(61.,250.,pt.distance_to(Vector2(740,557))))}
 		return
 	# Blackwater packs marsh density into 14% of the green channel.
@@ -94,9 +97,8 @@ func locate(p,land):
 func accent(game,p):
 	var heading=Vector3.FORWARD.rotated(Vector3.UP,rng.randf()*TAU)
 	var pitch=rng.randf_range(.88,1.08)
-	if volcanic and inside<.65:
-		game.sample_sound(preload("res://audio/movement/crackle.wav"),p+heading*7.,false,-5.,pitch*.49,34.)
-		return
+	# No random movement or electrical cues in the volcanic reserve.
+	if volcanic:return
 	if inside>.65:
 		if rng.randf()<.45:
 			game.sample_sound(BUZZ,p+heading*2.,false,-2.,pitch,10.)

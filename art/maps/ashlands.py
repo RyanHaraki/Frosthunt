@@ -54,18 +54,34 @@ pad(657,-545,20.92,34,27)
 y+=(19.35-y)*smooth((14-abs(z+545))/5)*smooth((32-abs(x-657))/8)
 pad(740,529,20.78,30,6)
 y+=(19.36-y)*smooth((17-abs(x-736))/5)*smooth((z-526)/4)*smooth((554-z)/7)
+# A perched spring feeds a winding creek above the two waterfall ledges.
+# Match the 2.93 m grid at the crest and toe. The bed is walkable upstream.
+up=521.15-z
+axis=734+7*np.sin(up*.087)*smooth(up/22)
+width=3.35+1.5*smooth(up/23)+7.5*np.exp(-((up-83)/12)**2)
+edge=np.maximum(abs(x-axis)-width,np.maximum(0,up-91)*1.25-1.5)
+level=33.76+.034*np.maximum(0,up)
+bank=smooth((edge+1.2)/5)
+bed=level-.68+bank*(2.6+1.1*grit)+smooth((edge-6)/9)*(2.3+rock*1.7)
+shelf=smooth((z-521.48)/2.93)
+bed+=shelf*(28.54-.11*(x-736)-bed)
+slope=1-smooth((z-524.41)/2.93)
+ridge=slope*smooth((66-abs(x-axis)+rock*7)/45)*smooth((116-up)/18)
+y+=(bed-y)*ridge
+clear=np.maximum(clear,smooth((edge*-1+6)/4)*smooth((105-up)/8)*smooth((up+6)/4))
+creek=(edge<0)&(up>0)&(up<93)&(y<level)
 pad(637,43,52,36,34,74)
 pad(-580,-771,70,32,50,68)
 pad(0,-99,137,27,45,60)
 forest=np.clip(.21+wide*.15+.89*smooth((500-dist(740,557))/320)+.35*smooth((420-dist(-889,-180))/254)-cone,.02,1)
 dry=np.clip(.81-forest*.88+rock*.1,.025,.99)
-wet=smooth(1-distance_transform_edt(y>=20)/9)
+wet=smooth(1-distance_transform_edt((y>=20)&~creek)/9)
 alt=np.uint16(np.clip(y,11,310)*200)
 Image.fromarray(np.uint8(np.dstack([alt>>8,alt%256,wet*255]))).save(out/'altitude.png')
 Image.fromarray(np.uint8(np.dstack([forest,dry,0*x,clear])*255)).save(out/'zones.png')
 dz,dx=np.gradient(gaussian_filter(y,1.6),cell)
 color=np.array([158,91,63])+forest[:,:,None]*[-101,17,-12]
-for mask,tint in [(cone,[61,47,44]),(smooth((221-steps)/144),[198,157,61]),(smooth((326-basin)/114),[191,127,85]),(smooth((8-road)/6),[234,179,105]),(y<20,[47,90,99])]:
+for mask,tint in [(cone,[61,47,44]),(smooth((221-steps)/144),[198,157,61]),(smooth((326-basin)/114),[191,127,85]),(smooth((8-road)/6),[234,179,105]),((y<20)|creek,[47,90,99])]:
     color+=(tint-color)*mask[:,:,None]
 color*=np.clip(.99+.74*dx+.64*dz+.032*grit-.21*(y%10<.81),.48,1.42)[:,:,None]
 Image.fromarray(np.uint8(color.clip(0,255))).resize((768,768),Image.Resampling.LANCZOS).save(out/'atlas.png')

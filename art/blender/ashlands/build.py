@@ -193,16 +193,23 @@ def sulfur():
     finish()
 def spring():
     start('Spring','Fernspring',740,20.78,529)
-    for i in range(-9,10):
-        x=i*2.33-4
-        h=rand(14.9,18.1)
-        k=len(faces)
-        basalt(x,-11,h,3,-2.4)
-        basalt(x,-6.4,11.05-.11*(x+4),2.48,-2.4)
-        lump((x,8.35-.11*(x+4),-5.6),(2.2,.64,2.2),MOSS)
-        lump((x,h-2.48,-10.7),(2.8,1.1,3.32),MOSS)
+    # Recess the rock into the terrain. Leave the channel open at both lips.
+    for i in range(-10,11):
+        x=i*2.02-4
+        top=8.18-.11*(x+4)
+        basalt(x,-5.46,top+1.82,2.14,-1.82)
+        lump((x,top-.26,-4.8),(1.91,.53,1.92),MOSS)
+        if abs(x+6)>4.5:
+            h=rand(12.4,15.75)
+            basalt(x,-8.7,h+1.6,2.26,-1.6)
+            lump((x,h-.3,-8.4),(2.18,.69,2.28),MOSS)
     for side in signs:
-        for j in range(7):basalt(side*(18+j*1.5),-4+j*2,10-j,2.15,-1.6)
+        for j in range(9):
+            x=side*(16+j*1.43)
+            z=-4+j*1.66
+            h=10.5-j+rand(-.6,.6)
+            basalt(x,z,h+1.52,rand(1.94,2.85),-1.52)
+            lump((x,h-.26,z),(2.1,.68,2.15),MOSS)
     for i in range(2):
         rod((14+i,0,2),(14+i,2.8,3),.17,BONE,8,.06)
     finish()
@@ -273,8 +280,13 @@ def tubes():
                 floor(x,10.1,z,12,4,True)
                 lump((x,9.65,z),(6,.77,2.45),ROCK)
             if i%3==0:
-                box(x+3.41,2,z,.72,.15,.66,IRON)
-                lantern(x+3.21,2.075,z)
+                # Anchor both runs to the continuous outer walls.
+                side=1 if x>0 else -1
+                mount=side*8.3
+                box(side*9.65,2,z,3.36,.13,.54,IRON)
+                for dz in [-.2,.2]:
+                    rod((side*10.9,.83,z+dz),(mount,1.94,z+dz),.074,RUST)
+                lantern(mount,2.065,z)
     for i in range(12):
         z=geo.uniform(-34,34)
         x=geo.choice([-9,-3,3,9])
@@ -282,8 +294,10 @@ def tubes():
         for j in range(5):
             r=geo.uniform(.16,.78)
             lump((x+geo.uniform(-.52,.52),0,z+geo.uniform(-1.5,1.5)),(r,r*.55,r),ROCK,6)
-    for i in range(-8,9):
-        path([(-9.31,2.65,i*4-2),(-9.4,2.15,i*4),(-9.31,2.65,i*4+2)],.043,IRON)
+    for side in signs:
+        for z in range(-36,36,12):
+            path([(side*8.5,2,z),(side*8.68,1.68,z+3),(side*8.7,1.57,z+6),
+                  (side*8.68,1.68,z+9),(side*8.5,2,z+12)],.032,IRON)
     crate(8,0,6)
     finish()
 def rim():

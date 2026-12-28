@@ -17,7 +17,9 @@ for i in range(11):
     u=(t-rng.uniform(0,12))%12
     rock+=np.sin(6.28*rng.uniform(75,147)*u)*np.exp(-u*9)*np.minimum(1,u*130)*.51
 save('ambient/caldera.wav',rock)
-save('ambient/vent.wav',(band(2600,1550)*.61+band(770,320))*(.57+.26*np.cos(t*np.pi/2)+.09*band(1,.6)))
+# Preserve the original random sequence for the bird and surf.
+# vent.wav is a separate field-style Sound take, crossfaded over two seconds.
+rng.standard_normal((3,len(t)))
 t=t[:rate]
 sound=t*0
 for x,pitch,duration in [(.04,1130,.36),(.49,870,.42)]:

@@ -1815,14 +1815,19 @@ const SHALLOW_STEPS=[preload("res://audio/movement/splash0.wav"),preload("res://
 const DEEP_STEPS=[preload("res://audio/movement/wade0.wav"),preload("res://audio/movement/wade1.wav"),preload("res://audio/movement/wade2.wav")]
 
 # Use resolved foot height. Terrain can be underwater beneath a dry deck.
+func water_level(feet):
+	if valley.reserve==valley.ASHLANDS:return valley.district.water_level(feet)
+	return 20.
+
 func water_steps(feet):
-	if feet.y>=20.:return null
-	return DEEP_STEPS if feet.y<19.76 else SHALLOW_STEPS
+	var depth=water_level(feet)-feet.y
+	if depth<=0.:return null
+	return DEEP_STEPS if depth>.24 else SHALLOW_STEPS
 
 func splash(feet,local,vol,rate,reach=42.,linear=false):
 	var bank=water_steps(feet)
 	if not bank:return false
-	var surface=Vector3(feet.x,20.,feet.z)
+	var surface=Vector3(feet.x,water_level(feet),feet.z)
 	sample_sound(bank[cue_rng.randi_range(0,2)],surface,local,vol,rate,reach,true,linear)
 	return true
 
@@ -2079,7 +2084,7 @@ func check_grass(id,u,before):
 
 func check_debris(id,u,before):
 	if u.noise<=0. or u.hp<=0 or u.get("next_contact",0.)>elapsed:return
-	if valley.district and u.p.y<20.:
+	if valley.district and u.p.y<water_level(u.p):
 		check_grass(id,u,before)
 		record_contact(u,u.p,0 if u.low else (2 if u.noise>25. else 1),[2.,9.,22.])
 		return
@@ -2855,7 +2860,7 @@ func animate(dt):
 		var swing=cos(other.cycle)
 		other.step_pose(dt,u,peer_profile,valley)
 		# Remote rigs alternate foot contact when the swing changes sign.
-		if u.hp>0 and feet.y<20. and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
+		if u.hp>0 and feet.y<water_level(feet) and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
 			var speed=other.velocity.length()
 			if speed>.1 and signf(swing)!=signf(cos(other.cycle)):
 				splash(feet,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14))

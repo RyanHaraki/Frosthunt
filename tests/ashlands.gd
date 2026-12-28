@@ -19,6 +19,12 @@ func _process(_dt):
 	for region in [["vent",657,-545],["falls",736,530],["cave",-574,-771],["metal",637,43],["caldera",0,-99]]:
 		basin_audio.locate(valley.ground(region[1],region[2]),valley)
 		if basin_audio.targets[region[0]]<.26:issues.append(region)
+	for up in 92:
+		var row=district.channel(up)
+		var bed=valley.ground(row.x,521.15-up)
+		if water_steps(bed)==null or not valley.accessible(bed):issues.append(["dry or blocked creek",up,bed])
+	basin_audio.locate(Vector3(740,21,557),valley)
+	if basin_audio.targets.vent!=0.:issues.append("distant pool sounds")
 	var f=wildlife
 	for k in [f.LIZARD,f.SHOREBIRD]:
 		var id=23000+k

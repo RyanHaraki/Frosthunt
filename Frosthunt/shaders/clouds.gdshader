@@ -25,8 +25,11 @@ void sky(){
   slope=min(slope,peak*.88+.055*ridge);
   float plume=haze(vec2(across*1.8,h*1.3-TIME*.023));
   float smoke=1.-smoothstep(.012,.08+max(0.,h-peak)*.48,abs(across-(h-peak)*.39+.11*(plume-.5)));
-  base=mix(base,vec3(.19,.17,.19),smoke*smoothstep(peak-.03,peak+.07,h)*step(.5,along)*smoothstep(.23,.53,plume));
-  base=mix(base,mix(vec3(.24,.19,.18),vec3(.53,.44,.39),ridge*.59+.25*lit),step(.5,along)*(1.-smoothstep(slope-.002,slope+.003,h)));
+  // Feather into the cloud layer before the viewing ray reaches the zenith.
+  float dispersion=1.-smoothstep(.58,.94,h+.13*(plume-.5));
+  smoke*=dispersion*smoothstep(.06,.55,along);
+  base=mix(base,vec3(.19,.17,.19),smoke*smoothstep(peak-.085,peak+.04,h)*smoothstep(.23,.53,plume));
+  base=mix(base,mix(vec3(.24,.19,.18),vec3(.53,.44,.39),ridge*.59+.25*lit),smoothstep(.1,.51,along)*(1.-smoothstep(slope-.002,slope+.003,h)));
  }
  float g=max(a,0.);
  COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
