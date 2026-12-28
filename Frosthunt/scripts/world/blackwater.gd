@@ -250,57 +250,94 @@ func wilderness():
 	add_child(pool)
 	cascade()
 
+const HOLLOW=Vector3(0,20,-606)
+
+func cascade_mesh(surface,label,shader,priority):
+	var node=MeshInstance3D.new()
+	node.name=label
+	surface.index()
+	node.mesh=surface.commit()
+	node.position=HOLLOW
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end=190.
+	node.material_override=ShaderMaterial.new()
+	node.material_override.render_priority=124+priority
+	node.material_override.shader=shader
+	node.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+	add_child(node)
+
+# UV.y measures flight time. Each stream fans out and accelerates after the lip.
+func spill(mesh,x,width,drift,speed,upper):
+	var last=[]
+	for i in range(-4,25):
+		var t=i/24.
+		var air=maxf(0.,t)
+		var row=[]
+		for j in 19:
+			var u=j/18.
+			var source=x+(u-.5)*width
+			var side=source+drift*air+(u-.5)*width*.38*air*air
+			var ripple=.13*sin(source*4.)+.09*cos(source*1.7)
+			var y=13.76 if upper else 9.32-.11*(source+4)+.15*cos(source)
+			var z=-7.86 if upper else -2.48+.41*sin(source*.74)
+			z+=ripple+minf(t,0.)*29.+(speed+.46*cos(source*2.1))*air
+			y+=ripple*.56-minf(t,0.)*3.1-air*1.28-air*air*(3.68 if upper else y-1.02)
+			row.append([Vector3(side,y,z),Vector2(u,t),Vector2(source,width)])
+			if j>0 and last:
+				for v in [last[j-1],row[j-1],row[j],last[j-1],row[j],last[j]]:
+					mesh.set_uv(v[1])
+					mesh.set_uv2(v[2])
+					mesh.add_vertex(v[0])
+		last=row
+
 func cascade():
-	# Each ribbon follows a spill lip, a free fall and a spray apron.
 	var ribbons=SurfaceTool.new()
 	ribbons.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var profile=[Vector3(-11,13.76,0),Vector3(-6.2,13.46,.08),Vector3(-4.15,12.93,.16),Vector3(-3.21,11.34,.27),Vector3(-2.43,8,.46),Vector3(-1.37,3.32,.74),Vector3(-.44,.38,.93),Vector3(.43,-.21,1.)]
-	for chute in [[-4.7,7.9,0.],[3.47,2.48,.29],[-9.38,.73,.61],[1.4,.65,.87]]:
-		var last=[]
-		for point in profile:
-			var row=[]
-			for j in 17:
-				var u=j/16.
-				var t=point.z
-				var x=chute[0]+(u-.5)*chute[1]*(1.+.19*t*t)
-				var z=point.x+sin(2.51*x)*.16+sin(x*.87)*.22+chute[2]
-				row.append([Vector3(x,point.y+.085*cos(x*3.),z),Vector2(u,t)])
-				if j>0 and last:
-					for v in [last[j-1],row[j-1],row[j],last[j-1],row[j],last[j]]:
-						ribbons.set_uv(v[1])
-						ribbons.add_vertex(v[0])
-			last=row
-	var falls=MeshInstance3D.new()
-	falls.name="Hollow cascade"
-	ribbons.index()
-	falls.mesh=ribbons.commit()
-	falls.position=Vector3(0,20,-606)
-	falls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	falls.visibility_range_end=190.
-	falls.material_override=ShaderMaterial.new()
-	falls.material_override.shader=preload("res://shaders/falls.gdshader")
-	falls.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
-	add_child(falls)
+	spill(ribbons,-6.,5.,.95,3.6,true)
+	spill(ribbons,-4.4,4.65,1.1,6.1,false)
+	spill(ribbons,-8.2,2.65,.2,4.8,false)
+	spill(ribbons,-10.2,.91,-.52,3.3,false)
+	spill(ribbons,-1.32,1.98,1.26,5.1,false)
+	spill(ribbons,.69,.77,1.52,3.6,false)
+	cascade_mesh(ribbons,"Hollow cascade",preload("res://shaders/falls.gdshader"),1)
 	var spray=SurfaceTool.new()
 	spray.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for center in [-7.,-3.,3.4]:
+	spray.set_uv2(Vector2.ZERO)
+	# Offset impact clouds across the pool and the upper shelf.
+	for cloud in [Vector3(-5,9.16,-3.8),Vector3(-8,0,2),Vector3(-4,0,3.5),Vector3(.25,0,2.6)]:
 		for layer in 3:
-			var radius=4.8 if center<0 else 3.6
-			var angle=(layer-1)*.62
+			var radius=3.4 if cloud.y>0 else 4.6+layer
+			var angle=sin(cloud.x+layer*2.)*.87
 			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
 				var dx=(uv.x*2.-1.)*radius
 				spray.set_uv(uv)
-				spray.add_vertex(Vector3(center+dx*cos(angle),(1.-uv.y)*(4.2-layer*.69)-.23,1.6+layer*.82+dx*sin(angle)))
-	var plumes=MeshInstance3D.new()
-	plumes.mesh=spray.commit()
-	plumes.position=falls.position
-	plumes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	plumes.visibility_range_end=190.
-	plumes.material_override=ShaderMaterial.new()
-	plumes.material_override.render_priority=2
-	plumes.material_override.shader=preload("res://shaders/spray.gdshader")
-	plumes.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
-	add_child(plumes)
+				spray.add_vertex(cloud+Vector3(dx*cos(angle),(1.-uv.y)*radius*(.97-layer*.23)-.32,.32+layer*.97+dx*sin(angle)))
+	# Ballistic droplets share the spray draw call. UV2 carries phase and size.
+	var random=RandomNumberGenerator.new()
+	random.seed=606
+	for i in 1250:
+		var dx=random.randf_range(-5.1,5.1)
+		var at=Vector3(-4.+dx,.05,3.52-.052*dx*dx+random.randf_range(-.62,.62))
+		var seed_uv=Vector2(random.randf(),random.randf_range(.12,1.))
+		for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+			spray.set_uv2(seed_uv)
+			spray.set_uv(uv)
+			spray.add_vertex(at)
+	cascade_mesh(spray,"Hollow spray",preload("res://shaders/spray.gdshader"),2)
+	var leaves=[]
+	for i in 72:
+		var x=-14.+20.*i/72.
+		var p=Vector3(x,13.08+maxf(0.,absf(x+6.)-2.)*.35,-8.55)
+		if absf(x+6.)<2.8:continue
+		if i%2 and (x<-10.6 or x>1.4):
+			p=Vector3(x,8.84-.11*(x+4.),-3.12)
+		leaves.append(Transform3D(Basis(UP,i*2.4).scaled(Vector3.ONE*(1.4+.6*sin(i))),HOLLOW+p))
+	for i in 80:
+		var x=random.randf_range(6.2,8.1) if i%2 else random.randf_range(-16.,-11.)
+		var p=land.ground(x,-606.+random.randf_range(1.,17.))
+		if p.y>19.88:
+			leaves.append(Transform3D(Basis(UP,i*1.8).scaled(Vector3.ONE*random.randf_range(.7,2.7)),p))
+	land.scatter(self,land.grove.meshes[5],leaves,115.)
 
 # One deterministic batch per plant type per streamed tile.
 func decorate(node,q):

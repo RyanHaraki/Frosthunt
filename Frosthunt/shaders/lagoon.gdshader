@@ -77,14 +77,19 @@ void fragment(){
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
  if(blackwater) ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
- if(blackwater && abs(p.y+606.)<12. && abs(p.x)<18.){
-   vec2 q=p+vec2(0.,606.);
-   float d=min(length(vec2(max(abs(q.x+4.7)-3.6,0.),q.y)),length(vec2(q.x-3.47,q.y)));
-   float froth=1.-smoothstep(.8,3.4,d+1.6*(a.r+b.g-1.));
-   float radial=sin(d*4.-TIME*3.+a.g*4.)*.5+.5;
-   float aeration=(1.-smoothstep(1.5,10.,d))*(.12+.32*radial);
-   ALBEDO=mix(ALBEDO,vec3(.075,.26,.25),.82*(1.-smoothstep(4.,11.,d)));
-   ALBEDO+=vec3(.7,.81,.78)*(froth*(.4+.51*ripples.r)+aeration*b.r);
+ if(blackwater && abs(p.y+602.)<26. && abs(p.x+4.)<30.){
+   vec2 q=p+vec2(4.,602.8);
+   float d=length(vec2(max(abs(q.x)-3.7,0.),q.y+.054*q.x*q.x));
+   float reach_pool=1.-smoothstep(8.,25.,d);
+   vec2 swirl=texture(field,q*.73+TIME*vec2(.14,-.18)).rg-.5;
+   float radius=d+2.7*(a.r+b.g-1.)+.76*swirl.x;
+   float surge=sin(radius*3.6-TIME*3.+4.*ripples.r);
+   float lace=texture(field,q*1.7+swirl*.68-vec2(0.,TIME*.23)).r;
+   float froth=1.-smoothstep(.45,3.6,radius+lace-.5);
+   float ring=smoothstep(.62,1.12,surge+swirl.y+lace-.5)*(1.-smoothstep(1.,15.,d));
+   vec3 pool=mix(vec3(.046,.15,.134),reflection,.13+.24*fresnel+.28*swirl.x);
+   ALBEDO=mix(ALBEDO,pool,reach_pool*.86);
+   ALBEDO+=vec3(.74,.82,.81)*(froth*(.41+.62*lace)+ring*.42);
  }
  ALBEDO=mix(ALBEDO,mist,veil+(1.-veil)*hollow((CAMERA_POSITION_WORLD+w)*.5,dwater));
  ALPHA=smoothstep(0.,.08,thickness);

@@ -197,6 +197,10 @@ def finish():
             p=V(verts[k]).lerp(poly.center,.046)+n*.025
             shade=sum(max(0,1-(tree.ray_cast(p,d,2.2)[3] or 3)/2.2) for d in rays)
             c=max(.27,1-.066*shade)
+            # Darken the wet recess below the spill shelf (Blender Z is up).
+            if key=="Hollow" and slots[poly.index]==0:
+                wet=max(0,min(1,(11-abs(p.x+4))/4,(8.7-p.z)/2,(p.y+.4)/3))
+                c*=1-.79*wet
             colors.extend([c,c,c,1])
     ao.data.foreach_set('color',colors)
     mesh.color_attributes.active_color=ao
@@ -624,11 +628,30 @@ for i in range(33):
          (x,lip,front+over*11-1.8),(x,lip+.46,-10),(x,lip-.7,-17)]
     if edge<.6:
         col=[(a,min(b,lip+(j-7)*.22),c) for j,(a,b,c) in enumerate(col)]
+    # Recess the plunge pool wall under a slanted spill shelf.
+    if -15<=x<=6:
+        lip=13.15+max(0,abs(x+6)-2)*.35
+        nose=-2.45+.48*sin(x*.74)
+        shelf=8.85-.11*(x+4)+.19*cos(x)
+        col=[(x,-2,-2.55),(x,3.6,-2.94),(x,5.7,-3.65),
+             (x,shelf-1.6,nose-1.45),(x,shelf-.38,nose+.2),
+             (x,shelf,nose),(x,shelf+.49,-6.9),
+             (x,lip-.45,-7.7),(x,lip,-8.1),(x,lip+.36,-17)]
+        front=-3.2
     if prev:
         for j in range(len(col)-1):
             face([prev[j],col[j],col[j+1],prev[j+1]],MOSS if j>=6 else ROCK)
         solid((x-1.5,lip/2,front-2),(3,lip,5))
     prev=col
+# Root tendrils drape over the outer edge of the exposed strata.
+for bay in [-15,-12,0,3]:
+    for j in range(13):
+        u=(j+.5)/13
+        x=bay+3*u
+        z=-2.45+.48*((1-u)*sin(bay*.74)+u*sin((bay+3)*.74))
+        y=8.85-.11*(x+4)+.19*((1-u)*cos(bay)+u*cos(bay+3))
+        path([(x,y-.16,z-.18),(x,y+.04,z),(x,y-.31,z+.28)],.044,MOSS,5)
+        cord(x,y-.31,z+.28,1.9+1.45*sin(x*4)+.35*cos(x*11))
 solid((19,8,5),(20,6.8,16))
 for x in [10,28]:
     for z in [1,5,9]:
@@ -659,7 +682,7 @@ for i in range(3):rod((19.29,.97,10.81+i*.2),(20.71,.97,10.81+i*.2),.087,ROCK)
 for j in range(3):
     path([(18+.56*cos(i*tau/12),.68+j*.063,11+.56*sin(i*tau/12)) for i in range(13)],.042,TARP,5)
 for j in range(10):
-    lump((-8+j*1.8,-.12,9+sin(j*.82)*2),(.84,.41,.92),ROCK,7,.23)
+    lump(((-11 if j<5 else 6)+sin(j*4)*1.2,-.12,7+cos(j)*3),(.84,.41,.92),ROCK,7,.23)
 rail((11,.6,14),(11,.6,16),2)
 for j in range(6):
     x=12+j*.87+(3.3 if j>=3 else 0)

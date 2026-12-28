@@ -1,21 +1,23 @@
 shader_type spatial;
-render_mode unshaded,cull_disabled;
+render_mode unshaded,cull_disabled,depth_draw_never;
 uniform sampler2D noise_tex : repeat_enable,filter_linear_mipmap;
-varying vec3 local;
-void vertex(){local=VERTEX;}
 void fragment(){
- float t=TIME;
- float fall=sqrt(.08+max(0.,13.8-local.y)*.08);
- vec2 p=vec2(local.x*.19,fall*2.-t*.86);
- float cells=texture(noise_tex,p*vec2(1.1,2.2)).r;
- float surge=texture(noise_tex,p*vec2(.83,1.1)+vec2(.13,t*.17)).g;
- vec2 curl=vec2(cells-.5,surge-.5);
- float veil=texture(noise_tex,p*vec2(4.,1.7)+curl*.31).g;
- float foam=texture(noise_tex,p*vec2(7.5,5.)+curl*.73).r;
- float lace=texture(noise_tex,p*vec2(13.,3.6)+curl*.47).g;
- float edge=min(UV.x,1.-UV.x);
- if(edge<(.46-veil)*.23+.012)discard;
- float air=1.-smoothstep(0.,12.,local.y);
- float white=smoothstep(.21,.83,cells*.23+surge*.21+veil*.26+foam*.19+lace*.11+.17*air);
- ALBEDO=mix(vec3(.045,.15,.16),vec3(.81,.91,.9),white);
+ float x=UV2.x;
+ float air=clamp(UV.y,0.,1.);
+ float flight=UV.y-TIME*.79;
+ vec2 p=vec2(x*.38,flight*1.8);
+ vec2 swell=texture(noise_tex,p*.42).rg-.5;
+ vec2 fold=texture(noise_tex,p+swell*.26).gb-.5;
+ vec2 eddy=texture(noise_tex,p*vec2(2.6,1.95)+fold*.44+swell*.32).rb-.5;
+ float lace=texture(noise_tex,p*vec2(6.2,4.9)+eddy*.53+fold*.47).g-.5;
+ vec2 turbulence=p*vec2(15.7,11.3)+eddy*.6+fold*.8+swell*.94;
+ float grain=texture(noise_tex,turbulence).b-.5;
+ float spray=texture(noise_tex,turbulence*2.31+vec2(.13,TIME*.32)).g-.5;
+ float channel=.11*sin(x*5.)+.09*cos(x*11.);
+ float density=.44+swell.x+fold.y*.77+eddy.x*.6+lace*.41+grain*.28+channel;
+ float edge=min(UV.x,1.-UV.x)*UV2.y;
+ float mask=smoothstep(.0,.44,edge+fold.x*.6+eddy.y*.45+lace*.31-.1);
+ float foam=smoothstep(.06,.78,density+.17*air);
+ ALBEDO=mix(vec3(.12,.26,.22),vec3(.93,.96,.95),foam)*(.83+.38*grain+.33*lace+.46*spray);
+ ALPHA=(1.-smoothstep(45.,110.,length(VERTEX)))*mask*smoothstep(-.26,.48,density)*(.69+.26*foam+.22*spray)*smoothstep(-.17,-.02,UV.y);
 }
