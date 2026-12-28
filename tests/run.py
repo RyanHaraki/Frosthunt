@@ -22,5 +22,6 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", f"map={reserve}"], check=True, timeout=45)
     script.write_text(source + "\n" + (root / "tests/menus.gd").read_text())
     subprocess.run(args + ["--fixed-fps", "60"], check=True, timeout=45)
-    script.write_text(source + "\n" + (root / "tests/basin.gd").read_text())
-    subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)
+    for test in ("basin.gd", "fauna_fall.gd"):
+        script.write_text(source + "\n" + (root / "tests" / test).read_text())
+        subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)

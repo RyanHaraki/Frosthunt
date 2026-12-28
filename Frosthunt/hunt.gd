@@ -739,6 +739,27 @@ var wildlife
 func fauna_frame(data:PackedFloat32Array):
 	if wildlife:wildlife.receive(data)
 
+@rpc("authority","call_remote","reliable")
+func wildlife_fall(id,k,at,rotations,velocity,shot,offset):
+	if not wildlife or wildlife.lost.has(id):return
+	if not wildlife.animals.has(id):wildlife.spawn(id,k,at.origin)
+	var a=wildlife.animals[id]
+	a.node.transform=at
+	a.velocity=velocity
+	wildlife.apply_pose(a.rig,rotations)
+	wildlife.strike(id,shot,offset)
+
+@rpc("authority","call_remote","reliable")
+func wildlife_rest(id,at,rotations):
+	if not wildlife or not wildlife.remains.has(id):return
+	var rag=wildlife.remains[id]
+	rag.freeze_pose()
+	rag.model.transform=at
+	wildlife.apply_pose(rag.rig,rotations)
+
+func send_rest(id,at,rotations):
+	wildlife_rest.rpc(id,at,rotations)
+
 func set_reserve(index,anchors):
 	valley.load_ground(index)
 	if wildlife and not valley.district:
@@ -748,6 +769,7 @@ func set_reserve(index,anchors):
 		wildlife=preload("res://scripts/world/fauna.gd").new()
 		add_child(wildlife)
 		wildlife.setup(valley)
+		wildlife.resting.connect(send_rest)
 	dens=anchors
 	pack.resize(dens.size())
 	for i in range(dens.size(),models.size()):models[i].hide()
@@ -1585,7 +1607,10 @@ func ballistics(dt):
 			else:impact.rpc(b.p+dir*near)
 			finish_projectile(i)
 		elif animal:
-			wildlife.strike(animal[0])
+			var a=wildlife.animals[animal[0]]
+			var offset=endpoint-a.node.position
+			wildlife_fall.rpc(animal[0],a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,dir,offset)
+			wildlife.strike(animal[0],dir,offset)
 			passing_shot(b,endpoint)
 			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
 			else:impact.rpc(endpoint)

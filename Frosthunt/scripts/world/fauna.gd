@@ -12,6 +12,10 @@ const MODELS=[preload("res://models/fauna/Skimmer.glb"),preload("res://models/fa
 const STRIDE=8
 var animals={}
 var lost={}
+const MAX_REMAINS=16
+var remains={}
+var next_slot=0
+signal resting(id,at,pose)
 var sleeping={}
 var land
 
@@ -33,7 +37,7 @@ func spawn(id,k,p):
 	rng.seed=hash(id)
 	var dir=Vector3.FORWARD.rotated(UP,rng.randf()*TAU)
 	animals[id]={node=m,k=k,rig=rig,bones=bones,sound=sound,rng=rng,dir=dir,
-		target=p,yaw=0.,startle=0.,state=ROAM,timer=0.,phase=rng.randf()*TAU,
+		velocity=Vector3.ZERO,target=p,yaw=0.,startle=0.,state=ROAM,timer=0.,phase=rng.randf()*TAU,
 		meal=rng.randf_range(4.,13.),thirst=rng.randf_range(2.,9.),call=rng.randf_range(.4,3.),
 		bend=0.,water=p,pace=1.}
 
@@ -215,6 +219,7 @@ func move_animal(a,dt):
 			var height=1.04 if k==SKIMMER else 5.6
 			var goal=maxf(h,20.)+height*(1.5 if a.state==FLEE else 1.)+.22*sin(a.phase*.23)
 			q.y=maxf(h+.4,move_toward(p.y,goal,dt*4.))
+	a.velocity=(q-p)/maxf(dt,.0001)
 	m.position=q
 	m.rotation.y=lerp_angle(m.rotation.y,atan2(-a.dir.x,-a.dir.z),minf(1.,dt*(16. if a.state==FLEE else 6.)))
 
@@ -280,6 +285,7 @@ func receive(data):
 	var keep={}
 	for i in range(0,data.size(),STRIDE):
 		var id=int(data[i])
+		if lost.has(id):continue
 		keep[id]=true
 		var p=Vector3(data[i+2],data[i+3],data[i+4])
 		if not animals.has(id):spawn(id,int(data[i+1]),p)
@@ -310,10 +316,41 @@ func trace(p,dir,limit):
 		limit=d
 	return result
 
-func strike(id):
+func pose_data(rig):
+	var rotations=[]
+	for i in rig.get_bone_count():rotations.append(rig.get_bone_pose_rotation(i))
+	return rotations
+
+func apply_pose(rig,rotations):
+	for i in rotations.size():rig.set_bone_pose_rotation(i,rotations[i])
+
+func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO):
+	if not animals.has(id):return
 	lost[id]=true
-	animals[id].node.queue_free()
+	var a=animals[id]
 	animals.erase(id)
+	a.sound.stop()
+	var rag=preload("res://scripts/world/wildlife_fall.gd").new()
+	add_child(rag)
+	if remains.size()>=MAX_REMAINS:discard(remains.keys()[0])
+	rag.setup(a,land,a.velocity,shot,offset,next_slot)
+	next_slot=(next_slot+1)%MAX_REMAINS
+	remains[id]=rag
+
+func discard(id):
+	remains[id].model.queue_free()
+	remains[id].queue_free()
+	remains.erase(id)
+
+func _physics_process(dt):
+	for id in remains.keys():
+		var rag=remains[id]
+		rag.ttl-=dt
+		if rag.ttl<=0.:
+			discard(id)
+		elif rag.settled and multiplayer.is_server():
+			rag.settled=false
+			resting.emit(id,rag.model.transform,pose_data(rag.rig))
 
 const FLUTTER=preload("res://audio/fauna/flutter.wav")
 const RIPPLE=preload("res://audio/fauna/ripple.wav")
