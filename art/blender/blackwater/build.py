@@ -14,7 +14,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 rng=random.Random(419)
 rand=rng.uniform
 materials=[]
-for key in ('surfaces','details'):
+for key in ('surfaces','details','records'):
     m=bpy.data.materials.new(key)
     m.use_nodes=True
     tex=m.node_tree.nodes.new('ShaderNodeTexImage')
@@ -104,26 +104,54 @@ def rail(a,b,n=4,t=GOLD,hit=False):
         rod(p,p+Y,.057,t,5)
     for y in [.46,1]:rod(a+Y*y,b+Y*y,.046,t,6)
     if hit:solid((a+b)*.5+Y*.5,tuple(abs(v)+d for v,d in zip(b-a,(.09,1,.09))))
-def crate(x,y,z,s=1):
-    box(x,y+.34*s,z,1.08*s,.68*s,.72*s,GREEN,True,CASE)
-    box(x,y+.7*s,z,1.13*s,.07*s,.78*s,IRON)
-    for i in signs:box(x+i*.42*s,y+.75*s,z,.058*s,.04*s,.77*s,TIN)
-def desk(x,y,z,w=3):
+def crate(x,y,z,s=1,angle=None):
+    a=.32*sin(x*3.7+z*2.1) if angle is None else angle
+    box(x,y+.34*s,z,1.08*s,.68*s,.72*s,GREEN,False,CASE,a)
+    solid((x,y+.38*s,z),((1.08*abs(cos(a))+.72*abs(sin(a)))*s,.76*s,(.72*abs(cos(a))+1.08*abs(sin(a)))*s))
+    box(x,y+.7*s,z,1.13*s,.07*s,.78*s,IRON,angle=a)
+    for i in signs:box(x+i*.42*s*cos(a),y+.75*s,z-i*.42*s*sin(a),.058*s,.04*s,.77*s,TIN,angle=a)
+    return y+.77*s
+
+def desk(x,y,z,w=3,kit="samples"):
     box(x,y+.91,z,w,.12,.85,PLATE)
     solid((x,y+.45,z),(w,.9,.8))
-    for s in signs:box(x+s*(w*.5-.42),y+.44,z,.81,.88,.75,GREEN,False,DRAWER)
-    box(x+.45,y+1.32,z,.86,.68,.61,WALL,False,CRT)
-    box(x+.45,y+1.01,z+.42,.69,.06,.23,IRON,top=RADIO)
-    panel((x-.68,y+.978,z),X*.97,-Z*.76,MAP)
+    for side in signs:box(x+side*(w*.5-.42),y+.425,z,.81,.85,.75,GREEN,False,DRAWER)
+    surface=y+.97
+    if kit=="computer":
+        box(x+.45,surface+.34,z-.1,.86,.68,.61,WALL,False,CRT)
+        box(x+.45,surface+.03,z+.31,.69,.06,.21,IRON,top=RADIO)
+    elif kit=="dispatch":
+        panel((x-.4,surface+.004,z),X*1.21+Z*.09,X*.05-Z*.72,MAP)
+        for i in range(2):rod((x+.54+i*.16,surface+.068,z-.29),(x+.61+i*.16,surface+.068,z+.29),.07,WALL)
+    elif kit=="pump":
+        for i in range(2):box(x-.45+i*.74,surface+.29,z-.11,.73,.58,.48,GREEN,front=DIAL)
+        rod((x+1,surface+.09,z),(x+1.58,surface+.09,z),.09,RUST)
+    elif kit=="logs":
+        for i in range(3):box(x-.42,surface+.034+i*.068,z,.61,.068,.44,TARP,angle=i*.12,top=CHART)
+        box(x+.65,surface+.19,z,.62,.38,.39,GREEN,front=RADIO)
+    elif kit=="cores":
+        for i in range(4):rod((x-.93,surface+.078,z-.27+i*.18),(x+.14,surface+.078,z-.27+i*.18),.08,ROCK,8)
+    else:
+        box(x+.46,surface+.056,z,.89,.112,.62,TIN)
+        for i in range(3):
+            base=(x+.19+i*.27,surface+.112,z)
+            rod(base,V(base)+Y*(.24+i*.07),.105,GLASS,8)
+            rod(V(base)+Y*(.24+i*.07),V(base)+Y*(.28+i*.07),.11,IRON,8)
+
+def legs(x,y,z,w,d,height):
+    for i in signs:
+        for j in signs:
+            box(x+i*w/2,y+height/2,z+j*d/2,.065,height,.065,IRON)
 def tent(x,y,z):
     for i in signs:
         for j in signs:
             rod((x+2*i,y,z+j*1.45),(x+i*1.95,y+2.24,z+j*1.45),.047,IRON)
         panel((x+i,y+2.56,z),X*2.2-Y*.81*i,-Z*3.37,LOGO if i==1 else TARP)
     panel((x,y+1.52,z-1.5),X*4,Y*1.6,LOGO)
+    rod((x-1.2,y+2.3,z+1.4),(x-1.2,y+2,z+1.4),.027,IRON)
     box(x-1.2,y+1.91,z+1.4,.26,.39,.26,LAMP)
     light(x-1.2,y+1.75,z+1.65,4)
-    desk(x-.26,y,z-.74)
+    desk(x-.26,y,z-.74,kit={"Hollow":"cores","Bones":"logs"}.get(key,"samples"))
     crate(x+1.33,y,z+.42,.84)
 def track(x,y,z,s):
     for i in [-1,0,1]:
@@ -141,7 +169,11 @@ def egg(p,r,h,broken=False):
     else:
         face(rings[-1],BONE,[(.48+.02*cos(i*tau/10),.5+.02*sin(i*tau/10)) for i in range(10)])
 
+exec((src/"scenes.py").read_text())
 def finish():
+    state=rng.getstate()
+    dress()
+    rng.setstate(state)
     mesh=bpy.data.meshes.new(key)
     mesh.from_pydata(verts,[],faces)
     mesh.update()
@@ -218,7 +250,7 @@ for y in (0,3.42):
     for j in range(5):
         box(-8+4*j,y+3.26,2,.16,.22,10,IRON)
     for x in [-6,4]:strip(x,y+3.,1)
-    desk(5,y,-2.32,4)
+    desk(5,y,-2.32,4,"logs" if y else "samples")
     for j in range(4):box(-9.26+j*1.13,y+1.11,-2.27,1.09,2.22,.87,GREEN,True,LOCKER)
     panel((8,y+1.75,-2.84),X*1.33,Y*1.64,CHART)
 for j in range(6):box(-10+j*4,6.84,2,4,.28,13,IRON,True,top=TIN)
@@ -238,7 +270,7 @@ box(-3.46,1.68,7.28,2.88,3.36,.39,WALL,True,LAB)
 for x in [-1.83,1.83]:box(x,1.55,7.26,.31,3.1,.32,IRON,True,STRIPE)
 box(0,3,7,3.7,.42,.46,IRON)
 # Specimen room
-desk(-5,0,1,4)
+desk(-5,0,1,4,"computer")
 for j in range(3):box(-6.4+j*.39,1.19,1,.29,.44,.26,GLASS)
 box(-2.8,.47,3.79,2.2,.94,.91,TIN,True,DRAWER)
 box(-2.8,1,3.79,3.62,.15,1.42,PLATE)
@@ -256,24 +288,28 @@ for j in range(5):
     box(-9.21,.48,z,.99,.94,1.3,GREEN,True)
     panel((-8.704,.47,z),-Z*1.24,Y*.85,DRAWER)
     box(-9.18,1.02,z,1.28,.13,1.32,PLATE)
-    panel((-9.41,2.5,z),-Z*1.27,Y*.73,CHART if j%2 else MAP)
-    box(-9.26,1.55,z,1.12,.9,.69,GREEN,front=CRT if j%2 else RADIO,angle=pi/2)
-    box(-8.69,1.11,z,.26,.046,.84,IRON,top=RADIO)
+    if j in (0,4):
+        box(-9.29,1.535,z,1.12,.9,.69,GREEN,front=DIAL if j==0 else RADIO,angle=pi/2)
+    elif j==2:
+        panel((-9.845,2.12,z),-Z*1.27,Y*1.51,CHART)
+        box(-9.13,1.16,z,.72,.15,.96,TARP,top=CASE)
 for j in range(6):
     track(-1.16+.22*cos(j*3),.015,2.96-.82*j,.38)
 for x in [-2.68,.72]:
     box(x,1.3,-2.82,.11,2.6,.11,IRON,True)
-for j in range(8):
-    rod((.64-j*.11,.04,-2.85+j*.16),(.4-j*.11,2.34,-2.85+j*.16),.034,IRON,5)
-for y in [.05,2.34]:rod((.62,y,-2.86),(-.39,y,-1.63),.059,IRON)
+# Sliding partition parked against the rear wall, clear of the ramp.
+box(-2.1,2.78,-2.68,6.55,.14,.22,IRON)
+box(-4.21,1.37,-2.68,2.74,2.68,.13,GREEN,True)
+box(-3.05,1.23,-2.55,.08,.46,.14,GOLD)
 light(-7.6,2.2,3,4,2.6)
-for i in range(7):
-    box(4+i*.19,1.2,4,.05,2.4,.05,IRON)
-for y in [0,1,2.4]:box(4.57,y,4,1.37,.08,.08,IRON)
-for i in range(3):crate(7+i*1.22,0,3,.98)
-crate(7.58,.73,3,.87)
-for x in [-6,-3,5]:crate(x,3.42,4)
-desk(-3,3.42,2)
+top=crate(8.66,0,3,1.15,.08)
+crate(8.69,top,3,.98,.01)
+crate(7.27,0,3.28,1.04,-.26)
+crate(8.13,0,4.26,.76,1.26)
+top=crate(-6,3.42,4,1.08)
+crate(-6,top,4,.9,.13)
+crate(5,3.42,4,.93,1.43)
+desk(-3,3.42,2,kit="dispatch")
 # Downhill access through rear doorway.
 for s in signs:box(-1+2*s,-.6,-7.8,.26,6.4,9.4,WALL,True)
 box(-1,2.72,-7.8,4.35,.22,9.7,IRON,True)
@@ -323,8 +359,8 @@ box(0,8.7,3.63,7.52,.56,.24,IRON)
 box(0,8.61,3.79,.85,.83,.1,WALL,False,POST)
 rod((2,9,0),(2,14,0),.062,IRON)
 for j in range(5):rod((2-j*.49,13-j*.08,0),(2-(j+1)*.49,13-(j+1)*.08,0),.34-j*.05,RUST if j%2==0 else WALL,8,.29-j*.05)
-desk(1.22,6,-2.61,3.6)
-box(2.47,7.25,-2.5,.63,.49,.39,GREEN,False,RADIO)
+desk(1.22,6,-2.61,3.6,"dispatch")
+box(2.47,7.215,-2.5,.63,.49,.39,GREEN,False,RADIO)
 path([(2.24,7.3,-2.21),(2.2,6.36,-1.95),(1.89,6.7,-2.09)],.021)
 box(1.91,6.7,-2.06,.12,.38,.13,RUST)
 p=V((-1.76,7.27,-1.37))
@@ -332,6 +368,7 @@ for i in range(3):rod(p,p+V((.68*cos(i*2.094),-1.27,.68*sin(i*2.094))),.052,IRON
 rod(p+Z*.56,p-Z*.75+Y*.22,.18,GREEN,8,.26)
 for j in [-.73,-.5,.47]:rod(p+Z*j+Y*.12,p+Z*(j+.09)+Y*.12,.24,IRON,9)
 solid((-1.76,6.7,-1.37),(.8,1.4,1))
+legs(2,6,.37,.54,.55,.295)
 box(2,6.39,.37,.74,.19,.75,TARP,True)
 box(2.33,6.62,.37,.15,.77,.72,GREEN)
 crate(-2.41,6,2.35)
@@ -397,22 +434,37 @@ for z in [-4,-1.45]:
     path([(6,2,z),(9,2,z),(10,1.67,z),(10.7,.88,z),(10.8,-1,z)],.85,GREEN,10)
     rod((8,2,z),(8.28,2,z),.92,RUST,10)
     solid((9.4,1,z),(3.8,3,1.76))
-desk(-4.35,0,-5.76,4)
+desk(-4.35,0,-5.76,4,"pump")
 for x in [3,4.15,5.3]:box(x,1.15,-5.72,1.1,2.3,.98,GREEN,True,LOCKER)
 # South approach and east boardwalk.
-for j in range(25):
-    box(0,-.07,5.39+j*.4,3,.14,.391,WOOD)
+for j in range(19):
+    box(0,-.07,7.69+j*.4,3,.14,.391,WOOD)
 floor(0,0,10.15,3,10.1)
+# Bevel the ends to the banks. The player follows the same slopes.
+def apron(x,z,axis,width,drop):
+    a=V((x,0,z))
+    b=a+axis-Y*drop
+    side=axis.cross(Y)*width*.5
+    face([a-side,a+side,b+side,b-side],WOOD)
+    for sign in signs:rod(a+side*sign-Y*.06,b+side*sign-Y*.06,.072,WOOD,5)
+apron(0,15.2,Z,3,.14)
+floor(0,0,15.7,3,1,False,-.14)
+apron(-9.25,6,-X,3,.14)
+info['decks'].append([-10.25,4.5,1,3,-.14,0,False,.14])
+apron(0,4.5,-Z,3,.14)
+floor(0,-.14,4,3,1,False,.14)
 box(0,-.115,6,18.5,.19,3.,IRON,top=WOOD)
 floor(0,0,6,18.5,3)
 for j in range(110):
-    x=9+j*.43
+    x=9.465+j*.43
     box(x,-.06,6,.415,.12,3,WOOD)
     if j%8==0:
         for s in signs:box(x,-.3,6+s*1.35,.15,2.6,.15,IRON,False,STRIPE)
-floor(32.65,0,6,47.3,3)
-for j in range(22):box(56.5+j*.58,-.06-min(1.2,j*.056),6,.57,.12,3,WOOD)
-info['decks'].append([56.21,4.5,12.9,3,0,0,False,-.096])
+floor(32.9,0,6,47.3,3)
+for j in range(22):box(56.84+j*.58,-.06-j*.009,6,.57,.12,3,WOOD)
+info['decks'].append([56.55,4.5,12.76,3,0,0,False,-.0155])
+info['decks'].append([69.31,4.5,1,3,-.198,0,False,-.142])
+panel((69.81,-.269,6),X-Y*.142,-Z*3,WOOD)
 for j in range(4):
     for s in signs:box(s*1.42,-.32,6+j*2.7,.23,2.5,.23,IRON,False,STRIPE)
 finish()
@@ -447,16 +499,17 @@ for s in signs:
 for x in [-1.94,1.6]:
     for s in signs:box(x,1.38,s*1.67,.16,2.58,.14,IRON,True)
 for x in [-1.32,-.61]:
+    legs(x,.0245,-.81,.47,.41,.4705)
     box(x,.56,-.81,.63,.13,.59,TARP,True)
     box(x,1.02,-1.13,.63,.87,.13,TARP)
     for s in signs:box(x+s*.23,1.13,-1.04,.06,1.12,.06,IRON)
 box(-.2,.013,0,3.7,.023,2.61,PLATE)
-box(2.86,1,0,.41,.98,2.4,IRON)
+box(2.86,.745,0,.41,1.49,2.4,IRON)
 panel((2.64,1.17,0),Z*1.8,Y*.62,RADIO)
-for s in signs:box(2,.57,s*.67,.69,.83,.7,IRON)
+for s in signs:box(2,.49,s*.67,.69,.93,.7,IRON)
 light(0,2.53,.33,4,2.5)
 # Animal crate cut open on the near side.
-box(1.11,.105,-.46,1.24,.2,1.32,WOOD,True)
+box(1.11,.1245,-.46,1.24,.2,1.32,WOOD,True)
 box(1.11,1.24,-.46,1.24,.16,1.32,TIN)
 for j in range(6):
     for x in [.52,1.7]:box(x,.68,.14-j*.24,.054,1.17,.054,IRON)
@@ -465,7 +518,7 @@ panel((1.1,1.19,.218),X*.61,Y*.24,TAG)
 solid((1.1,.7,-.45),(1.11,1.32,1.22))
 for j in range(6):rod((1.69-j*.15,.1,.15+j*.18),(1.83-j*.15,1.1,.15+j*.18),.029,TIN)
 for y in [.11,1.1]:rod((1.72,y,.14),(.89,y,1.1),.065,TIN)
-rod((-1.49,.41,.72),(-1.49,1.27,.72),.17,RUST)
+rod((-1.49,.0245,.72),(-1.49,1.27,.72),.17,RUST)
 box(-.3,3.52,0,3.6,.79,1.57,GREEN)
 for s in signs:
     rod((-2,3.58,s*.78),(1.24,3.58,s*.78),.49,IRON,9)
@@ -547,28 +600,48 @@ for j in range(26):
 finish()
 
 start('Hollow','The Hollow',0,20,-606)
-# Inset rock shelter. East passage leaves the cliff below the overhang.
-for x in [-34,-28,-22,-16,-11,0,10,15,20,25,30,35]:
-    r=rand(4.65,6.4) if abs(x)>11 else 2.68
-    z=-6 if x<12 else -3
-    for j in range(3):
-        lump((x,j*6.5+1.91,z),(r,5.7,4.6),ROCK,8,.24)
-    solid((x,7,z),(1.6*r,20,6.8))
-    lump((x,18,z),(r,.86,4.5),MOSS,7)
+# An eroded bank with a dark undercut, sloping shoulders and a moss cap.
+# The central notch feeds the cataract. The east shoulder roofs the camp.
+prev=None
+for i in range(33):
+    x=-48+i*3
+    east=max(0,1-abs(x-19)/14)
+    fall=max(0,1-abs(x+3)/12)
+    edge=max(0,min(1,(46-abs(x))/16))
+    lip=(14.3+1.4*sin(x*.21)+rand(-.8,.8))*(1-fall)+13.1*fall
+    lip=lip*edge+1.8*(1-edge)
+    front=-5+sin(x*.28)*1.1+rand(-.52,.52)
+    if -12<=x<=6:front-=2.4
+    over=min(1,east*2.1)
+    rim=front+over*18
+    col=[(x,-2,front+2),(x,3.6,front+.6),(x,4.28+rand(-.4,.4),rim-.2),
+         (x,4.9+rand(-.35,.35),rim+rand(.25,1.55)),(x,max(5,lip*.61),rim-1.2),
+         (x,max(5,lip*.74),rim-.44),(x,lip-.61,front+over*12-1.2),
+         (x,lip,front+over*11-1.8),(x,lip+.46,-10),(x,lip-.7,-17)]
+    if edge<.6:
+        col=[(a,min(b,lip+(j-7)*.22),c) for j,(a,b,c) in enumerate(col)]
+    if prev:
+        for j in range(len(col)-1):
+            face([prev[j],col[j],col[j+1],prev[j+1]],MOSS if j>=6 else ROCK)
+        solid((x-1.5,lip/2,front-2),(3,lip,5))
+    prev=col
+solid((19,8,5),(20,6.8,16))
 for x in [10,28]:
-    for z in [2,7,12]:
-        lump((x,2,z),(2.33,5.6,3.23),ROCK,7,.23)
+    for z in [1,5,9]:
+        lump((x,1.5,z),(rand(2,3),rand(4.7,5.8),3.43),ROCK,7,.22)
         solid((x,2,z),(3.6,7,4.36))
-for x in range(10,31,4):
-    for z in [2,10]:
-        lump((x,8,z),(5,4.32,6.2),ROCK,8,.21)
-        lump((x,13,z-1),(5.2,3.84,6.6),ROCK,8,.19)
-    lump((x,15.8,7),(5.5,1.26,7.52),MOSS,7)
-solid((19,8,6),(20,7,17))
-for x in [-17,15,21,26]:
-    lump((x,16,10 if x>0 else -3),(4,3.5,4),MOSS,7,.36)
+for j in range(34):
+    x=rand(-33,33)
+    if 11<x<27 or -10<x<5:continue
+    z=rand(-4,3)
+    r=rand(.65,2.75)
+    lump((x,.3,z),(1.56*r,r,.95*r),MOSS if j%3 else ROCK,7,.22)
+for j in range(48):
+    x=rand(14,24)
+    z=12.23-max(0,abs(x-19)-3)*1.23
+    rod((x,5.7,z),(x+.21,rand(2.1,4.5),z+.35),rand(.04,.16),MOSS,4,.022)
 for j in range(28):
-    x,z=rand(12,26),rand(2,13)
+    x,z=rand(15,24),rand(2,10)
     rod((x,5.33,z),(x,rand(3,4.6),z),rand(.15,.55),ROCK,6,.028)
 for x,z in [(13,8),(20,3),(25,13)]:
     rod((x,0,z),(x,3,z),.81,ROCK,7,.35)
@@ -587,9 +660,6 @@ rail((11,.6,14),(11,.6,16),2)
 for j in range(6):
     x=13+j*.99
     lump((x,.46,13.9+sin(j)),(.83,.34,.94),ROCK,7,.13)
-for j in range(22):
-    x=rand(-8,8)
-    lump((x,.03,-.4+rand(-.9,1)),(1.4,rand(.21,.62),1.3),WALL,6,.27)
 finish()
 
 start('Nursery','The Nursery',620,49,-470)
@@ -615,12 +685,14 @@ for nx,nz in [(0,0),(-9,4),(10,1),(-6,-5)]:
         v=V((cos(a),0,sin(a)))
         b=p+v*rand(1.48,2.1)+Y*rand(.6,.81)
         rod(b,b+v.cross(Y)*rand(1.,1.7)-Y*.25,.058,WOOD,5,.028)
-    for j in range(7):
+    for j in range(8 if nx==0 else 7):
         q=p+V((cos(j*2.4),0,sin(j*2.4)))*(.39*j**.5)
         egg(q+Y*.71,.327,rand(.41,.55))
     solid(p+Y*.41,(3.5,.92,3.5))
 # Jagged shell, lost tag and dislodged sensor.
 egg((.15,1.08,1.38),.42,.42,True)
+egg((1.38,.93,-.55),.36,.41,True)
+egg((-1.33,1.01,.73),.38,.45,True)
 panel((-.51,.84,1.87),X*.74,Y*.26-Z*.35,TAG)
 rod((.6,.88,1.98),(1.32,.87,1.32),.09,WALL)
 path([(1.3,.87,1.32),(1.85,.83,1.1),(2.33,.49,1.5),(2.68,.05,1.83)],.034)
@@ -682,7 +754,8 @@ for z in [4.,7.]:
     for x in range(8,22,3):rod((x,0,z),(x,1.12,z),.065,RUST)
     rod((8,.87,z),(20,.87,z),.022,TARP,4)
 for i in range(3):
-    crate(-12+i*1.4,0,1.61,.88)
+    top=crate(-12+i*1.47,0,1.61+.36*sin(i*4),.98)
+    if i==0:crate(-12,top,1.61,.82)
 for i in range(7):
     z=rand(-6,-3)
     x=rand(-10,11)

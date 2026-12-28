@@ -77,6 +77,15 @@ void fragment(){
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
  if(blackwater) ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
+ if(blackwater && abs(p.y+606.)<12. && abs(p.x)<18.){
+   vec2 q=p+vec2(0.,606.);
+   float d=min(length(vec2(max(abs(q.x+4.7)-3.6,0.),q.y)),length(vec2(q.x-3.47,q.y)));
+   float froth=1.-smoothstep(.8,3.4,d+1.6*(a.r+b.g-1.));
+   float radial=sin(d*4.-TIME*3.+a.g*4.)*.5+.5;
+   float aeration=(1.-smoothstep(1.5,10.,d))*(.12+.32*radial);
+   ALBEDO=mix(ALBEDO,vec3(.075,.26,.25),.82*(1.-smoothstep(4.,11.,d)));
+   ALBEDO+=vec3(.7,.81,.78)*(froth*(.4+.51*ripples.r)+aeration*b.r);
+ }
  ALBEDO=mix(ALBEDO,mist,veil+(1.-veil)*hollow((CAMERA_POSITION_WORLD+w)*.5,dwater));
  ALPHA=smoothstep(0.,.08,thickness);
 }

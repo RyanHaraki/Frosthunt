@@ -12,7 +12,7 @@ func _process(_dt):
 	if valley.district.LANDMARKS.size()!=8:errors.append("landmark count")
 	for title in valley.district.LANDMARKS:
 		var site=valley.district.get_node(title)
-		if site.mesh.get_surface_count()>2:errors.append(["material budget",title])
+		if site.mesh.get_surface_count()>3:errors.append(["material budget",title])
 		for surface in site.mesh.get_surface_count():
 			var mat=site.get_surface_override_material(surface)
 			if not mat or not mat.albedo_texture:errors.append(["atlas missing",title])
@@ -24,10 +24,14 @@ func _process(_dt):
 		if centre.distance_to(eye)>=pump.visibility_range_end:errors.append(["pump culled",eye,centre])
 	# Walk through the cargo bay, trunk, rib cage and cave. Exercise both pump
 	# entrances, the dry side of the sump, the dig and the original crossings.
-	for entry in [[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
+	for z in [-380,80,300]:
+		for i in range(-27,28):
+			for side in [-1.5,0.,1.5]:
+				if valley.h(i*.5,z+side)>20.42:errors.append(["soil above planks",i,z,side])
+	for entry in [[-31,516,50.5,516,20.385],[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
 			[603,575,626,575,20.87],[617,-462,617,-476,49],
 			[16,-590,16,-600,20.64],[-20,526,-20,513.4,20.65],
-			[-22.87,513.4,-22.87,505.4,20.65],[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.44],[-15,-380,15,-380,20.44],[-15,300,15,300,20.44],[-14,516,28,516,20.65]]:
+			[-22.87,513.4,-22.87,505.4,20.65],[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.31],[-15,-380,15,-380,20.31],[-15,300,15,300,20.31],[-14,516,28,516,20.65]]:
 		var p=valley.walk(Vector3(entry[0],0,entry[1]))
 		if Vector2(p.x,p.z).distance_to(Vector2(entry[0],entry[1]))>.15:errors.append(["bad landing",entry,p])
 		var goal=Vector3(entry[2],entry[4],entry[3])
@@ -38,7 +42,7 @@ func _process(_dt):
 			p=valley.hunter_move(p,p+inc)
 		if p.distance_to(goal)>.2:errors.append(["blocked",start_at,goal,p])
 		else:
-			for i in 550:
+			for i in ceili(start_at.distance_to(goal)/.09)+10:
 				if p.distance_to(start_at)<.16:break
 				p=valley.hunter_move(p,p-inc)
 			if p.distance_to(start_at)>.2:errors.append(["return",start_at,p])

@@ -68,18 +68,26 @@ y+=(19.48-y)*smooth((x-3)/10)*smooth((47-x)/8)*smooth((17-abs(z-516))/8)
 y+=(19.36-y)*smooth((22-abs(x+20))/5)*smooth((12-abs(z-511))/3)*smooth((z-512)/3)
 pad(-20,526,3,1.6,20.65,4)
 pad(-29,516,5,2,20.65,4)
+# Keep soil beneath the jetty. The boardwalk ends at a dry landing.
+y=np.minimum(y,20.51+220*smooth((abs(z-516)-2.6)/4)+220*smooth((abs(x+20)-11)/5))
+y=np.minimum(y,20.51+220*smooth((abs(z-524)-3)/5)+220*smooth((abs(x+20)-3)/5))
+pad(50,516,4,3,20.31,4)
+y+=(20.31+.15*np.clip(x-50,0,10)-y)*smooth((x-41)/4)*smooth((65-x)/8)*smooth((7-abs(z-516))/4)
 # Sump below the pump house and clear approaches for both entrances.
 y+=(19.35-y)*smooth((4.1-abs(x+19.45))/1.7)*smooth((5.4-abs(z-509.5))/2.1)
 pad(-464,-508,23,25,78,35)
 y-=.61*smooth((1.-np.hypot((x+464)/6.,(z+525)/6.8))/.43)
 pad(620,575,26,13,20.87,18)
 for b in [-380,80,300]:
-    pad(0,b,21,5,20.44,14)
+    pad(0,b,21,5,20.31,14)
     y+=(19.32-y)*smooth((11-abs(x))/3)*smooth((12-abs(z-b))/6)
 pool=np.hypot(x-3,(z+580)*.78)+rough*1.7
 y+=(19.26-y)*smooth((29-pool)/8)
 clear=np.maximum(clear,smooth((29-pool)/7))
 pad(19,-598,12,9,20.64,5)
+# Bring the bank forward into the back of the rock shelf.
+ridge=14.8*smooth((46-abs(x))/16)*smooth((-z-610)/8)
+y=np.maximum(y,19.25+ridge)
 # Bed below grade behind the lab and a ramp at its eastern end.
 basement=np.maximum(abs(x+571)-9,abs(z+72)-5.8)
 y-=3.9*smooth(1-basement/4)

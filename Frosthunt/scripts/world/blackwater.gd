@@ -135,15 +135,15 @@ const MODELS=preload("res://models/blackwater/sites.glb")
 func install_sites():
 	var source=MODELS.instantiate()
 	var finishes={}
-	for key_name in ["surfaces","details"]:
+	for key_name in ["surfaces","details","records"]:
 		var mat=StandardMaterial3D.new()
-		mat.albedo_texture=preload("res://models/blackwater/surfaces.png") if key_name=="surfaces" else preload("res://models/blackwater/details.png")
+		mat.albedo_texture=preload("res://models/blackwater/surfaces.png") if key_name=="surfaces" else preload("res://models/blackwater/details.png") if key_name=="details" else preload("res://models/blackwater/records.png")
 		mat.vertex_color_use_as_albedo=true
 		mat.roughness=1.
 		mat.emission_enabled=true
 		mat.emission_texture=mat.albedo_texture
 		mat.emission=Color.WHITE
-		mat.emission_energy_multiplier=.21 if key_name=="details" else .095
+		mat.emission_energy_multiplier=.39 if key_name=="records" else .21 if key_name=="details" else .095
 		mat.metallic_specular=0.
 		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
 		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -214,12 +214,20 @@ func build(world):
 
 func wilderness():
 	for z in [-380,80,300]:
-		site("River Crossing",0,20.44,z)
-		for i in 70:box(-14.+i*.4,-.06,0,.39,.12,3.3,WOOD)
-		decks.append([Rect2(-14,z-1.65,28,3.3),20.44,0.,false])
+		site("River Crossing",0,20.47,z)
+		for i in 70:box(-13.8+i*.4,-.06,0,.39,.12,3.3,WOOD)
+		decks.append([Rect2(-14,z-1.65,28,3.3),20.47,0.,false])
 		for s in [-1,1]:
+			var slope=-s*.16
+			var start=14. if s>0 else -15.
+			decks.append([Rect2(start,z-1.65,1.,3.3),20.47 if s>0 else 20.31,0.,false,slope])
+			shape(cube,Vector3(s*14.5,-.15,0),Vector3(1.02,.14,3.3),WOOD,Basis(SOUTH,atan(slope)))
 			for i in 9:
 				box(-14+i*3.5,-.45,s*1.55,.18,2.9,.18,DARK)
+				if i<8:
+					var x=-14+i*3.5
+					shape(cube,Vector3(x+1.75,.44,s*1.55),Vector3(3.5,.14,.11),DARK,Basis(SOUTH,.218 if i%2 else -.218))
+			box(0,-.19,s*1.47,28,.22,.25,DARK)
 			beam(Vector3(-14,.86,s*1.55),Vector3(14,.86,s*1.55),.043,WOOD)
 	# Both tips sit below the bank so a slow crouch can step onto the trunk.
 	site("Windfall",520,20.34,226.5625)
@@ -240,17 +248,44 @@ func wilderness():
 	pool.position=Vector3(-464,77.91,-525)
 	pool.visibility_range_end=175.
 	add_child(pool)
-	for side in [-1,1]:
-		var curtain=MeshInstance3D.new()
-		curtain.mesh=QuadMesh.new()
-		curtain.mesh.size=Vector2(7.8,20.)
-		curtain.rotation.x=-.2
-		curtain.position=Vector3(4.9*side,28.55,-607.4)
-		curtain.visibility_range_end=190.
-		curtain.material_override=ShaderMaterial.new()
-		curtain.material_override.shader=preload("res://shaders/falls.gdshader")
-		curtain.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
-		add_child(curtain)
+	cascade()
+
+func cascade():
+	# Each ribbon follows a spill lip, a free fall and a spray apron.
+	var ribbons=SurfaceTool.new()
+	ribbons.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var profile=[Vector3(-11,13.76,0),Vector3(-6.2,13.46,.08),Vector3(-4.15,12.93,.16),Vector3(-3.21,11.34,.27),Vector3(-2.43,8,.46),Vector3(-1.37,3.32,.74),Vector3(-.44,.38,.93),Vector3(.43,-.21,1.)]
+	for chute in [[-4.7,7.9,0.],[3.47,2.48,.29],[-9.38,.73,.61],[1.4,.65,.87]]:
+		var last=[]
+		for point in profile:
+			var row=[]
+			for j in 17:
+				var u=j/16.
+				var t=point.z
+				var x=chute[0]+(u-.5)*chute[1]*(1.+.19*t*t)
+				var z=point.x+sin(2.51*x)*.16+sin(x*.87)*.22+chute[2]
+				row.append([Vector3(x,point.y+.085*cos(x*3.),z),Vector2(u,t)])
+				if j>0 and last:
+					for v in [last[j-1],row[j-1],row[j],last[j-1],row[j],last[j]]:
+						ribbons.set_uv(v[1])
+						ribbons.add_vertex(v[0])
+			last=row
+	var falls=MeshInstance3D.new()
+	falls.name="Hollow cascade"
+	for center in [-8.,-5.,-2.,3.4]:
+		for layer in 2:
+			var radius=2.9 if center<0 else 1.92
+			for uv in [Vector2(0,0),Vector2(0,1),Vector2(1,1),Vector2(0,0),Vector2(1,1),Vector2(1,0)]:
+				ribbons.set_uv(uv+Vector2(2.,0.))
+				ribbons.add_vertex(Vector3(center+(uv.x-.5)*radius*2.,(1.-uv.y)*(2.6-layer*.58)-.14,.34+layer*.62+uv.y*.54))
+	falls.mesh=ribbons.commit()
+	falls.position=Vector3(0,20,-606)
+	falls.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	falls.visibility_range_end=190.
+	falls.material_override=ShaderMaterial.new()
+	falls.material_override.shader=preload("res://shaders/falls.gdshader")
+	falls.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+	add_child(falls)
 
 # One deterministic batch per plant type per streamed tile.
 func decorate(node,q):

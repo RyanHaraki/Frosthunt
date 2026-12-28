@@ -1,6 +1,6 @@
-# Frosthunt 69 · Blackwater Basin interiors
+# Frosthunt 70 · The missing shipment
 
-Use this build on all four computers. Open Frosthunt-69.app on Mac or Frosthunt-69.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-70.app on Mac or Frosthunt-70.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -17,6 +17,8 @@ Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
 
 ## Blackwater Basin
+
+Start at the lab screen beside the broken egg. Compare its count with the transfer order upstairs. Follow the shipment to the flight crew and the field teams. Use binoculars to read distant records. No interaction key is necessary.
 
 Look for the egg under the lab lamp at Research Station 01. Climb to the telescope at Observation Post 3. Cross the flooded sump on the catwalk at Pumping Station 02. Check the open cage inside the helicopter.
 
