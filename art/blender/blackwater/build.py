@@ -1,0 +1,692 @@
+"""Rebuild using Blender 5 in background mode with --python build.py.
+Coordinates are in local Godot metres, +Z south. One editable UV mesh per site.
+Collision proxies live alongside their source geometry, not in the draw mesh.
+"""
+import bpy, random, json, math
+from math import sin, cos, tau, pi
+from pathlib import Path
+from mathutils import Vector as V, Matrix
+from mathutils.bvhtree import BVHTree
+
+src=Path(__file__).resolve().parent
+out=src.parents[2]/'Frosthunt/models/blackwater'
+bpy.ops.wm.read_factory_settings(use_empty=True)
+rng=random.Random(419)
+rand=rng.uniform
+materials=[]
+for key in ('surfaces','details'):
+    m=bpy.data.materials.new(key)
+    m.use_nodes=True
+    tex=m.node_tree.nodes.new('ShaderNodeTexImage')
+    tex.image=bpy.data.images.load(str(out/(key+'.png')))
+    tex.image.pack()
+    bs=m.node_tree.nodes.get('Principled BSDF')
+    bs.inputs['Roughness'].default_value=1
+    m.node_tree.links.new(tex.outputs[0],bs.inputs[0])
+    materials.append(m)
+
+# Material numbers are the row-major cells of the two texture sheets.
+WALL,IRON,GREEN,GOLD,WOOD,RUST,TIN,PLATE,BARK,MOSS,ROCK,CLAY,BONE,TARP,DUFF,MUD=range(16)
+LAB,PUMP,POST,STRIPE,CRT,DIAL,RADIO,MAP,CASE,LOCKER,DRAWER,LOGO,GLASS,LAMP,TAG,CHART=range(16,32)
+X,Y,Z=V((1,0,0)),V((0,1,0)),V((0,0,1))
+signs=(-1,1)
+data={}
+def start(name,title,x,y,z):
+    global info,verts,faces,uvs,slots,key
+    key=name
+    info=data[name]=dict(title=title,origin=[x,y,z],boxes=[],decks=[],lights=[])
+    verts,faces,uvs,slots=[],[],[],[]
+
+def solid(p,size):
+    info['boxes'].append([round(v,4) for v in (*p,*size)])
+def light(x,y,z,r,energy=1.5):
+    info['lights'].append([x,y,z,r,energy])
+def floor(x,y,z,w,d,upper=False,slope=0):
+    info['decks'].append([x-w/2,z-d/2,w,d,y,slope,upper])
+def face(points,t,coords=None):
+    coords=coords or [(0,1),(1,1),(1,0),(0,0)]
+    faces.append(tuple(range(len(verts),len(verts)+len(points))))
+    slots.append(t//16)
+    for (x,y,z),(u,v) in zip(points,coords,strict=True):
+        verts.append((x,-z,y))
+        uvs.append(((t%4+.042+.916*u)/4,1-((t%16)//4+.042+.916*v)/4))
+def panel(p,u,v,t):
+    p,u,v=V(p),V(u)*.5,V(v)*.5
+    face([p-u-v,p+u-v,p+u+v,p-u+v],t)
+def box(x,y,z,w,h,d,t=IRON,hit=False,front=None,angle=0,top=None):
+    a=X*cos(angle)-Z*sin(angle)
+    b=X*sin(angle)+Z*cos(angle)
+    p=V((x,y,z))
+    if hit:solid(p,(w,h,d))
+    for s in signs:
+        panel(p+b*d*.5*s,a*w*s,Y*h,front if s==1 and front is not None else t)
+        panel(p+a*w*.5*s,-b*d*s,Y*h,t)
+        panel(p+Y*h*.5*s,a*w,-b*d*s,top if s==1 and top is not None else t)
+def rod(a,b,r,t=IRON,n=7,end=None,caps=True):
+    a,b=V(a),V(b)
+    axis=(b-a).normalized()
+    u=axis.cross(Z if abs(axis.z)<.9 else Y).normalized()
+    v=axis.cross(u)
+    ring=[u*cos(i*tau/n)+v*sin(i*tau/n) for i in range(n)]
+    lo=[a+p*r for p in ring]
+    hi=[b+p*(r if end is None else end) for p in ring]
+    for i in range(n):
+        j=(i+1)%n
+        face([lo[i],lo[j],hi[j],hi[i]],t,[(i/n,1),((i+1)/n,1),((i+1)/n,0),(i/n,0)])
+    if caps:
+        uv=[(.5+.49*cos(i*tau/n),.5+.49*sin(i*tau/n)) for i in range(n)]
+        face(lo[::-1],t,uv[::-1])
+        face(hi,t,uv)
+def path(pts,r,t=IRON,n=6):
+    for a,b in zip(pts,pts[1:]):rod(a,b,r,t,n)
+def skin(rings,t,wrap=1):
+    for j,(low,high) in enumerate(zip(rings,rings[1:])):
+        for i in range(len(low)):
+            k=(i+1)%len(low)
+            u=(i%wrap)/wrap
+            a=j/(len(rings)-1)
+            b=(j+1)/(len(rings)-1)
+            face([low[i],low[k],high[k],high[i]],t,[(u,1-a),(u+1/wrap,1-a),(u+1/wrap,1-b),(u,1-b)])
+def lump(p,size,t,n=8,rough=.1):
+    rings=[]
+    for y,r in [(-.97,.08),(-.52,.88),(.19,1),(.76,.67),(.99,.035)]:
+        ring=[]
+        for i in range(n):
+            a=tau*i/n
+            b=r*rand(1-rough,1+rough)
+            ring.append(V(p)+V((cos(a)*size[0]*b,y*size[1],-sin(a)*size[2]*b)))
+        rings.append(ring)
+    skin(rings,t,2)
+def rail(a,b,n=4,t=GOLD,hit=False):
+    a,b=V(a),V(b)
+    for i in range(n+1):
+        p=a.lerp(b,i/n)
+        rod(p,p+Y,.057,t,5)
+    for y in [.46,1]:rod(a+Y*y,b+Y*y,.046,t,6)
+    if hit:solid((a+b)*.5+Y*.5,tuple(abs(v)+d for v,d in zip(b-a,(.09,1,.09))))
+def crate(x,y,z,s=1):
+    box(x,y+.34*s,z,1.08*s,.68*s,.72*s,GREEN,True,CASE)
+    box(x,y+.7*s,z,1.13*s,.07*s,.78*s,IRON)
+    for i in signs:box(x+i*.42*s,y+.75*s,z,.058*s,.04*s,.77*s,TIN)
+def desk(x,y,z,w=3):
+    box(x,y+.91,z,w,.12,.85,PLATE)
+    solid((x,y+.45,z),(w,.9,.8))
+    for s in signs:box(x+s*(w*.5-.42),y+.44,z,.81,.88,.75,GREEN,False,DRAWER)
+    box(x+.45,y+1.32,z,.86,.68,.61,WALL,False,CRT)
+    box(x+.45,y+1.01,z+.42,.69,.06,.23,IRON,top=RADIO)
+    panel((x-.68,y+.978,z),X*.97,-Z*.76,MAP)
+def tent(x,y,z):
+    for i in signs:
+        for j in signs:
+            rod((x+2*i,y,z+j*1.45),(x+i*1.95,y+2.24,z+j*1.45),.047,IRON)
+        panel((x+i,y+2.56,z),X*2.2-Y*.81*i,-Z*3.37,LOGO if i==1 else TARP)
+    panel((x,y+1.52,z-1.5),X*4,Y*1.6,LOGO)
+    box(x-1.2,y+1.91,z+1.4,.26,.39,.26,LAMP)
+    light(x-1.2,y+1.75,z+1.65,4)
+    desk(x-.26,y,z-.74)
+    crate(x+1.33,y,z+.42,.84)
+def track(x,y,z,s):
+    for i in [-1,0,1]:
+        panel((x+i*s*.25,y,z),V((.16,0,-i*.09))*s,V((-i*.54,0,-.79))*s,MUD)
+def egg(p,r,h,broken=False):
+    # Taper toward the crown and keep a continuous mottled UV unwrap.
+    rings=[]
+    for y,w in [(-1,.04),(-.84,.66),(-.42,.96),(-.12,1),(.31,.94),(.64,.73),(.87,.46),(1,.04)]:
+        if broken and y>.31:break
+        rings.append([V(p)+V((cos(i*tau/10)*r*w,h*(y+(.29*sin(i*4.4) if broken and y==.31 else 0)),-sin(i*tau/10)*r*w)) for i in range(10)])
+    skin(rings,BONE,10)
+    if broken:
+        for i in range(10):
+            face([rings[-1][i-1],rings[-1][i],V(p)-Y*h*.66],TARP,[(0,0),(1,0),(.5,1)])
+    else:
+        face(rings[-1],BONE,[(.48+.02*cos(i*tau/10),.5+.02*sin(i*tau/10)) for i in range(10)])
+
+def finish():
+    mesh=bpy.data.meshes.new(key)
+    mesh.from_pydata(verts,[],faces)
+    mesh.update()
+    for m in materials:mesh.materials.append(m)
+    mesh.polygons.foreach_set('material_index',slots)
+    uv=mesh.uv_layers.new()
+    uv.data.foreach_set('uv',[v for pair in uvs for v in pair])
+    # Bake soft contact shading once, independent of real-time shadow range.
+    tree=BVHTree.FromPolygons(verts,faces)
+    ao=mesh.color_attributes.new(name='AO',type='BYTE_COLOR',domain='CORNER')
+    dirs=[V((cos(i*2.4),sin(i*2.4),.24+(i%5)*.3)).normalized() for i in range(10)]
+    colors=[]
+    for poly in mesh.polygons:
+        n=poly.normal
+        rot=n.to_track_quat('Z','Y')
+        rays=[rot@v for v in dirs]
+        for k in poly.vertices:
+            p=V(verts[k]).lerp(poly.center,.046)+n*.025
+            shade=sum(max(0,1-(tree.ray_cast(p,d,2.2)[3] or 3)/2.2) for d in rays)
+            c=max(.27,1-.066*shade)
+            colors.extend([c,c,c,1])
+    ao.data.foreach_set('color',colors)
+    mesh.color_attributes.active_color=ao
+    obj=bpy.data.objects.new(key,mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.location=(len(data)%4*110,len(data)//4*110,0)
+    print(key,'triangles',sum(len(f)-2 for f in faces),'solids',len(info['boxes']))
+
+def stairs(x,z,w,h,d):
+    steps=math.ceil(h/.17)
+    for i in range(steps):
+        box(x,h*(1-(i+.5)/steps)-.072,z+(i+.5)*d/steps,w,.145,d/steps+.01,IRON,top=PLATE)
+    floor(x,h,z+d/2,w,d,True,-h/d)
+    for s in signs:
+        a=V((x+w*.5*s,h,z))
+        b=a+V((0,-h,d))
+        rod(a,b,.12,IRON)
+        rail(a,b,6,hit=True)
+def dish(x,y,z):
+    p=V((x,y,z))
+    rod(p,p+Y*2,.44,IRON)
+    p+=Y*2
+    n=V((.39,.66,.65)).normalized()
+    u=n.cross(Y).normalized()
+    v=n.cross(u)
+    rings=[[p+n*(r*r*.18)+(u*cos(i*tau/14)+v*sin(i*tau/14))*r for i in range(14)] for r in [.04,1.32,2.35]]
+    skin(rings,TIN,2)
+    for i,q in enumerate(rings[-1]):
+        rod(q,rings[-1][i-1],.065,IRON)
+        if i%4==0:rod(q,p+n*2.19,.04,IRON)
+    rod(p+n*2.03,p+n*2.46,.22,GOLD)
+def strip(x,y,z):
+    box(x,y,z,2.15,.14,.48,IRON)
+    panel((x,y-.075,z),X*2,Z*.44,LAMP)
+    light(x,y-.19,z,4.8,2.1)
+
+start('Station','Research Station 01',-570,60,-55)
+for y in (0,3.42):
+    for s in signs:
+        for j in range(5):
+            box(10*s,y+1.64,-2+j*2,.29,3.28,2,WALL,True)
+        box(s*10.16,y+1.45,2,.04,.27,10,GOLD)
+    for k in range(10):
+        x=-9+2*k
+        if y or x not in (-3,-1,1):box(x,y+1.68,-3,2,3.36,.25,TIN,True)
+        if (not y and x in (-1,1)) or (y and x==1):continue
+        box(x,y+.59,7,2,1.18,.31,WALL,True)
+        box(x,y+2.95,7,2,.81,.31,WALL,True)
+        box(x,y+1.85,7,.11,1.4,.23,IRON,True)
+        box(x,y+.91,7.162,2,.24,.028,GOLD)
+        if k%2==0:box(x-.94,y+1.66,7.19,.13,3.32,.16,IRON,True)
+        if y==0 and x<0:
+            for j in range(5):box(x,1.29+j*.27,7,2,.09,.29,GREEN)
+    for j in range(5):
+        box(-8+4*j,y+3.26,2,.16,.22,10,IRON)
+    for x in [-6,4]:strip(x,y+3.,1)
+    desk(5,y,-2.32,4)
+    for j in range(4):box(-9.26+j*1.13,y+1.11,-2.27,1.09,2.22,.87,GREEN,True,LOCKER)
+    panel((8,y+1.75,-2.84),X*1.33,Y*1.64,CHART)
+for j in range(6):box(-10+j*4,6.84,2,4,.28,13,IRON,True,top=TIN)
+box(6,7.64,2,6,1.52,6,WALL,True)
+dish(6,8.4,2)
+for x in [-8,-7.45]:rod((x,6.8,0),(x,11 if x==-8 else 9,0),.07,IRON)
+for k in range(5):
+    box(-8+k*4,3.33,2,4,.18,10.6,IRON,True,top=PLATE)
+floor(0,3.42,2,20,10.6,True)
+box(4.7,3.33,8.5,12.6,.18,2.5,IRON,True,top=PLATE)
+floor(4.7,3.42,8.5,12.6,2.5,True)
+stairs(8,9.74,2.6,3.42,6.8)
+rail((-1.6,3.42,9.7),(6.6,3.42,9.7),6,hit=True)
+rail((-1.6,3.42,7.27),(-1.6,3.42,9.7),2,hit=True)
+for x in [-1.46,6.37,10.6]:box(x,1.6,9.52,.26,3.2,.26,IRON,True)
+box(-3.46,1.68,7.28,2.88,3.36,.39,WALL,True,LAB)
+for x in [-1.83,1.83]:box(x,1.55,7.26,.31,3.1,.32,IRON,True,STRIPE)
+box(0,3,7,3.7,.42,.46,IRON)
+# Specimen room
+desk(-5,0,1,4)
+for j in range(3):box(-6.4+j*.39,1.19,1,.29,.44,.26,GLASS)
+box(-2.8,.47,3.79,2.2,.94,.91,TIN,True,DRAWER)
+box(-2.8,1,3.79,3.62,.15,1.42,PLATE)
+for x in [-4,-1.6]:
+    box(x,1.1,3.79,.17,.05,1.45,TARP)
+    for s in signs:box(x,1.16,3.79+s*.59,.29,.13,.14,IRON)
+path([(-4.35,1,3.4),(-4.35,1.87,3.4),(-3.78,2.62,3.4),(-2.88,2.18,3.4)],.083,WALL)
+box(-2.88,2.13,3.56,.76,.2,.57,IRON,False,LAMP,top=PLATE)
+panel((-2.88,2.02,3.56),X*.71,Z*.52,LAMP)
+light(-2.88,1.88,3.6,2.6)
+egg((-2.79,1.36,3.79),.39,.31,True)
+# Side bench under a bank of diagnostic instruments.
+for j in range(5):
+    z=-.5+j*1.31
+    box(-9.21,.48,z,.99,.94,1.3,GREEN,True)
+    panel((-8.704,.47,z),-Z*1.24,Y*.85,DRAWER)
+    box(-9.18,1.02,z,1.28,.13,1.32,PLATE)
+    panel((-9.41,2.5,z),-Z*1.27,Y*.73,CHART if j%2 else MAP)
+    box(-9.26,1.55,z,1.12,.9,.69,GREEN,front=CRT if j%2 else RADIO,angle=pi/2)
+    box(-8.69,1.11,z,.26,.046,.84,IRON,top=RADIO)
+for j in range(6):
+    track(-1.16+.22*cos(j*3),.015,2.96-.82*j,.38)
+for x in [-2.68,.72]:
+    box(x,1.3,-2.82,.11,2.6,.11,IRON,True)
+for j in range(8):
+    rod((.64-j*.11,.04,-2.85+j*.16),(.4-j*.11,2.34,-2.85+j*.16),.034,IRON,5)
+for y in [.05,2.34]:rod((.62,y,-2.86),(-.39,y,-1.63),.059,IRON)
+light(-7.6,2.2,3,4,2.6)
+for i in range(7):
+    box(4+i*.19,1.2,4,.05,2.4,.05,IRON)
+for y in [0,1,2.4]:box(4.57,y,4,1.37,.08,.08,IRON)
+for i in range(3):crate(7+i*1.22,0,3,.98)
+crate(7.58,.73,3,.87)
+for x in [-6,-3,5]:crate(x,3.42,4)
+desk(-3,3.42,2)
+# Downhill access through rear doorway.
+for s in signs:box(-1+2*s,-.6,-7.8,.26,6.4,9.4,WALL,True)
+box(-1,2.72,-7.8,4.35,.22,9.7,IRON,True)
+for z in [-6,-10]:
+    box(-1,2.56,z,1.13,.15,.32,LAMP)
+    light(-1,2.26,z,4,2.6)
+box(-1,-.17,-17,21,.34,11,IRON,True,top=WALL)
+floor(-1,0,-17,21,11,True)
+for s in signs:
+    box(-1+s*7.5,-2,-17,.3,3.8,9,WALL,True)
+    box(-1+s*4.65,-2,-12.5,5.7,3.8,.28,TIN,True)
+box(-1,-2,-21.5,15,3.8,.24,TIN,True)
+for x in [-6,-4,3,5]:
+    rod((x,-3.9,-19),(x,-.6,-19),.79,GLASS,10)
+    for y in [-3.68,-.83]:rod((x,y-.21,-19),(x,y+.21,-19),.82,IRON,10)
+    solid((x,-2.22,-19),(1.5,3.35,1.5))
+desk(-1,-3.9,-20.7)
+strip(-1,-.52,-16)
+for x in [-7,-5,4]:crate(x,-3.9,-15)
+finish()
+
+start('Post','Observation Post 3',42,24,80)
+for s in signs:
+    for t in signs:
+        box(3*s,3,3*t,.32,6,.32,IRON,True)
+        box(3*s,.4,3*t,.82,.8,.82,WALL,True)
+        rod((3*s,.3,3*t),(-3*s,5.8,3*t),.11,RUST)
+        rod((3*s,.3,3*t),(3*s,5.8,-3*t),.11,IRON)
+        rod((3.27*s,6,3.27*t),(3.69*s,9,3.69*t),.123,IRON)
+    box(3.3*s,6.48,0,.32,.96,6.6,TIN,True)
+    box(s*2.36,6.48,3.35,1.87,.96,.23,TIN,True)
+    if s==1:box(0,6.48,-3.3,6.6,.96,.26,TIN,True)
+    for j in [-1.15,1.15]:
+        rod((3.31*s,6.9,j),(3.7*s,9,j),.058,IRON)
+        rod((j,6.9,-3.32),(j,9,-3.7),.058,IRON)
+box(0,5.88,0,7,.24,7,IRON,True,top=WOOD)
+floor(0,6,0,7,7,True)
+stairs(0,3.49,2.7,6,12)
+box(0,9,0,8.55,.25,8.55,IRON,True)
+box(0,9.14,0,8.67,.14,8.67,GOLD)
+for z in [-2,0,2]:box(0,8.83,z,7.82,.17,.16,TIN)
+box(-2.71,7.85,-3.51,.9,1.77,.19,GREEN,False,LOCKER)
+for s in signs:
+    box(3.48*s,6.98,0,.16,.12,7,GOLD)
+    box(3.48*s,6.54,0,.16,.21,7,GOLD)
+box(0,8.7,3.63,7.52,.56,.24,IRON)
+box(0,8.61,3.79,.85,.83,.1,WALL,False,POST)
+rod((2,9,0),(2,14,0),.062,IRON)
+for j in range(5):rod((2-j*.49,13-j*.08,0),(2-(j+1)*.49,13-(j+1)*.08,0),.34-j*.05,RUST if j%2==0 else WALL,8,.29-j*.05)
+desk(1.22,6,-2.61,3.6)
+box(2.47,7.25,-2.5,.63,.49,.39,GREEN,False,RADIO)
+path([(2.24,7.3,-2.21),(2.2,6.36,-1.95),(1.89,6.7,-2.09)],.021)
+box(1.91,6.7,-2.06,.12,.38,.13,RUST)
+p=V((-1.76,7.27,-1.37))
+for i in range(3):rod(p,p+V((.68*cos(i*2.094),-1.27,.68*sin(i*2.094))),.052,IRON)
+rod(p+Z*.56,p-Z*.75+Y*.22,.18,GREEN,8,.26)
+for j in [-.73,-.5,.47]:rod(p+Z*j+Y*.12,p+Z*(j+.09)+Y*.12,.24,IRON,9)
+solid((-1.76,6.7,-1.37),(.8,1.4,1))
+box(2,6.39,.37,.74,.19,.75,TARP,True)
+box(2.33,6.62,.37,.15,.77,.72,GREEN)
+crate(-2.41,6,2.35)
+light(0,7.96,0,6,2.6)
+finish()
+
+start('Pump','Pumping Station',-20,20.65,510)
+# Cutout over the pump sump. Concrete banks meet the deck on both ends.
+for x,z,w,d in [(0,4,16,2.4),(0,-5.4,16,3.2),(-5,-.5,6,6.6),(5.6,-.5,4.8,6.6)]:
+    box(x,-.11,z,w,.22,d,IRON,top=PLATE)
+    floor(x,0,z,w,d)
+for s in signs:
+    box(7.6*s,2.54,-1,.25,5.08,11,TIN,True)
+    box(7.44*s,1.42,-1,.1,.32,11,GOLD)
+    for z in [-6.4,4.4]:
+        box(4.86*s,2,z,5.7,4,.26,TIN,True)
+        box(2*s,1.98,z,.41,4,.37,IRON,True,STRIPE)
+        box(7.46*s,2.53,z,.31,5.06,.36,IRON,True)
+    panel((s*4,6.14,-1),X*8.5-Y*2.4*s,-Z*12.4,IRON)
+    for z in [-6,-2,1.7,4.57]:
+        rod((0,7.19,z),(s*8,4.87,z),.155,IRON,5)
+        rod((0,5,z),(s*4,6,z),.094,IRON,5)
+        if s==1:box(0,4.99,z,15.2,.18,.17,IRON)
+for z in [-6.4,4.4]:
+    box(0,4.55,z,15,.99,.28,TIN,True)
+    face([(-7.7,5,z),(7.7,5,z),(0,7.32,z)],TIN,[(0,1),(1,1),(.5,0)])
+box(0,5.39,4.63,2.08,2,.19,WALL,False,PUMP)
+for x in [-3,3]:strip(x,4.6,-1.5)
+for x in [-2.,3.2]:
+    rail((x,0,-3.8),(x,0,-.75),3,hit=True)
+    rail((x,0,.75),(x,0,2.8),2,hit=True)
+# A narrow grating crosses the sump and meets the central survey pin.
+for j in range(13):box(-1.8+.4*j,-.08,0,.371,.16,1.52,IRON,top=PLATE)
+floor(.6,0,0,5.21,1.52)
+for z in [-.76,.76]:rail((-2,0,z),(3.2,0,z),5,hit=True)
+for z in [-3.8,2.8]:rail((-2,0,z),(3.2,0,z),4,hit=True)
+for x in [-14,-11,-8.6]:
+    rod((x,-1,1),(x,5,1),1.16,GREEN,10)
+    rod((x,5,1),(x,5.66,1),1.16,GREEN,10,.55)
+    path([(x,5.6,1),(x,6,1),(x,6.4,.5),(x,6.4,-3),(x,6,-3.4),(x,1,-3.4)],.22,IRON)
+    for y in [1,3.3,4.85]:rod((x,y,1),(x,y+.2,1),1.185,RUST,10)
+    solid((x,2.6,1),(2.31,5.2,2.31))
+box(-11,-.11,0,7,.22,8,IRON,top=WOOD)
+floor(-11,0,0,7,8)
+rail((-14.5,0,4),(-8,0,4),6)
+for x in [-5.22,6]:
+    rod((x,1.25,-2.8),(x,1.25,.3),1.06,GREEN,12)
+    solid((x,1,-1.2),(2.1,2.3,3.3))
+    for z in [-2.27,-.43,.31]:rod((x,1.25,z),(x,1.25,z+.16),1.14,IRON,12)
+    for i in range(10):
+        a=tau*i/10
+        rod((x+cos(a),1.25+sin(a),.46),(x+cos(a),1.25+sin(a),.59),.089,TIN,6)
+    rod((x,1.25,.4),(x,1.25,.88),.13,IRON)
+    for j in range(12):
+        a=tau*j/12
+        b=a+tau/12
+        p=V((x,1.25,.88))
+        q=p+V((.66*cos(a),.66*sin(a),0))
+        rod(q,p+V((.66*cos(b),.66*sin(b),0)),.072,RUST)
+        if j%3==0:rod(p,q,.049,RUST)
+    for i in [-1,0,1]:box(x+i*.52,2.64,-.44,.52,.55,.33,IRON,False,DIAL)
+for z in [-4,-1.45]:
+    path([(6,2,z),(9,2,z),(10,1.67,z),(10.7,.88,z),(10.8,-1,z)],.85,GREEN,10)
+    rod((8,2,z),(8.28,2,z),.92,RUST,10)
+    solid((9.4,1,z),(3.8,3,1.76))
+desk(-4.35,0,-5.76,4)
+for x in [3,4.15,5.3]:box(x,1.15,-5.72,1.1,2.3,.98,GREEN,True,LOCKER)
+# South approach and east boardwalk.
+for j in range(25):
+    box(0,-.07,5.39+j*.4,3,.14,.391,WOOD)
+floor(0,0,10.15,3,10.1)
+box(0,-.115,6,18.5,.19,3.,IRON,top=WOOD)
+floor(0,0,6,18.5,3)
+for j in range(110):
+    x=9+j*.43
+    box(x,-.06,6,.415,.12,3,WOOD)
+    if j%8==0:
+        for s in signs:box(x,-.3,6+s*1.35,.15,2.6,.15,IRON,False,STRIPE)
+floor(32.65,0,6,47.3,3)
+for j in range(22):box(56.5+j*.58,-.06-min(1.2,j*.056),6,.57,.12,3,WOOD)
+info['decks'].append([56.21,4.5,12.9,3,0,0,False,-.096])
+for j in range(4):
+    for s in signs:box(s*1.42,-.32,6+j*2.7,.23,2.5,.23,IRON,False,STRIPE)
+finish()
+
+start('Wreck','The Wreck',-632,28,498)
+# Hollow cargo fuselage, sectioned to leave a through doorway.
+def section(x,w,h,y):
+    return [V((x,y+v*h,u*w)) for u,v in [(-.69,-1),(.69,-1),(1,-.65),(1,.55),(.65,1),(-.65,1),(-1,.55),(-1,-.65)]]
+sections=[section(*r) for r in [(-5,.67,.75,1.53),(-3,1.7,1.69,1.68),(-1.85,1.7,1.69,1.68),(1.55,1.7,1.69,1.68),(2.68,1.64,1.62,1.64),(4.13,1.32,1.08,1.14),(4.86,.79,.52,.79)]]
+for j,(a,b) in enumerate(zip(sections,sections[1:])):
+    for i in range(8):
+        k=(i+1)%8
+        if j==2 and i in [1,2,6,7]:continue
+        t=GLASS if j>=4 and i in [2,3,4,5,6] else GREEN
+        if j==3 and i==2:t=LOGO
+        face([a[i],b[i],b[k],a[k]],t)
+    for i in range(1,7):
+        rod(a[i],a[i+1],.065,IRON,5)
+for ring in [sections[0],sections[-1]]:face(ring,GREEN,[(i/8,i%3/2) for i in range(8)])
+solid((-3.49,1.65,0),(2.91,3.25,3.16))
+solid((3.32,1.21,0),(2.95,2.42,2.9))
+# Rescue stripe, transparent-looking painted windshield and bent side runner.
+for s in signs:
+    box(-2.46,1.59,s*1.704,1.,1.86,.025,WALL)
+    box(-2.46,1.6,s*1.731,.64,.18,.023,RUST)
+    box(-2.46,1.6,s*1.754,.18,.65,.023,RUST)
+    box(-3.02,1.59,s*1.65,.16,1.82,.16,GOLD)
+    rod((1.58,1.13,1.7*s),(2.7,1.13,1.66*s),.092,IRON)
+    rod((2.7,1.13,1.66*s),(4.15,.81,1.31*s),.085,IRON)
+    rod((2.7,2.48,1.64*s),(4.15,1.74,1.31*s),.084,IRON)
+    rod((3.43,.83,1.49*s),(3.43,2.13,1.49*s),.063,IRON)
+for x in [-1.94,1.6]:
+    for s in signs:box(x,1.38,s*1.67,.16,2.58,.14,IRON,True)
+for x in [-1.32,-.61]:
+    box(x,.56,-.81,.63,.13,.59,TARP,True)
+    box(x,1.02,-1.13,.63,.87,.13,TARP)
+    for s in signs:box(x+s*.23,1.13,-1.04,.06,1.12,.06,IRON)
+box(-.2,.013,0,3.7,.023,2.61,PLATE)
+box(2.86,1,0,.41,.98,2.4,IRON)
+panel((2.64,1.17,0),Z*1.8,Y*.62,RADIO)
+for s in signs:box(2,.57,s*.67,.69,.83,.7,IRON)
+light(0,2.53,.33,4,2.5)
+# Animal crate cut open on the near side.
+box(1.11,.105,-.46,1.24,.2,1.32,WOOD,True)
+box(1.11,1.24,-.46,1.24,.16,1.32,TIN)
+for j in range(6):
+    for x in [.52,1.7]:box(x,.68,.14-j*.24,.054,1.17,.054,IRON)
+for j in range(7):box(.54+j*.19,.69,-1.05,.044,1.14,.044,IRON)
+panel((1.1,1.19,.218),X*.61,Y*.24,TAG)
+solid((1.1,.7,-.45),(1.11,1.32,1.22))
+for j in range(6):rod((1.69-j*.15,.1,.15+j*.18),(1.83-j*.15,1.1,.15+j*.18),.029,TIN)
+for y in [.11,1.1]:rod((1.72,y,.14),(.89,y,1.1),.065,TIN)
+rod((-1.49,.41,.72),(-1.49,1.27,.72),.17,RUST)
+box(-.3,3.52,0,3.6,.79,1.57,GREEN)
+for s in signs:
+    rod((-2,3.58,s*.78),(1.24,3.58,s*.78),.49,IRON,9)
+    rod((-3.7,.14,s*1.38),(3,.14,s*1.38),.094,IRON)
+rod((0,3.7,0),(.5,4.54,0),.26,IRON)
+for i in range(4):
+    a=i*pi/2+.33
+    axis=X*cos(a)+Z*sin(a)
+    startp=V((.5,4.54,0))
+    end=startp+axis*4.1-Y*.46
+    q=axis.cross(Y)*.25
+    face([startp-q,startp+q,end+q,end-q],IRON)
+    tip=end+axis*2.6-Y*(2.88 if i==0 else .23)
+    face([end-q,end+q,tip+q,tip-q],GREEN)
+    face([tip-q,tip+q,tip+q-axis*.34,tip-q-axis*.34],GOLD)
+rod((-13,.55,-2.76),(-7,1.1,-1),.32,GREEN,8,.96)
+rod((-13,.52,-2.76),(-14,3.68,-2.8),.59,GREEN,6,.26)
+box(-13.7,2.97,-2.8,.95,.31,.85,GOLD)
+solid((-10,.58,-1.9),(6,1.1,1.35))
+for i in range(10):track(.1+sin(i*.89)*.31,.035,1.6+i*.91,.47)
+for i in range(16):box(rand(-9,-4),.12,rand(-3,4),rand(.3,1.53),.17,.32,IRON,angle=i)
+finish()
+
+start('Grove','The Ancients',-464,78,-508)
+# Flared trunks with buttress roots. Keep the central tunnel clear.
+for i,(x,z) in enumerate([(-10,6),(11,6),(-8,-8),(9,-11),(17,-1),(-18,-4),(-16,15),(16,16),(-16,-17),(9,-19)]):
+    p=V((x,0,z))
+    r=rand(2,3.2)
+    rings=[]
+    for y,w in [(-1,1.56),(2,1.15),(7,.9),(14,.75),(23,.55),(31,.32)]:
+        rings.append([p+Y*y+V((cos(j*tau/12)*r*w*rand(.9,1.12)+sin(i)*y*.07,0,-sin(j*tau/12)*r*w)) for j in range(12)])
+    skin(rings,BARK,2)
+    solid(p+Y*10,(r*1.87,22,r*1.87))
+    for j in range(7):
+        a=j*tau/7+i
+        v=V((cos(a),0,sin(a)))
+        base=p+v*r*.72
+        tip=p+v*(r+rand(2.6,4.5))-Y*.41
+        rod(base+Y*rand(3.4,6),tip,.95,BARK,6,.4)
+        rod(base+Y*1.5,tip,.91,MOSS,6,.27)
+        rod(p+Y*18,p+v*7+Y*23,.92,BARK,7,.3)
+        solid(p+v*(r+.61)+Y*.72,(1.35,2.,1.35))
+# Inside and outside surfaces of the fallen tree, with breaks in the roof.
+def tunnel(radius):
+    return [[V((cos(i*tau/14)*radius,1.06+sin(i*tau/14)*radius,z+rand(-.64,.64))) for i in range(14)] for z in [-10,-6,-2,2,6,10]]
+outer=tunnel(3.64)
+inner=tunnel(2.74)
+for a,b in [(outer[0],inner[0]),(outer[-1],inner[-1])]:
+    for i in range(14):face([a[i-1],a[i],b[i],b[i-1]],WOOD)
+for j in range(5):
+    for i in range(14):
+        k=(i+1)%14
+        if (j,i) in [(1,3),(3,4)]:continue
+        for rings,t in [(outer,MOSS if 1<=i<=5 else BARK),(inner,BARK)]:
+            face([rings[j][i],rings[j][k],rings[j+1][k],rings[j+1][i]],t)
+for s in signs:solid((3.04*s,1.35,0),(1.08,4,19.6))
+solid((0,4.11,0),(5,.72,19.6))
+for i in range(14):
+    lump((-2.57,.4+i*.137,rand(-2.,2.)),(.52,.11,.29),WOOD,6,.2)
+for j in range(3):
+    rod((-2.59,2.01,4.4+j*.22),(-2.63,.57,3.35+j*.22),.05,CLAY,5)
+box(2.37,1.65,3.49,.51,.73,.63,GREEN,False,CASE)
+rod((2.35,1.68,3.74),(2.35,1.68,3.96),.17,IRON,9)
+rod((2.35,1.68,3.96),(2.35,1.68,3.98),.123,GLASS,9)
+box(2.19,1.92,3.83,.07,.07,.04,LAMP)
+for z in [5,-5]:light(0,3,z,6,1.6)
+rod((-4,0,12),(-4,1.94,12),.036,IRON)
+panel((-3.59,1.65,12),X*.82,Y*.57,LOGO)
+for side in signs:
+    for i in range(8):
+        lump((side*(6+sin(i)),.19,-12-i*1.37),(1.22,.85,1.39),MOSS,6,.3)
+for i in range(13):
+    a=(i+1)*pi/14
+    v=V((cos(a),sin(a),0))
+    lump(V((0,1,10))+v*3.25,(.68,.49,.5),MOSS,6,.23)
+for j in range(26):
+    a=j*2.4
+    lump((cos(a)*rand(5.,7.),.14,sin(a)*12),(1.7,.83,1.1),MOSS,6,.3)
+finish()
+
+start('Hollow','The Hollow',0,20,-606)
+# Inset rock shelter. East passage leaves the cliff below the overhang.
+for x in [-34,-28,-22,-16,-11,0,10,15,20,25,30,35]:
+    r=rand(4.65,6.4) if abs(x)>11 else 2.68
+    z=-6 if x<12 else -3
+    for j in range(3):
+        lump((x,j*6.5+1.91,z),(r,5.7,4.6),ROCK,8,.24)
+    solid((x,7,z),(1.6*r,20,6.8))
+    lump((x,18,z),(r,.86,4.5),MOSS,7)
+for x in [10,28]:
+    for z in [2,7,12]:
+        lump((x,2,z),(2.33,5.6,3.23),ROCK,7,.23)
+        solid((x,2,z),(3.6,7,4.36))
+for x in range(10,31,4):
+    for z in [2,10]:
+        lump((x,8,z),(5,4.32,6.2),ROCK,8,.21)
+        lump((x,13,z-1),(5.2,3.84,6.6),ROCK,8,.19)
+    lump((x,15.8,7),(5.5,1.26,7.52),MOSS,7)
+solid((19,8,6),(20,7,17))
+for x in [-17,15,21,26]:
+    lump((x,16,10 if x>0 else -3),(4,3.5,4),MOSS,7,.36)
+for j in range(28):
+    x,z=rand(12,26),rand(2,13)
+    rod((x,5.33,z),(x,rand(3,4.6),z),rand(.15,.55),ROCK,6,.028)
+for x,z in [(13,8),(20,3),(25,13)]:
+    rod((x,0,z),(x,3,z),.81,ROCK,7,.35)
+    rod((x,3,z),(x,5.8,z),.35,ROCK,7,1.12)
+    solid((x,2.6,z),(1.13,5,1.13))
+tent(22,.64,8)
+# Open core sample case, stone cylinders, rope coil.
+box(20, .78,11,1.6,.28,.71,IRON,True,CASE)
+box(20,1.26,10.66,1.6,.73,.06,GREEN,False,LOGO)
+for i in range(3):rod((19.29,.97,10.81+i*.2),(20.71,.97,10.81+i*.2),.087,ROCK)
+for j in range(3):
+    path([(18+.56*cos(i*tau/12),.68+j*.063,11+.56*sin(i*tau/12)) for i in range(13)],.042,TARP,5)
+for j in range(10):
+    lump((-8+j*1.8,-.12,9+sin(j*.82)*2),(.84,.41,.92),ROCK,7,.23)
+rail((11,.6,14),(11,.6,16),2)
+for j in range(6):
+    x=13+j*.99
+    lump((x,.46,13.9+sin(j)),(.83,.34,.94),ROCK,7,.13)
+for j in range(22):
+    x=rand(-8,8)
+    lump((x,.03,-.4+rand(-.9,1)),(1.4,rand(.21,.62),1.3),WALL,6,.27)
+finish()
+
+start('Nursery','The Nursery',620,49,-470)
+for j in range(11):
+    x=(j-5)*4
+    z=-13+abs(j-5)*.98
+    for k in range(2):
+        lump((x,k*2.33,z),(3.85,2.34,3.),CLAY,8,.22)
+    lump((x,4,z),(3.86,.64,3.07),MOSS,7,.18)
+    solid((x,2,z),(4.2,5,4.6))
+for x,z in [(-18,2),(18,-2),(17,5),(-17,-4)]:
+    lump((x,.1,z),(3.84,3.6,5),CLAY,8,.25)
+    solid((x,1,z),(5,4,7))
+tent(5,0,-6.4)
+for nx,nz in [(0,0),(-9,4),(10,1),(-6,-5)]:
+    p=V((nx,0,nz))
+    rings=[]
+    for r,y in [(3.14,-.18),(2.38,.53),(1.63,.78),(1.24,.34),(.01,.34)]:
+        rings.append([p+V((cos(i*tau/16)*r,y+rand(-.09,.09),sin(i*tau/16)*r)) for i in range(16)])
+    skin(rings,DUFF,2)
+    for i in range(43):
+        a=i*2.4
+        v=V((cos(a),0,sin(a)))
+        b=p+v*rand(1.48,2.1)+Y*rand(.6,.81)
+        rod(b,b+v.cross(Y)*rand(1.,1.7)-Y*.25,.058,WOOD,5,.028)
+    for j in range(7):
+        q=p+V((cos(j*2.4),0,sin(j*2.4)))*(.39*j**.5)
+        egg(q+Y*.71,.327,rand(.41,.55))
+    solid(p+Y*.41,(3.5,.92,3.5))
+# Jagged shell, lost tag and dislodged sensor.
+egg((.15,1.08,1.38),.42,.42,True)
+panel((-.51,.84,1.87),X*.74,Y*.26-Z*.35,TAG)
+rod((.6,.88,1.98),(1.32,.87,1.32),.09,WALL)
+path([(1.3,.87,1.32),(1.85,.83,1.1),(2.33,.49,1.5),(2.68,.05,1.83)],.034)
+for i in range(15):track(2.75+sin(i*.7)*.44,.019,2.48+i*.51,.24)
+finish()
+
+start('Bones','The Boneyard',620,20.87,575)
+# A broken vertebral arch. Each rib varies in reach and thickness.
+for i in range(13):
+    x=-14+1.63*i
+    radius=2.6+1.64*sin(pi*i/12)
+    h=radius*1.87
+    lump((x,h,0),(1.1,.8,1.),BONE,7,.13)
+    rod((x,h,0),(x-.42,h+1.2,0),.39,BONE,6,.16)
+    for s in signs:
+        rings=[]
+        end=rand(1.83,2.08) if (i,s) not in [(3,1),(10,-1)] else 1.14
+        for j in range(10):
+            a=end*j/9
+            p=V((x-.8*sin(a),h*(1-(1-cos(a))*.82),s*radius*sin(a)))
+            rings.append([p+(X*cos(k*tau/7)+V((0,cos(a),s*sin(a)))*sin(k*tau/7))*(.43-j*.021) for k in range(7)])
+        skin(rings,BONE,2)
+        if end>1.5:solid((x-.8,1.51,s*radius*.97),(.61,3.2,.65))
+        else:lump((x,.15,s*radius),(.39,.38,3),BONE,7)
+    solid((x,h-.46,0),(1.62,1.86,3.25))
+for i in range(7):lump((7+i*1.22,4.76-i*.45,.28*i),(.85,.61,.62),BONE,7)
+# Lacrimal and orbital arches, low jaw and tooth row.
+for s in signs:
+    path([(13,.71,1+s*1.31),(14,2.63,1+s*1.51),(15.48,3.22,1+s*1.4),(16.78,2.79,1+s*1.19),(18.82,1.64,1+s*.91),(20.1,1.15,1+s*.77)],.43,BONE,8)
+    path([(13,.6,1+s*1.27),(16.1,1.4,1+s*1.33),(20.16,1.18,1+s*.78)],.34,BONE,7)
+    rod((16.11,1.4,1+s*1.31),(16.72,2.76,1+s*1.19),.32,BONE)
+    rod((13.25,.45,1+s*1.25),(20.09,.25,1+s*.77),.32,BONE)
+    for i in range(10):
+        x=16.63+i*.35
+        rod((x,1.14,1+s*(1.26-.05*i)),(x+.06,.62+rand(0,.24),1+s*(1.19-.05*i)),.137,BONE,6,.04)
+lump((14.61,2.64,1),(1.67,.83,1.41),BONE)
+lump((18.25,1.82,1),(2.09,.56,1.04),BONE)
+solid((16.5,1.25,1),(7,2.75,2.97))
+tent(-9,0,9)
+for z in [3.5,7]:
+    for j in range(6):
+        x=-17+2.5*j
+        rod((x,.01,z),(x,1.22,z),.073,RUST,5)
+        rod((x,.91,z),(x,1.18,z),.081,GOLD,5)
+        if j:rod((x-2.5,.95,z),(x,.95,z),.016,TARP,4)
+box(12.1,.46,4.4,1.85,.92,.74,WOOD,True,CASE,top=MAP)
+crate(10.4,0,4.4)
+rod((11.4,.98,4.52),(12.37,.98,4.12),.048,WOOD)
+box(12.49,1,4.08,.32,.09,.25,TARP)
+# Bony plates close the back of the cranium and leave the orbit open.
+lump((13.43,1.52,1),(1.02,1.38,1.35),BONE,9,.1)
+for s in signs:
+    lump((16.61,1.69,1+s*.85),(.54,.99,.56),BONE,8,.07)
+    rod((13.34,.21,1+s*1.2),(19.85,.08,1+s*.79),.27,BONE)
+
+crate(-3,0,-2.11)
+crate(8,0,5)
+for z in [4.,7.]:
+    for x in range(8,22,3):rod((x,0,z),(x,1.12,z),.065,RUST)
+    rod((8,.87,z),(20,.87,z),.022,TARP,4)
+for i in range(3):
+    crate(-12+i*1.4,0,1.61,.88)
+for i in range(7):
+    z=rand(-6,-3)
+    x=rand(-10,11)
+    rod((x,.19,z),(x+rand(.82,2.1),.18,z+rand(.3,.9)),.18,BONE,7,.1)
+for i in range(6):track(7+i*.64,.017,4.9+sin(i)*.3,.54)
+finish()
+exec((src/"export.py").read_text())

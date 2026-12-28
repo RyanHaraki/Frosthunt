@@ -44,7 +44,7 @@ void fragment(){
  vec2 tilt=(mat3(VIEW_MATRIX)*vec3(wave.x,0.,wave.z)).xy;
  vec2 uv=clamp(SCREEN_UV+tilt*min(.21,thickness*.17)/max(1.,length(VERTEX)*.18),.002,.998);
  vec3 object=view_at(uv,INV_PROJECTION_MATRIX);
- if((INV_VIEW_MATRIX*vec4(object,1.)).y>20.01 || length(object)<length(VERTEX)){uv=SCREEN_UV;object=bottom;}
+ if((INV_VIEW_MATRIX*vec4(object,1.)).y>w.y+.01 || length(object)<length(VERTEX)){uv=SCREEN_UV;object=bottom;}
  vec3 transmission=exp(-max(0.,length(object)-length(VERTEX))*vec3(.97,.38,.31));
  vec3 floor_light=textureLod(scene,uv,0.).rgb;
  vec3 deep=mix(vec3(.044,.216,.227),vec3(.108,.38,.34),a.r);
@@ -63,7 +63,7 @@ void fragment(){
    if(clip.w<=0.||min(q.x,q.y)<.002||max(q.x,q.y)>.998)break;
    vec3 sample_p=view_at(q,INV_PROJECTION_MATRIX);
    float step_depth=sample_p.z-probe.z;
-   if(step_depth>0. && step_depth<t*.34 && (INV_VIEW_MATRIX*vec4(sample_p,1.)).y>20.05){
+   if(step_depth>0. && step_depth<t*.34 && (INV_VIEW_MATRIX*vec4(sample_p,1.)).y>w.y+.05){
     float edge=min(min(q.x,q.y),min(1.-q.x,1.-q.y));
     reflection=mix(reflection,textureLod(scene,q,0.).rgb,.66*smoothstep(.0,.15,edge));
     break;

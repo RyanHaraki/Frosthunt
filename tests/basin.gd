@@ -12,14 +12,24 @@ func _process(_dt):
 	if valley.district.LANDMARKS.size()!=8:errors.append("landmark count")
 	for title in valley.district.LANDMARKS:
 		var site=valley.district.get_node(title)
+		if site.mesh.get_surface_count()>2:errors.append(["material budget",title])
+		for surface in site.mesh.get_surface_count():
+			var mat=site.get_surface_override_material(surface)
+			if not mat or not mat.albedo_texture:errors.append(["atlas missing",title])
 		var pin=overlay.uv(site.position)
 		if not overlay.MAP.has_point(pin) or not site.mesh:errors.append(["missing landmark",title])
 	var pump=valley.district.get_node("Pumping Station")
 	var centre=pump.to_global(pump.get_aabb().get_center())
 	for eye in [Vector3(-26,22.32,520),Vector3(36,22.32,516)]:
 		if centre.distance_to(eye)>=pump.visibility_range_end:errors.append(["pump culled",eye,centre])
-	for entry in [[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.44],[-15,-380,15,-380,20.44],[-15,300,15,300,20.44],[-14,516,28,516,20.65]]:
-		var p=valley.ground(entry[0],entry[1])
+	# Walk through the cargo bay, trunk, rib cage and cave. Exercise both pump
+	# entrances, the dry side of the sump, the dig and the original crossings.
+	for entry in [[-631.9,501,-631.9,495,28],[-464,-495,-464,-518,78],
+			[603,575,626,575,20.87],[617,-462,617,-476,49],
+			[16,-590,16,-600,20.64],[-20,526,-20,513.4,20.65],
+			[-22.87,513.4,-22.87,505.4,20.65],[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.44],[-15,-380,15,-380,20.44],[-15,300,15,300,20.44],[-14,516,28,516,20.65]]:
+		var p=valley.walk(Vector3(entry[0],0,entry[1]))
+		if Vector2(p.x,p.z).distance_to(Vector2(entry[0],entry[1]))>.15:errors.append(["bad landing",entry,p])
 		var goal=Vector3(entry[2],entry[4],entry[3])
 		var start_at=p
 		var inc=Vector3(goal.x-p.x,0,goal.z-p.z).normalized()*.09

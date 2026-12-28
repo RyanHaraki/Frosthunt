@@ -697,7 +697,7 @@ func gradient(p:Vector3)->Vector2:
 	var e=sample_at(i+1,j+1)
 	return Vector2(e-c,e-b)/CELL
 func accessible(p:Vector3)->bool:
-	return p.y<=HUNTER_CEILING and gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE
+	return p.y<=HUNTER_CEILING and (gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p)))
 func hunter_move(origin:Vector3,destination:Vector3)->Vector3:
 	var delta=destination-origin
 	delta.y=0.

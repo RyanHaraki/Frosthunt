@@ -90,6 +90,16 @@ func blocked(a,b):
 					if box.intersects_segment(a,b)!=null:return true
 	return false
 
+func on_deck(p):
+	var point=Vector2(p.x,p.z)
+	for d in decks:
+		if d[0].has_point(point) and absf(deck_height(d,point)-p.y)<.01:return true
+	return false
+
+func deck_height(d,v):
+	var offset=v-d[0].position
+	return d[1]+offset.y*d[2]+(offset.x*d[4] if d.size()>4 else 0.)
+
 func resolve(p,hunter):
 	var base=land.h(p.x,p.z)
 	var foot=p.y if hunter else base
@@ -104,8 +114,7 @@ func resolve(p,hunter):
 	var level=land.h(v.x,v.y)
 	for d in decks:
 		if not d[0].has_point(v):continue
-		var floor_y=d[1]+(v.y-d[0].position.y)*d[2]
-		if d.size()>4:floor_y+=(v.x-d[0].position.x)*d[4]
+		var floor_y=deck_height(d,v)
 		if floor_y>level and (foot>=floor_y-.26 or not d[3]):level=floor_y
 	return Vector3(v.x,level,v.y)
 
@@ -120,123 +129,56 @@ func beam(a,b,r,c):
 	var frame=Basis(Quaternion(UP,delta.normalized()))
 	shape(pole,(b+a)*.5,Vector3(r,delta.length(),r),c,frame)
 
-func deck(x,y,z,w,d,c,upper=false):
-	box(x,y-.09,z,w,.18,d,c)
-	decks.append([Rect2(origin.x+x-w*.5,origin.z+z-d*.5,w,d),origin.y+y,0.,upper])
-	if upper:solid(Vector3(x,y-.09,z),Vector3(w,.18,d))
+const SITES=preload("res://models/blackwater/sites.gd").DATA
+const MODELS=preload("res://models/blackwater/sites.glb")
 
-# The steps use a continuous walking plane to prevent camera jitter.
-func stairs(x,y,z,w,height,length_):
-	var count=ceili(height/.17)
-	for i in count:
-		box(x,y+height*(1.-(i+.5)/count)-.075,z+(i+.5)*length_/count,w,.15,length_/count+.01,WOOD)
-	decks.append([Rect2(origin.x+x-w*.5,origin.z+z,w,length_),origin.y+y+height,-height/length_,true])
-	for side in [-1,1]:
-		var a=Vector3(x+side*w*.5,y+height,z)
-		var b=Vector3(a.x,y,z+length_)
-		beam(a,b,.11,DARK)
-		beam(a+UP,b+UP,.045,RUST)
-		for j in 5:
-			var p=a.lerp(b,j*.25)
-			beam(p,p+UP,.042,DARK)
-			solid(p+UP*.5,Vector3(.12,1.,.12))
-		solid((a+b)*.5+UP*.4,Vector3(.09,height+1.,length_-.1))
+func install_sites():
+	var source=MODELS.instantiate()
+	var finishes={}
+	for key_name in ["surfaces","details"]:
+		var mat=StandardMaterial3D.new()
+		mat.albedo_texture=preload("res://models/blackwater/surfaces.png") if key_name=="surfaces" else preload("res://models/blackwater/details.png")
+		mat.vertex_color_use_as_albedo=true
+		mat.roughness=1.
+		mat.emission_enabled=true
+		mat.emission_texture=mat.albedo_texture
+		mat.emission=Color.WHITE
+		mat.emission_energy_multiplier=.21 if key_name=="details" else .095
+		mat.metallic_specular=0.
+		mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+		mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		finishes[key_name]=mat
+	for id in SITES:
+		var item=SITES[id]
+		var p=item.origin
+		origin=Vector3(p[0],p[1],p[2])
+		var model=source.get_node(id)
+		model.owner=null
+		source.remove_child(model)
+		model.name=item.title
+		model.position=origin
+		model.visibility_range_end=216.
+		for i in model.mesh.get_surface_count():
+			var mat=model.mesh.surface_get_material(i)
+			model.set_surface_override_material(i,finishes[mat.resource_name])
+		add_child(model)
+		for b in item.boxes:
+			solid(Vector3(b[0],b[1],b[2]),Vector3(b[3],b[4],b[5]))
+		for d in item.decks:
+			decks.append([Rect2(origin.x+d[0],origin.z+d[1],d[2],d[3]).grow(.001),origin.y+d[4],d[5],d[6],d[7] if d.size()>7 else 0.])
+		for l in item.lights:
+			var lamp=OmniLight3D.new()
+			lamp.position=origin+Vector3(l[0],l[1],l[2])
+			lamp.omni_range=l[3]
+			lamp.light_energy=l[4]
+			lamp.light_color=Color("ffdd99")
+			lamp.distance_fade_enabled=true
+			lamp.distance_fade_begin=24.
+			lamp.distance_fade_length=12.
+			add_child(lamp)
+	source.free()
 
-func label_plate(title,p,width):
-	var text=Label3D.new()
-	text.text=title
-	text.font_size=64
-	text.pixel_size=width/(title.length()*39.)
-	text.outline_size=0
-	text.modulate=Color("efdda0")
-	text.position=p
-	text.visibility_range_end=85.
-	add_child(text)
-
-func room(x,y,z,w,d):
-	# Open entrance, continuous clerestory and two rows of rusted mullions.
-	for side in [-1,1]:
-		box(x+side*w*.5,y+1.6,z,.28,3.2,d,WALL,true)
-		box(x+side*(w+2.6)*.25,y+.5,z+d*.5,(w-2.6)*.5,1.,.28,WALL,true)
-		for k in 4:
-			box(x+side*(1.37+k*(w*.5-1.37)/3.),y+1.8,z+d*.5,.15,1.6,.29,DARK,true)
-	if marker.name=="Research Station 01" and y==0:
-		box(-6.5,1.6,-3,7,3.2,.28,WALL,true)
-		box(5.5,1.6,-3,9,3.2,.28,WALL,true)
-	else:box(x,y+1.6,z-d*.5,w,3.2,.28,WALL,true)
-	box(x,y+2.9,z+d*.5,w,.66,.29,WALL,true)
-	box(x,y+2.82,z+d*.5+.15,w,.24,.03,PAINT)
-	box(x,y+3.25,z,w+.7,.2,d+.8,DARK,true)
-	for j in 3:
-		box(x-w*.5+1.4+j*1.16,y+1.03,z-d*.5+.65,1.12,2.,.83,"50584a",true)
-		for i in 5:box(x-w*.5+1.4+j*1.16,y+.36+.32*i,z-d*.5+1.08,.83,.06,.05,DARK)
-	box(x+w*.25,y+.5,z,2.8,1.,1.1,DARK,true)
-	box(x+w*.25,y+1.38,z,.95,.78,.65,"716f5d")
-	box(x+w*.25,y+1.39,z+.34,.77,.6,.04,"273937")
-	for j in 4:box(x+w*.25-.13,y+1.56-.08*j,z+.37,.32,.02,.02,"87ba85")
-
-func station():
-	site("Research Station 01",-570,60,-55)
-	room(0,0,2,20,10)
-	room(0,3.42,2,20,10)
-	deck(0,3.42,2,20,10.6,WALL,true)
-	deck(4.7,3.42,8.5,12.6,2.5,DARK,true)
-	stairs(8,0,9.74,2.6,3.42,6.8)
-	for i in [-1.4,5.8,10.5]:box(i,1.68,9.4,.25,3.36,.25,RUST,true)
-	box(-4,2.07,7.22,6,.78,.16,DARK)
-	label_plate("MERIDIAN  /  01",origin+Vector3(-4,2.07,7.312),5.45)
-	# The annex sits below grade. The entrance follows a cut in the east bank.
-	room(-1,-3.9,-17,15,9)
-	box(-1,-.39,-17,21,.46,11,"555748",true)
-	deck(-1,0,-17,21,11,"686848",true)
-
-	# A service trench, open to the south. Its incline is cut in the height field.
-	for i in [-1,1]:
-		box(-1+2*i,-1.77,-7.8,.26,3.65,9.4,WALL,true)
-	for j in 4:
-		box(-12,1.6,-1+j*1.8,1.8,3.,1.72,"556455",true)
-		box(-12,2.23,-1+j*1.8,1.83,.21,1.76,RUST)
-	beam(Vector3(-7,6.6,0),Vector3(-7,13,0),.083,DARK)
-	for i in 5:box(-7,10.+i*.6,0,2.2-i*.28,.07,.08,RUST)
-
-func tower():
-	site("Observation Post 3",42,24,80)
-	for s in [-1,1]:
-		for t in [-1,1]:
-			box(s*3,3.,t*3,.32,6.,.32,DARK,true)
-			beam(Vector3(3*s,0.,3*t),Vector3(-3*s,6.,3*t),.09,RUST)
-		box(3.3*s,7.45,0,.22,3.,7,RUST,true)
-		box(3.3*s,6.45,0,.35,.9,7,WALL,true)
-		box(0,6.45,-3.34,6.6,.9,.26,WALL,true)
-	deck(0,6,0,7,7,WOOD,true)
-	stairs(0,0,3.49,2.7,6.,12.)
-	box(0,9,0,8,.24,8,DARK,true)
-	box(0,8.52,3.43,7,.66,.19,PAINT)
-	label_plate("POST  03",origin+Vector3(0,8.52,3.55),3.)
-	beam(Vector3(2,9,0),Vector3(2,14,0),.07,DARK)
-
-func pump():
-	site("Pumping Station",-20,20.65,510)
-	room(-6,0,0,11,9)
-	for i in 3:
-		var p=Vector3(2+i*2.8,0,-3)
-		beam(p,p+UP*5.,1.28,"63796b")
-		for y in [.5,4.5]:beam(p+UP*y,p+UP*(y+.18),1.33,RUST)
-		solid(p+UP*2.5,Vector3(2.5,5,2.5))
-		beam(p+UP*5.,p+UP*6.,.24,DARK)
-		beam(p+UP*6.,Vector3(-1,6,-3),.24,DARK)
-	label_plate("PUMP  /  02",origin+Vector3(-6,2.82,4.72),4.)
-	for j in 110:
-		var x=9+j*.43
-		box(x,-.06,6,.415,.12,3,WOOD)
-		if j%8==0:
-			for s in [-1,1]:box(x,-.3,6+s*1.35,.15,2.6,.15,DARK)
-	decks.append([Rect2(-11,514.5,47.3,3),20.65,0.,false])
-	for j in 22:
-		var x=56.5+j*.58
-		var y=-minf(1.2,j*.056)
-		box(x,y-.06,6,.57,.12,3,WOOD)
-	decks.append([Rect2(36.21,514.5,12.9,3),20.65,0.,false,-.096])
+func flood_markers():
 	var lane=[Vector2(77,532),Vector2(216,511),Vector2(340,557),Vector2(450,525),Vector2(620,575)]
 	# Keep distant poles out of the station bounds. Each bend culls independently.
 	for i in lane.size()-1:
@@ -263,9 +205,8 @@ func build(world):
 	material.roughness=1.
 	material.albedo_color=Color(1.03,1.03,1.03)
 	plants()
-	station()
-	tower()
-	pump()
+	install_sites()
+	flood_markers()
 	wilderness()
 	ruins()
 	finish()
@@ -287,83 +228,29 @@ func wilderness():
 	for i in 8:
 		var v=Vector3(-11+i*3,-.42,0)
 		beam(v,v+Vector3(1.3,.8,1.6 if i%2 else -1.6),.13,"695842")
-	site("The Boneyard",620,20.87,575)
-	for i in 13:
-		var p=Vector3((i-6)*1.83,.13,sin(i*.57))
-		shape(ball,p,Vector3(2.15,1.1,1.36),BONE)
-		var radius=1.25+1.92*sin(PI*i/13.)
-		for side in [-1,1]:
-			var a=p
-			for j in 9:
-				var t=(j+1)*.29
-				var b=p+Vector3(.94*sin(t),radius*sin(t)*1.28,side*radius*(1.-cos(t)))
-				beam(a,b,.27-j*.016,BONE)
-				a=b
-		solid(p,Vector3(1.8,1.2,1.2))
-	for i in 19:
-		var a=Vector3(rng.randf_range(-19,19),.12,rng.randf_range(-10,10))
-		beam(a,a+Vector3(rng.randf_range(1.,4.),.2,2),.16,BONE)
-	site("The Nursery",620,49,-470)
-	for off in [Vector3.ZERO,Vector3(-9,0,5),Vector3(11,0,-4),Vector3(-7,0,-9)]:
-		for i in 32:
-			var p=EAST.rotated(UP,i*2.4)
-			beam(off+p*1.72+UP*.1,off+p.rotated(UP,.84)*1.8+UP*rng.randf_range(.1,.5),.136,WOOD)
-		for i in 9:
-			var p=EAST.rotated(UP,i*2.4)*sqrt(i)*.38
-			shape(ball,off+p+UP*.29,Vector3(.41,.69,.42),"c2b886",Basis(EAST,p.z*.42))
-	site("The Wreck",-632,28,498)
-	var tilt=Basis(SOUTH,-.41)
-	shape(ball,Vector3(0,1.,0),Vector3(4.,3.8,7.),"59604a",tilt)
-	solid(UP,Vector3(3.4,3.,6))
-	shape(ball,Vector3(.52,1.3,1.45),Vector3(3.46,2.71,4.7),"273537",tilt)
-	for i in [-1,1]:
-		beam(Vector3(.4,1.5,3.84),Vector3(i*1.5,1.86,1.62),.092,WOOD)
-		beam(Vector3(i*2,0,2.76),Vector3(i*2,0,-3),.15,DARK)
-	beam(Vector3(0,1,-2),Vector3(-2,1.77,-10),.57,"535745")
-	beam(Vector3(-2,1.77,-10),Vector3(-2,4.1,-11),.33,RUST)
-	beam(Vector3(0,1,0),Vector3(1.5,3.6,0),.24,DARK)
-	for i in 4:
-		var r=tilt*Basis(UP,i*PI/2.+.23)
-		shape(cube,Vector3(1.5,3.6,0)+r*EAST*3.,Vector3(6.2,.084,.48),DARK,r)
-		shape(cube,Vector3(1.5,3.6,0)+r*EAST*5.8,Vector3(.54,.09,.5),PAINT,r)
-	for i in 13:
-		shape(cube,Vector3(rng.randf_range(-10,10),.12,rng.randf_range(-6,7)),Vector3(1.6,.25,1.),RUST,Basis(UP,i)*tilt)
-	site("The Ancients",-464,0,-508)
+	# Streamed canopy above the sculpted buttress roots.
 	var crowns=[]
-	for i in 11:
-		var v=EAST.rotated(UP,i*2.4)*(7+sqrt(i)*5.)
-		v.y=land.h(v.x+origin.x,v.z+origin.z)
-		var radius=rng.randf_range(1.45,2.35)
-		beam(v-UP*2.,v+UP*21.,radius,"524033")
-		solid(v+UP*9.,Vector3(radius*1.61,22,radius*1.61))
-		for j in 8:
-			var axis=EAST.rotated(UP,j*.785)
-			beam(v+axis*(radius+3.)-UP*.56,v+axis*radius*.78+UP*4.,.64,"594631")
-			beam(v+UP*16.,v+axis*6.+UP*21.,.58,"584431")
-		crowns.append(Transform3D(Basis(UP,i).scaled(Vector3(2.7,1.,2.7)),origin+v+UP*11.))
+	for tree in [Vector2(-10,6),Vector2(11,6),Vector2(-8,-8),Vector2(9,-11),Vector2(17,-1),Vector2(-18,-4),Vector2(-16,15),Vector2(16,16),Vector2(-16,-17),Vector2(9,-19)]:
+		crowns.append(Transform3D(Basis(UP,tree.x).scaled(Vector3(3.,1.4,3.)),Vector3(-464+tree.x,89,-508+tree.y)))
 	land.scatter(self,land.grove.meshes[3],crowns,0.)
-	site("The Hollow",0,20,-606)
+	var pool=MeshInstance3D.new()
+	pool.mesh=PlaneMesh.new()
+	pool.mesh.size=Vector2(12,14)
+	pool.material_override=land.water
+	pool.position=Vector3(-464,77.91,-525)
+	pool.visibility_range_end=175.
+	add_child(pool)
 	for side in [-1,1]:
-		for i in 6:
-			var v=Vector3(side*(11.+i*4),1,-1+sin(i)*1.6)
-			shape(ball,v,Vector3(9,18+i,10),"696960")
-			solid(v,Vector3(6,14,7))
-	# Accessible limestone recess to the east of the plunge pool.
-	box(19,4,9,19,3,14,"68695a",true)
-	for x in [11,27]:box(x,1,9,3,7,14,"55584a",true)
-	box(19,1,3,16,7,2,"525147",true)
-	var curtain=MeshInstance3D.new()
-	curtain.mesh=QuadMesh.new()
-	curtain.mesh.size=Vector2(14.,21.5)
-	curtain.rotation.x=-.62
-	curtain.position=origin+Vector3(0,8.,-6.5)
-	curtain.material_override=ShaderMaterial.new()
-	curtain.material_override.shader=preload("res://shaders/falls.gdshader")
-	curtain.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
-	add_child(curtain)
-	for i in 25:
-		shape(ball,Vector3(rng.randf_range(-7.,7.),0,rng.randf_range(-1.,1.)),Vector3(2.4,rng.randf_range(.45,1.45),2.3),"cbd6c8")
-
+		var curtain=MeshInstance3D.new()
+		curtain.mesh=QuadMesh.new()
+		curtain.mesh.size=Vector2(7.8,20.)
+		curtain.rotation.x=-.2
+		curtain.position=Vector3(4.9*side,28.55,-607.4)
+		curtain.visibility_range_end=190.
+		curtain.material_override=ShaderMaterial.new()
+		curtain.material_override.shader=preload("res://shaders/falls.gdshader")
+		curtain.material_override.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+		add_child(curtain)
 
 # One deterministic batch per plant type per streamed tile.
 func decorate(node,q):
@@ -479,42 +366,21 @@ func rainforest(title,points):
 	land.scatter(self,land.grove.meshes[3],timber,0.)
 
 func ruins():
-	rainforest("Station roots",[Vector2(-585,-40),Vector2(-560,-34),Vector2(-576,-32),Vector2(-555,-61),Vector2(-586,-57)])
+	rainforest("Station roots",[Vector2(-586,-43),Vector2(-555,-34),Vector2(-582,-32),Vector2(-555,-61),Vector2(-586,-57)])
 	rainforest("Wreck roots",[Vector2(-645,504),Vector2(-621,510)])
-	rainforest("Nursery roots",[Vector2(636,-455),Vector2(606,-457)])
+	rainforest("Nursery roots",[Vector2(639,-453),Vector2(606,-457)])
 	site("Vines",-570,60,-55)
 	overgrowth(Vector3(0,6.78,7.55),10.,23)
 	overgrowth(Vector3(-5,3.48,7.5),4.6,11)
 	skirt(-570,-55,23,260,3.)
 	skirt(-632,498,13,124,3.)
 	skirt(620,-470,22,225,4.)
+	skirt(620,-470,14,110,5.)
+	skirt(-464,-508,10,140,4.)
+	skirt(-464,-508,21,230,4.)
+	site("Canopy",-464,78,-508)
+	overgrowth(Vector3(0,4.58,10.),3.,15)
+	overgrowth(Vector3(0,4.58,-10.),3.,12)
 	skirt(620,575,22,125,8.)
-	for i in 75:
-		var x=rng.randf_range(-10.,10.)
-		var y=6.5 if i%2 else 3.12
-		var depth=rng.randf_range(.12,.46)
-		box(x,y-depth*.5,7.155,.04+rng.randf()*.21,depth,.012,"505035")
-	for i in 3:
-		box(-7.+i*1.5,.54,10.+i,1.35,1.06,1.14,WOOD,true)
-		for s in [-1,1]:
-			box(-7.+i*1.5+s*.48,.54,10.+i,.09,1.13,1.2,DARK)
-	for j in 14:
-		var p=Vector3(-18.+rng.randf()*8.,0,16.+rng.randf()*9.)
-		shape(cube,p+UP*.08,Vector3(1.9,.14,.9),DARK,Basis(UP,j*.6))
-	site("Ravine",0,20,-606)
-	var rocks=[]
-	for i in 50:
-		var x=rng.randf_range(-38,42)
-		var z=rng.randf_range(-7,2)
-		if absf(x)<9:continue
-		var height=rng.randf_range(10,23)
-		rocks.append(Transform3D(Basis(UP,i).scaled(Vector3(6,height,5)),origin+Vector3(x,-1,z)))
-	for j in 10:
-		shape(ball,Vector3(10+j*2.,5.2,14.+sin(j)),Vector3(5.,4.+sin(j),7.),"56594c",Basis(UP,j))
-		for side in [-1,1]:
-			shape(ball,Vector3(19+side*8.,1.,6+j),Vector3(4.,9.,5.),"52574a",Basis(UP,j))
-	for i in [-1,1]:
-		for j in 3:
-			rocks.append(Transform3D(Basis(UP,j).scaled(Vector3(3,6,3)),origin+Vector3(19+8*i,0,8+j*3)))
-	land.scatter(self,land.grove.meshes[10],rocks,0.)
-	overgrowth(Vector3(19,5.6,16.25),9.,17)
+	site("Cliff vines",0,20,-606)
+	overgrowth(Vector3(19,6,15.2),8.,14)

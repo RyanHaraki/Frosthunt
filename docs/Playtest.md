@@ -1,6 +1,6 @@
-# Frosthunt 68 · Blackwater Basin landmarks
+# Frosthunt 69 · Blackwater Basin interiors
 
-Use this build on all four computers. Open Frosthunt-68.app on Mac or Frosthunt-68.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-69.app on Mac or Frosthunt-69.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
@@ -17,6 +17,10 @@ Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
 
 ## Blackwater Basin
+
+Look for the egg under the lab lamp at Research Station 01. Climb to the telescope at Observation Post 3. Cross the flooded sump on the catwalk at Pumping Station 02. Check the open cage inside the helicopter.
+
+Walk through the hollow trunk at the Ancients. Find the survey camp beside the twin falls at the Hollow. Look for tag MB-417 among the broken eggs at the Nursery. Follow the ribs to the skull at the Boneyard. The equipment and tags are scenery.
 
 Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. The line connects each name to its exact position. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
 

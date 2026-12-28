@@ -64,6 +64,14 @@ pad(620,-470,23,18,49,44)
 pad(42,80,14,17,24,18)
 pad(-20,510,13,10,20.65,6)
 y+=(19.48-y)*smooth((x-3)/10)*smooth((47-x)/8)*smooth((17-abs(z-516))/8)
+# Flood around the pier, leaving landings at both ends of the south jetty.
+y+=(19.36-y)*smooth((22-abs(x+20))/5)*smooth((12-abs(z-511))/3)*smooth((z-512)/3)
+pad(-20,526,3,1.6,20.65,4)
+pad(-29,516,5,2,20.65,4)
+# Sump below the pump house and clear approaches for both entrances.
+y+=(19.35-y)*smooth((4.1-abs(x+19.45))/1.7)*smooth((5.4-abs(z-509.5))/2.1)
+pad(-464,-508,23,25,78,35)
+y-=.61*smooth((1.-np.hypot((x+464)/6.,(z+525)/6.8))/.43)
 pad(620,575,26,13,20.87,18)
 for b in [-380,80,300]:
     pad(0,b,21,5,20.44,14)
@@ -71,6 +79,7 @@ for b in [-380,80,300]:
 pool=np.hypot(x-3,(z+580)*.78)+rough*1.7
 y+=(19.26-y)*smooth((29-pool)/8)
 clear=np.maximum(clear,smooth((29-pool)/7))
+pad(19,-598,12,9,20.64,5)
 # Bed below grade behind the lab and a ramp at its eastern end.
 basement=np.maximum(abs(x+571)-9,abs(z+72)-5.8)
 y-=3.9*smooth(1-basement/4)
