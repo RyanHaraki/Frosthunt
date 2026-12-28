@@ -1,0 +1,59 @@
+var checked=false
+func _process(_dt):
+	if checked or not playing:return
+	checked=true
+	var errors=[]
+	for entry in [[505,226.5625,536,226.5625,20.54],[-562,-37,-562,-46.5,63.42],[42,97,42,80,30],[-571,-45,-571,-70,56.1],[-15,80,15,80,20.44],[-15,-380,15,-380,20.44],[-15,300,15,300,20.44],[-14,516,28,516,20.65]]:
+		var p=valley.ground(entry[0],entry[1])
+		var goal=Vector3(entry[2],entry[4],entry[3])
+		var start_at=p
+		var inc=Vector3(goal.x-p.x,0,goal.z-p.z).normalized()*.09
+		for i in ceili(p.distance_to(goal)/.09)+10:
+			if p.distance_to(goal)<.12:break
+			p=valley.hunter_move(p,p+inc)
+		if p.distance_to(goal)>.2:errors.append(["blocked",start_at,goal,p])
+		else:
+			for i in 550:
+				if p.distance_to(start_at)<.16:break
+				p=valley.hunter_move(p,p-inc)
+			if p.distance_to(start_at)>.2:errors.append(["return",start_at,p])
+	if valley.clear_line(Vector3(-582,61,-55),Vector3(-577,61,-55)):errors.append("station wall")
+	for p in [Vector3(-750,0,760),Vector3(489,0,-533)]:
+		if overlay.world(overlay.uv(p)).distance_to(Vector2(p.x,p.z))>.01:errors.append("projection")
+		if valley.walk(p*2.).abs().x>800.:errors.append("boundary")
+	var me=players[1]
+	wildlife.refresh(players)
+	wildlife.advance(.016,0.,players)
+	var local=wildlife.snapshot(me.p)
+	if local.is_empty():errors.append("no wildlife")
+	else:
+		var replica=preload("res://scripts/world/fauna.gd").new()
+		replica.meshes=wildlife.meshes
+		replica.receive(local)
+		if replica.animals.size()*6!=local.size() or replica.animals[int(local[0])].target.distance_to(Vector3(local[2],local[3],local[4]))>.001:errors.append("wildlife sync")
+		replica.free()
+		var id=int(local[0])
+		var animal=wildlife.animals[id]
+		var at=animal.node.position
+		wildlife.scare(at+Vector3.RIGHT,2.)
+		if animal.startle<=0.:errors.append("wildlife reaction")
+		var contact=wildlife.trace(at+UP,Vector3.DOWN,2.)
+		if not contact or contact[0]!=id:errors.append("wildlife hit")
+		wildlife.strike(id)
+		wildlife.refresh(players)
+		if wildlife.animals.has(id):errors.append("wildlife respawn")
+	var before=me.life
+	if debug_panel.flags[5]:errors.append("default teleport")
+	for k in [KEY_N,KEY_6,KEY_M]:
+		var event=InputEventKey.new()
+		event.pressed=true
+		event.keycode=k
+		_input(event)
+	var click=InputEventMouseButton.new()
+	click.pressed=true
+	click.button_index=MOUSE_BUTTON_LEFT
+	click.position=overlay.uv(pack[0].p)
+	_input(click)
+	if me.life!=before+1 or me.p.distance_to(pack[0].p)>.1 or me.has("journey") or overlay.opened or debug_panel.opened:errors.append("instant travel")
+	print("basin errors ",errors)
+	get_tree().quit(0 if errors.is_empty() else 1)

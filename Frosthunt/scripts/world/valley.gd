@@ -1,6 +1,11 @@
 extends Node3D
 var range_lane=Rect2()
-const CELL=3.90625
+var CELL=3.90625
+var extent=2000.
+var population=24
+var paired=12
+var district
+const BASIN=4
 const TILE=125.
 var heights=PackedFloat32Array()
 var tiles={}
@@ -27,7 +32,10 @@ const RESERVES=[
 	["Frostpine Valley","Cretaceous","Lake islands and highland trails","terrain"],
 	["Red Crown","Triassic","Caldera passes and sandstone mesas","maps/crown"],
 	["Fern Delta","Carboniferous","Braided channels and fern islands","maps/delta"],
-	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"]]
+	["White Fang","Pleistocene","Twin peaks and a forked fjord","maps/fang"],
+	["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"]]
+# Half width in metres, raptor count, number hunting in pairs.
+const SETTINGS={BASIN:[800.,12,4]}
 var reserve=-1
 var climates:Image
 var atlas:Texture2D
@@ -38,8 +46,19 @@ static func map_image(index):
 func load_ground(index):
 	if reserve==index:return
 	reserve=index
+	var settings=SETTINGS.get(index,[2000.,24,12])
+	extent=settings[0]
+	population=settings[1]
+	paired=settings[2]
+	CELL=extent/512.
+	earth.set_shader_parameter("span",extent*2.)
+	earth.set_shader_parameter("blackwater",index==BASIN)
+	if water:water.set_shader_parameter("blackwater",index==BASIN)
+	if district:
+		district.queue_free()
+		district=null
 	if e.sky:
-		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2)][index])
+		e.sky.sky_material.set_shader_parameter("tint",[Vector3.ONE,Vector3(1.14,.85,.68),Vector3(.78,.97,.92),Vector3(.84,.96,1.2),Vector3(.91,1.,.88)][index])
 	for node in tiles.values():node.queue_free()
 	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
@@ -59,6 +78,10 @@ func load_ground(index):
 		heights[i]=minf(y,140.)+excess/(1.+excess/130.)
 	shore.resize(1025*1025)
 	for i in shore.size():shore[i]=bytes[i*3+2]
+	if index==BASIN:
+		district=preload("res://scripts/world/blackwater.gd").new()
+		add_child(district)
+		district.build(self)
 
 var e=Environment.new()
 var sun=DirectionalLight3D.new()
@@ -113,7 +136,7 @@ func light_at(p):
 	e.fog_depth_end=sight
 	e.fog_light_color=Color("a9b5b6").lerp(Color("6d9085"),c.r).lerp(Color("c6ae9a"),c.g).lerp(Color("c2d2e2"),c.b)
 	if reserve>0:
-		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2")][reserve]
+		var tint=[Color.WHITE,Color("db9767"),Color("79a987"),Color("b2cef2"),Color("9daa80")][reserve]
 		e.fog_light_color=e.fog_light_color.lerp(tint,.34)
 	water.set_shader_parameter("mist",e.fog_light_color)
 	water.set_shader_parameter("reach",sight)
@@ -327,7 +350,7 @@ func trees(q):
 	var rng=RandomNumberGenerator.new()
 	rng.seed=(q.x+65)*7597+(q.y+63)*52937
 	var a=[]
-	var n=14
+	var n=16 if district else 14
 	for i in n*n:
 		var x=q.x*TILE+(i%n+rng.randf_range(.13,.87))*TILE/n
 		var z=q.y*TILE+(floori(i/float(n))+rng.randf_range(.13,.87))*TILE/n
@@ -339,6 +362,8 @@ func trees(q):
 		var lane=abs(sin(.021*x+.64*sin(.032*z))+.46*cos(.039*z))
 		var edge=smoothstep(20.4,25.,h(x,z))
 		var density=(.32+.31*region.r+.21*patch)*lerpf(.23,1.,smoothstep(.12,.44,lane))*lerpf(.52,1.,edge)*(1.-.9*region.g)*(1.-.71*region.b)
+		if district:
+			density=clampf(density*1.32+.1*region.r,.02,.97)
 		if rng.randf()>density:continue
 		a.append(Vector4(x,h(x,z),z,rng.randf_range(.54,1.34)*(1.+.25*region.r)))
 	# Seed the understory separately to preserve the original mature trees.
@@ -358,7 +383,7 @@ func trees(q):
 				break
 		if not crowded:a.append(Vector4(x,pos.y,z,saplings.randf_range(.34,.51) if i<88 or i%3!=0 else saplings.randf_range(.66,1.12)))
 	for loc in [Vector3(-4,5,1.35),Vector3(6,8,1.27),Vector3(11,2,.74),Vector3(-16,-1,1.03),Vector3(-6,10,.86)]:
-		if tile(Vector3(loc.x,0,loc.y))==q:a.append(Vector4(loc.x,h(loc.x,loc.y),loc.y,loc.z))
+		if not district and tile(Vector3(loc.x,0,loc.y))==q:a.append(Vector4(loc.x,h(loc.x,loc.y),loc.y,loc.z))
 	if range_lane.has_area():a=a.filter(func(t):return not range_lane.has_point(Vector2(t.x,t.z)))
 	forest[q]=a
 	return a
@@ -367,26 +392,28 @@ func make_tile(q):
 	var node=Node3D.new()
 	add_child(node)
 	tiles[q]=node
-	var start=q*32+Vector2i(512,512)
+	var count=roundi(TILE/CELL)
+	var start=q*count+Vector2i(512,512)
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(earth)
-	for j in 33:
-		for i in 33:
+	for j in count+1:
+		for i in count+1:
 			var x=start.x+i
 			var z=start.y+j
 			var y=sample_at(x,z)
 			var norm=Vector3(sample_at(x-1,z)-sample_at(x+1,z),2*CELL,sample_at(x,z-1)-sample_at(x,z+1)).normalized()
 			st.set_normal(norm)
 			st.set_color(Color(moisture((x-512)*CELL,(z-512)*CELL),.75,0))
-			st.set_uv(Vector2(x,z)*.64)
+			st.set_uv(Vector2(x,z)*(CELL*.16384))
 			st.add_vertex(Vector3((x-512)*CELL,y,(z-512)*CELL))
-			if i<32 and j<32:
-				var a=j*33+i
-				for k in [a,a+1,a+33,a+1,a+34,a+33]:st.add_index(k)
+			if i<count and j<count:
+				var a=j*(count+1)+i
+				for k in [a,a+1,a+count+1,a+1,a+count+2,a+count+1]:st.add_index(k)
 	var land=MeshInstance3D.new()
 	land.mesh=st.commit()
 	node.add_child(land)
+	if district:district.decorate(node,q)
 	var sets=[]
 	for i in grove.meshes.size():sets.append([])
 	var rng=RandomNumberGenerator.new()
@@ -394,6 +421,16 @@ func make_tile(q):
 	for t in trees(q):
 		var tr=Transform3D(Basis(Vector3.UP,t.x*6.).scaled(Vector3.ONE*t.w),Vector3(t.x,t.y,t.z))
 		var c=zone(t.x,t.z)
+		if district and t.w>=.54:
+			if t.y<21.8:
+				sets[0].append(tr)
+				if sin(t.x*17.)>.29:sets[3].append(tr)
+			elif sin(t.x*761.)>.48:
+				sets[13+int(abs(t.z))%3].append(tr)
+			else:
+				sets[0].append(tr)
+				sets[3].append(Transform3D(tr.basis.scaled(Vector3(1.45,1.,1.45)),tr.origin))
+			continue
 		if t.w<.54:
 			sets[1].append(tr)
 			sets[4].append(tr)
@@ -440,7 +477,7 @@ func make_tile(q):
 		var x=(q.x+petal_rng.randf())*TILE
 		var z=(q.y+petal_rng.randf())*TILE
 		var c=zone(x,z)
-		if c.b>.2 or c.g>.56 or h(x,z)<20.19:continue
+		if district or c.b>.2 or c.g>.56 or h(x,z)<20.19:continue
 		var shade=16+patch%3
 		for j in range(3+patch%5):
 			var p=ground(x+sin(j*2.4)*sqrt(j),z+cos(j*2.4)*sqrt(j))
@@ -448,7 +485,7 @@ func make_tile(q):
 			if p.y<20.1:continue
 			var scale_=petal_rng.randf_range(.6,1.24)
 			sets[shade].append(Transform3D(Basis(Vector3.UP,j*2.41).scaled(Vector3.ONE*scale_),p))
-	if q==Vector2i.ZERO:
+	if not district and q==Vector2i.ZERO:
 		for j in 7:
 			var p=ground(2.15+sin(j*2.4)*1.1,13.+cos(j*2.4))
 			sets[16+j%2].append(Transform3D(Basis(Vector3.UP,j*1.3),p))
@@ -471,7 +508,7 @@ func make_tile(q):
 			sets[5].append(Transform3D(Basis(Vector3.UP,spin).scaled(Vector3.ONE*1.5),base))
 	scatter(node,thicket,tufts,0.)
 	scatter(node,broadleaf,fans,0.)
-	if q==Vector2i.ZERO:
+	if not district and q==Vector2i.ZERO:
 		for loc in [Vector3(2.5,13.8,.93),Vector3(3.2,13.4,1.03),Vector3(3.9,12.6,1.28),Vector3(-.1,14.7,.44),Vector3(-.74,14.4,.81),Vector3(-1,13.5,1.22),Vector3(-2,11.3,1.)]:
 			sets[5].append(Transform3D(Basis(Vector3.UP,loc.x).scaled(Vector3.ONE*loc.z),ground(loc.x,loc.y)))
 	for cap in columns(q):
@@ -516,7 +553,7 @@ func brush(q):
 			if tile(Vector3(b.x,0,b.y))!=q:continue
 			if abs(b.x)<8 and abs(b.y-15)<12:continue
 			var y=h(b.x,b.y)
-			if y<20.68 or y>110. or gradient(Vector3(b.x,y,b.y)).length_squared()>.68 or zone(b.x,b.y).a>.18:continue
+			if y<(19.91 if district else 20.68) or y>110. or gradient(Vector3(b.x,y,b.y)).length_squared()>.68 or zone(b.x,b.y).a>.18:continue
 			if extra:
 				if grove_weight(b.x,b.y)<(.28 if i>=268 else .08):continue
 				var crowded=false
@@ -649,7 +686,7 @@ func hunter_move(origin:Vector3,destination:Vector3)->Vector3:
 	var inc=delta/n
 	var p=origin
 	for j in n:
-		var q=walk(p+inc)
+		var q=walk(p+inc,true)
 		if accessible(q) and absf(q.y-p.y)<=MAX_GRADE*inc.length()+.0001:
 			p=q
 			continue
@@ -657,13 +694,13 @@ func hunter_move(origin:Vector3,destination:Vector3)->Vector3:
 		var tangent=Vector3(axis.x,0.,axis.y)
 		var slide=tangent*inc.dot(tangent)
 		if slide.length_squared()<.0000001:break
-		q=walk(p+slide)
+		q=walk(p+slide,true)
 		if not accessible(q) or absf(q.y-p.y)>MAX_GRADE*slide.length()+.0001:break
 		p=q
 	return p
-func walk(p):
-	p.x=clamp(p.x,-2000.,2000.)
-	p.z=clamp(p.z,-2000.,2000.)
+func walk(p,hunter=false):
+	p.x=clamp(p.x,-extent,extent)
+	p.z=clamp(p.z,-extent,extent)
 	for t in nearby(p):
 		if abs(t.x-p.x)>.74 or abs(t.z-p.z)>.74:continue
 		var d=Vector3(p.x-t.x,0,p.z-t.z)
@@ -677,8 +714,12 @@ func walk(p):
 			var n=dv.normalized() if dv.length()>.001 else Vector2.RIGHT
 			p.x=cap[0].x+n.x*reach
 			p.z=cap[0].y+n.y*reach
+	p.x=clampf(p.x,-extent,extent)
+	p.z=clampf(p.z,-extent,extent)
+	if district:return district.resolve(p,hunter)
 	return floor_at(p)
 func clear_line(a,b):
+	if district and district.blocked(a,b):return false
 	var ab=b-a
 	for i in range(1,int(ab.length())):
 		var p=a.lerp(b,i/ab.length())

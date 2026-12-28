@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 4 reserves of 16 km² each &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 5 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>
@@ -22,9 +22,9 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
-## Four hunting reserves
+## Five hunting reserves
 
-Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds change each hunt. The landscapes draw inspiration from different eras. All four use Utahraptors for playtesting.
+Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt here. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -32,6 +32,17 @@ Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds c
 | Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
 | Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
 | White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
+| Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Follow the orange poles east to the Boneyard. |
+
+## Blackwater Basin
+
+Take the outside stairs at Research Station 01 for a view from the upper floor. Follow the ramp inside to the basement. Head north through the Ancients to find the falls at the Hollow. Look east of the pool for a rock shelter.
+
+Cross the river at Observation Post 3. Head northeast to the Nursery or southeast to the marsh. A fallen tree spans a narrow channel east of the post. Look for the helicopter wreck in the southwest jungle.
+
+Skimmers, frogs, fish, small runners and gliders react to hunters and gunfire. Only Utahraptors count toward your score.
+
+**Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 
 ## Start a hunt
 

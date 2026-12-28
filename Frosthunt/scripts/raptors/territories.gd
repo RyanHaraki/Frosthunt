@@ -11,20 +11,22 @@ var land
 # Re-roll the eighteen feeding grounds each hunt. Keep a few near water.
 func roll_dens(valley):
 	var dens=PackedVector2Array()
-	while dens.size()<24:
+	var edge=valley.extent*.90
+	var separation=minf(300.,edge*.29)
+	while dens.size()<valley.population:
 		for attempt in 2000:
-			var a=Vector2(randf_range(-1800,1800),randf_range(-1800,1800))
+			var a=Vector2(randf_range(-edge,edge),randf_range(-edge,edge))
 			var p=valley.ground(a.x,a.y)
 			if p.y<21. or not valley.accessible(p) or valley.gradient(p).length_squared()>.08:continue
 			if dens.size()<4 and attempt<500 and valley.moisture(a.x,a.y)<.02:continue
 			var spaced=true
 			for other in dens:
-				if a.distance_squared_to(other)<300.*300.:
+				if a.distance_squared_to(other)<separation*separation:
 					spaced=false
 					break
 			if not spaced or valley.walk(p).distance_to(p)>.03:continue
 			dens.append(a)
-			if dens.size()<=12:dens.append(a)
+			if dens.size()<=valley.paired:dens.append(a)
 			break
 	return dens
 
@@ -33,7 +35,7 @@ func setup(valley,dens):
 	feeding.clear()
 	var mesh=ribs()
 	for i in dens.size():
-		if i<12 and i%2==1:
+		if i<land.paired and i%2==1:
 			feeding.append(feeding[-1])
 			continue
 		var anchor=dens[i]
@@ -41,7 +43,7 @@ func setup(valley,dens):
 		for j in 1156:
 			var c=anchor+Vector2.from_angle(j*2.4+i)*sqrt(j)*8.
 			var p=land.ground(c.x,c.y)
-			if absf(p.x)>1880 or absf(p.z)>1880 or p.y<20.65 or not land.accessible(p) or land.gradient(p).length_squared()>.11:continue
+			if absf(p.x)>land.extent*.94 or absf(p.z)>land.extent*.94 or p.y<20.65 or not land.accessible(p) or land.gradient(p).length_squared()>.11:continue
 			if land.walk(p).distance_to(p)>.03:continue
 			site=p
 			break
@@ -110,7 +112,7 @@ func build(d):
 		var dir=Vector3.FORWARD.rotated(Vector3.UP,ray*TAU/24.+d.id*.21)
 		for step in range(1,23):
 			var q=land.floor_at(food+dir*step*6.)
-			if absf(q.x)>1996 or absf(q.z)>1996:break
+			if absf(q.x)>land.extent-4. or absf(q.z)>land.extent-4.:break
 			if q.y<=20.:
 				for k in range(1,8):
 					var bank=land.floor_at(q-dir*k)

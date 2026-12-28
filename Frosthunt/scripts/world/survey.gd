@@ -42,7 +42,7 @@ func route(d,land):
 		for i in range(1,35):
 			offset+=rng.randf_range(2.6,3.6)
 			var p=d.p+dir*offset+side*(bend*sin(offset*.067)+(.19 if i%2 else -.19))
-			if maxf(absf(p.x),absf(p.z))>1940.:break
+			if maxf(absf(p.x),absf(p.z))>land.extent-60.:break
 			p=land.walk(p)
 			if p.y<20.3 or not land.accessible(p) or p.distance_to(path[-1])>5.5:break
 			path.append(p)

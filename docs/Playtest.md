@@ -1,12 +1,12 @@
-# Frosthunt 65 · Hunter gloves and sleeves
+# Frosthunt 66 · Blackwater Basin
 
-Use this build on all four computers. Open Frosthunt-65.app on Mac or Frosthunt-65.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-66.app on Mac or Frosthunt-66.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Press Q to leave after a hit. Start a new hunt from the menu.
 
-## Four hunting reserves
+## Five hunting reserves
 
-Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds change each hunt. The landscapes draw inspiration from different eras. All four use Utahraptors for playtesting.
+Blackwater Basin covers 1.6 × 1.6 km. Two pairs and eight lone Utahraptors hunt here. Each larger reserve covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -14,6 +14,17 @@ Each hunt starts with six pairs and twelve lone raptors. Their feeding grounds c
 | Red Crown | Triassic | Use one of three gaps in the crater rim. Look for the island in the flooded vent. |
 | Fern Delta | Carboniferous | Follow the western trail, then cross the channels toward the raised central island. |
 | White Fang | Pleistocene | Follow the forked inlet north. Look for the saddle between the twin peaks. |
+| Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Follow the orange poles east to the Boneyard. |
+
+## Blackwater Basin
+
+Take the outside stairs at Research Station 01 for a view from the upper floor. Follow the ramp inside to the basement. Head north through the Ancients to find the falls at the Hollow. Look east of the pool for a rock shelter.
+
+Cross the river at Observation Post 3. Head northeast to the Nursery or southeast to the marsh. A fallen tree spans a narrow channel east of the post. Look for the helicopter wreck in the southwest jungle.
+
+Skimmers, frogs, fish, small runners and gliders react to hunters and gunfire. Only Utahraptors count toward your score.
+
+**Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 
 ## Shooting Range
 
@@ -103,7 +114,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 
 ## Raptor debug controls
 
-Press N during a hunt. Click a switch or press its number. Press N again to resume movement. The hunt continues while you use the menu. The settings affect your display only.
+Press N during a hunt. Click a switch or press its number. Press N again to resume movement. The hunt continues while you use the menu. Options 1 through 5 affect your display only.
 
 | Key | What you see |
 |---|---|
@@ -112,6 +123,7 @@ Press N during a hunt. Click a switch or press its number. Press N again to resu
 | 3 | Press M to see current positions and headings for all living raptors. Switch this off to restore your survey and sightings. |
 | 4 | Pink silhouettes show raptors through trees, hills and fog. Each label gives an ID and distance. |
 | 5 | Raptor intent. The dashed gold line ends at the last clue. The solid green line ends at the next movement target. |
+| 6 | Instant map teleport. Press M and click your destination. Solo and host only. |
 
 Raptor intent shows nearby animals in first person. The radar shows the closest animal. SEEN marks a fresh observation. CLUE marks the last sound or remembered location. The gold ring can refer to another hunter in multiplayer. NO CLUE means the animal has no location to investigate. MOVE shows the distance to the green square. HOLD means the raptor has paused. The AI steers toward one waypoint at a time. The line updates when it turns or changes its plan.
 
@@ -125,7 +137,7 @@ Press M to open the map. North is up. The gold dot marks your position. The arro
 
 Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
 
-You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach. Six pairs and twelve lone raptors start across the 4 × 4 km valley.
+You cannot cross slopes steeper than 40° or travel above 165 m elevation. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
 
 ## Choose an approach
 
@@ -237,7 +249,7 @@ Each impact restores the animal’s pose. Cyan lines show other pellet hits from
 
 The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Check your hands with a weapon or the scanner. Ranger has bare forearms. Scout wears orange sleeves, Veteran wears blue and Tracker wears olive. Each hunter has matching gloves in both views. Outfits do not change hunter abilities.
 
-Use version 65 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use version 66 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 

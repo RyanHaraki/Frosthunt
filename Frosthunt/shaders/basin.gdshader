@@ -6,6 +6,8 @@ uniform sampler2D earth : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform sampler2D sand : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D leaves : source_color, repeat_enable, filter_linear_mipmap;
+uniform float span=4000.;
+uniform bool blackwater;
 uniform sampler2D zones : filter_linear,repeat_disable;
 uniform sampler2D snow : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D micro : repeat_enable,filter_linear_mipmap_anisotropic;
@@ -36,7 +38,7 @@ void fragment(){
  vec4 l=texture(leaves,uv*.71);
  t=mix(t,l.rgb,l.a*.88);
  t=mix(t,texture(sand,uv*.7).rgb,smoothstep(.01,.69,COLOR.r+(k.b-.5)*.27));
- vec4 zone=texture(zones,(p/4000.+.5)*.999024+.000488);
+ vec4 zone=texture(zones,(p/span+.5)*.999024+.000488);
  vec3 grit=texture(stone,vec2((p.x+p.y)*.121,w.y*.23)).rgb;
  float band=sin(w.y*2.9+.64*n.r+.2*k.g)*.075+.93;
  vec3 red=mix(texture(sand,uv).rgb*vec3(.77,.62,.53),grit*vec3(1.39,.93,.75)*band,smoothstep(.004,.088,steep));
@@ -45,6 +47,15 @@ void fragment(){
  vec3 ice=mix(texture(snow,uv*.58).rgb*.77,grit*vec3(1.,1.11,1.33),smoothstep(.05,.21,steep+(k.r-.5)*.11));
  t=mix(t,ice,zone.b);
  t=mix(t,texture(sand,uv).rgb*vec3(.73,.68,.6),smoothstep(.18,.86,zone.a+.32*(k.b-.5))*.89);
+ if(blackwater){
+  vec3 mud=dirt*vec3(.65,.57,.43);
+  t=mix(t,mud,.72*smoothstep(.0,.65,COLOR.r));
+  float paved=1.-smoothstep(14.,23.,distance(p,vec2(-570.,-55.)));
+  vec3 woodland=mix(t,dirt,.3);
+  vec3 path_color=mix(woodland,mud,.36+.35*n.g);
+  path_color=mix(path_color,texture(stone,p*.19).rgb*.61,paved);
+  t=mix(t,path_color,smoothstep(.18,.82,zone.a+.3*(k.b-.5)));
+ }
  float summit_rock=max(smoothstep(155.,166.,w.y),smoothstep(.17,.26,steep));
  vec3 cliff=mix(texture(stone,vec2(p.x,w.y)*.18).rgb,texture(stone,vec2(p.y,w.y)*.18).rgb,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x));
  t=mix(t,cliff*vec3(.93,.91,.88)*band,summit_rock*.89);

@@ -4,6 +4,7 @@ uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D scene : hint_screen_texture,repeat_disable,filter_linear;
 uniform sampler2D zbuffer : hint_depth_texture,repeat_disable,filter_nearest;
 #include "res://shaders/hollow.gdshaderinc"
+uniform bool blackwater;
 uniform float reach=160.;
 uniform vec3 mist : source_color;
 uniform vec2 tracks[8];
@@ -75,6 +76,7 @@ void fragment(){
  ALBEDO=mix(col,reflection,fresnel)+vec3(.2)*crest+vec3(1.,.82,.54)*sparkle+vec3(.12,.14,.12)*shore;
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
+ if(blackwater) ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
  ALBEDO=mix(ALBEDO,mist,veil+(1.-veil)*hollow((CAMERA_POSITION_WORLD+w)*.5,dwater));
  ALPHA=smoothstep(0.,.08,thickness);
 }

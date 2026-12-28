@@ -29,9 +29,9 @@ func txt(x,y,t,s=17,c=LIGHT):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,-1,s,c)
 func world(p):
 	var uv=(p-MAP.position)/MAP.size
-	return Vector2(uv.x*4000.-2000.,uv.y*4000.-2000.)
+	return (uv*2.-Vector2.ONE)*game.valley.extent
 func uv(p):
-	return MAP.get_center()+Vector2(p.x,p.z)*(MAP.size.x/4000.)
+	return MAP.get_center()+Vector2(p.x,p.z)*(MAP.size.x/(2.*game.valley.extent))
 func dot(p,col,r):
 	draw_circle(p,r+2,DARK,true,-1,true)
 	draw_circle(p,r,col,true,-1,true)
@@ -55,7 +55,7 @@ func _draw():
 			if id!=multiplayer.get_unique_id() and game.players[id].hp>0:dot(uv(game.players[id].p),BLUE,4.5)
 		var you=uv(game.pos)
 		var f=Vector2.UP.rotated(-game.yaw)
-		var radius=game.valley.sight*MAP.size.x/4000.
+		var radius=game.valley.sight*MAP.size.x/(2.*game.valley.extent)
 		draw_arc(you,radius,0.,TAU,48,Color("ffefb980"),1.,true)
 		var side=f.orthogonal()
 		var head=you+f*radius

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled,depth_draw_never,unshaded;
+uniform float cell_size=3.90625;
 uniform sampler2D relief : filter_nearest,repeat_disable;
 uniform vec4 sweep;
 uniform float sweep_height;
@@ -7,7 +8,7 @@ varying float pulse;
 varying vec4 mark;
 varying float range_m;
 float height_at(vec2 p){
- vec2 uv=p/3.90625+512.;
+ vec2 uv=clamp(p/cell_size+512.,vec2(0.),vec2(1023.999));
  ivec2 i=ivec2(floor(uv));
  vec2 f=fract(uv);
  float b=texelFetch(relief,i+ivec2(1,0),0).r;

@@ -152,6 +152,16 @@ func prepare_weapons():
 	load_view(weapons[0])
 const TRAVEL_DELAY=3.
 func map_click(point):
+	if debug_panel.flags[5] and overlay.MAP.has_point(point) and multiplayer.is_server() and not practice:
+		var u=players.get(1)
+		if not u or u.hp<=0:return
+		var target=overlay.world(point)
+		u.erase("journey")
+		overlay.travel_until=0.
+		consumed_click=true
+		toggle_map(false)
+		arrive(u,valley.walk(Vector3(target.x,0,target.y)))
+		return
 	if overlay.travel_until>0.:return
 	if overlay.MAP.has_point(point):
 		overlay.destination=overlay.world(point)
@@ -180,15 +190,15 @@ func landing(point,radius):
 				break
 		if safe:return p
 	# A large body of water can cover the entire search radius.
-	for x in range(-1800,1801,150):
-		for z in range(-1800,1801,150):
+	for x in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
+		for z in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
 			var site=valley.walk(Vector3(x,0,z))
 			if site.y<20.85 or not valley.accessible(site):continue
 			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius):return site
 	return valley.walk(Vector3.ZERO)
 func spawn_point():
 	for i in 200:
-		var p=valley.walk(Vector3(randf_range(-1960,1960),0,randf_range(-1960,1960)))
+		var p=valley.walk(Vector3(randf_range(40-valley.extent,valley.extent-40),0,randf_range(40-valley.extent,valley.extent-40)))
 		var dist=5000.
 		for d in pack:
 			if d.hp>0:dist=min(dist,p.distance_to(d.p))
@@ -200,7 +210,7 @@ func spawn_point():
 	return landing(Vector3.ZERO,205)
 func queue_travel(id,w):
 	if practice:return
-	if not players.has(id) or not w.is_finite() or abs(w.x)>2000 or abs(w.y)>2000:return
+	if not players.has(id) or not w.is_finite() or abs(w.x)>valley.extent or abs(w.y)>valley.extent:return
 	var u=players[id]
 	if u.hp<=0 or u.has("journey"):return
 	u.journey={destination=w,until=elapsed+TRAVEL_DELAY,life=u.life}
@@ -214,7 +224,10 @@ func update_travel(u):
 	if elapsed<trip.until:return
 	u.erase("journey")
 	var w=trip.destination
-	u.p=landing(Vector3(w.x,0,w.y),65.)
+	arrive(u,landing(Vector3(w.x,0,w.y),65.))
+
+func arrive(u,at):
+	u.p=at
 	u.life+=1
 	u.noise=0.
 	u.stamp=Time.get_ticks_msec()
@@ -338,8 +351,8 @@ func reserve_list():
 		var row=Button.new()
 		reserves.add_child(row)
 		row.name=entry[0]
-		row.position=Vector2(72,214+i*91)
-		row.size=Vector2(390,85)
+		row.position=Vector2(72,207+i*76)
+		row.size=Vector2(390,71)
 		row.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		row.pressed.connect(func():start(hunt_mode,i))
 		for state in ["normal","hover","pressed","focus"]:
@@ -359,13 +372,13 @@ func reserve_list():
 		atlas.texture=valley.map_image(i)
 		atlas.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 		atlas.position=Vector2(6,6)
-		atlas.size=Vector2(73,73)
+		atlas.size=Vector2(59,59)
 		row.add_child(atlas)
-		label(row,entry[1].to_upper(),94,6,12,AMBER)
-		label(row,entry[0],94,22,23,Color("fff0c9"))
-		label(row,entry[2],94,55,14,Color("dfcfaa"))
+		label(row,entry[1].to_upper(),82,3,12,AMBER)
+		label(row,entry[0],82,18,22,Color("fff0c9"))
+		label(row,entry[2],82,48,14,Color("dfcfaa"))
 		for child in row.get_children():child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	command(reserves,preload("res://textures/ui/back.png"),"Back",72,578,back)
+	command(reserves,preload("res://textures/ui/back.png"),"Back",72,593,back)
 
 func lobby():
 	menu.size=Vector2(1280,720)
@@ -720,9 +733,24 @@ func spawn_pack():
 		pack.append(beast(i))
 # Six hunting pairs share feeding grounds. Other raptors roam independently.
 var dens=PackedVector2Array()
+var wildlife
+@rpc("authority","call_remote","unreliable_ordered",2)
+func fauna_frame(data:PackedFloat32Array):
+	if wildlife:wildlife.receive(data)
+
 func set_reserve(index,anchors):
 	valley.load_ground(index)
+	if valley.district and not wildlife:
+		wildlife=preload("res://scripts/world/fauna.gd").new()
+		add_child(wildlife)
+		wildlife.setup(valley)
 	dens=anchors
+	pack.resize(dens.size())
+	for i in range(dens.size(),models.size()):models[i].hide()
+	var relief=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,valley.heights.to_byte_array())
+	var surface=trails.multimesh.mesh.material
+	surface.set_shader_parameter("relief",ImageTexture.create_from_image(relief))
+	surface.set_shader_parameter("cell_size",valley.CELL)
 	territories.setup(valley,dens)
 	for i in pack.size():
 		coat(models[i],i)
@@ -731,20 +759,20 @@ func set_reserve(index,anchors):
 func beast(i):
 	var anchor=dens[i]
 	var feed=territories.feeding[i]
-	if feed.is_finite() and (i>=12 or not valley.accessible(valley.ground(anchor.x,anchor.y))):
+	if feed.is_finite() and (i>=valley.paired or not valley.accessible(valley.ground(anchor.x,anchor.y))):
 		anchor=Vector2(feed.x,feed.z)
 	var p=feed
 	for j in 80:
-		var radius=(16. if i<12 else 63.)+max(0,j-22)*6.
+		var radius=(16. if i<valley.paired else 63.)+max(0,j-22)*6.
 		p=valley.walk(Vector3(anchor.x,0,anchor.y)+Vector3.FORWARD.rotated(UP,randf()*TAU)*randf_range(3,radius))
 		if j<22 and feed.is_finite() and absf(p.y-feed.y)>24.:continue
 		if p.y>20.34 and valley.accessible(p) and players.values().all(func(u):return u.p.distance_to(p)>valley.sight+10.):break
 		p=feed
-	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<12 else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
+	return {activity=0,p=p,waypoint=p,steering=Vector3.ZERO,home=p,a=randf()*TAU,hp=100,wounds=[],mobility=1.,goal=p,mem=0.,speed=0.,cool=0.,charge=0.,side=1 if i%2 else -1,arc=randf_range(.075,.155),steer=0.,phase=0.,dead=0.,cry=0.,id=i,partner=(i^1) if i<valley.paired else -1,prey=0,life=0,fury=0.,lunge=0.,reaction=0.,stun=0.,avoid=0.,veer=1,traces={},look=0.,pause9=0.,track=Vector3.ZERO,fresh=0.,attack=-1,check=0.,commit=0.,hunt=TACTICS.new(),print_step=0,last_print=Vector3.INF,print_gap=0.,last_drop=Vector3.INF,drop_gap=0.,drip=.16,since_drop=1.,sneak=0.,flinch=Vector3.ZERO,flinch_time=0.}
 var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
 func initial_survey(index:int,anchors:PackedVector2Array,points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
-	if not trails.survey_marks.is_empty() or points.size()!=pack.size():return
+	if not trails.survey_marks.is_empty() or points.size()!=anchors.size() or anchors.size()!=valley.SETTINGS.get(index,[2000.,24,12])[1]:return
 	if not multiplayer.is_server():set_reserve(index,anchors)
 	survey.points=points
 	survey.prints=prints
@@ -1235,6 +1263,7 @@ func fire(id,dir,reload,continuation=false):
 	if w.heat_per_shot>0.:
 		heat_sync.rpc(id,u.slot,u.p,state.heat,state.vent)
 	var src=u.p+UP*(1.04 if u.low else 1.67)
+	if wildlife:wildlife.scare(src,48.)
 	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
 	volley+=1
 	if practice:practice.fired(volley,w)
@@ -1493,6 +1522,8 @@ func ballistics(dt):
 			fallen_hit=body
 			trace=path
 			dist=path.start
+		var animal=wildlife.trace(b.p,dir,dist) if wildlife else null
+		if animal:dist=animal[1]
 		var endpoint=b.p+dir*dist
 		if not valley.clear_line(b.p,endpoint) or endpoint.y<valley.h(endpoint.x,endpoint.z):
 			var near=0.
@@ -1505,6 +1536,12 @@ func ballistics(dt):
 			passing_shot(b,b.p+dir*near)
 			if b.profile.energy_bolt:bolt_hit.rpc(b.p+dir*near,b.charged,-1)
 			else:impact.rpc(b.p+dir*near)
+			finish_projectile(i)
+		elif animal:
+			wildlife.strike(animal[0])
+			passing_shot(b,endpoint)
+			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
+			else:impact.rpc(endpoint)
 			finish_projectile(i)
 		elif fallen_hit!=null:
 			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
@@ -1873,6 +1910,9 @@ func check_grass(id,u,before):
 
 func check_debris(id,u,before):
 	if u.noise<=0. or u.hp<=0 or u.get("next_contact",0.)>elapsed:return
+	if valley.district and u.p.y<20.:
+		record_contact(u,u.p,0 if u.low else (2 if u.noise>25. else 1),[2.,9.,22.])
+		return
 	var t=debris.contact(before,u.p)
 	if t==null:
 		check_grass(id,u,before)
@@ -2600,7 +2640,16 @@ func _physics_process(dt):
 		bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b+.9*sin(elapsed*.21),.18)
 	hush=maxf(0.,hush-dt)
 	var dip=3.2*smoothstep(0.,.69,hush)
-	wind.volume_db=move_toward(wind.volume_db,14.-dip,dt*38.)
+	var wind_level=14.
+	if valley.district:
+		var wet=1.-smoothstep(20.,26.,pos.y)
+		var falls=1.-smoothstep(12.,110.,pos.distance_to(Vector3(0,20,-606)))
+		var inside=absf(pos.x+570)<10. and pos.z>-78. and pos.z< -48.
+		wind_level+=wet*2.+falls*5.-(9. if inside else 0.)
+		dip+=6. if inside else 0.
+		birds.pitch_scale=lerpf(.92,.71,wet)
+		wind.pitch_scale=lerpf(.95,1.26,falls)
+	wind.volume_db=move_toward(wind.volume_db,wind_level-dip,dt*38.)
 	birds.volume_db=move_toward(birds.volume_db,bird_level-dip,dt*38.)
 	if not playing:
 		pack[0].phase=elapsed*1.45
@@ -2609,6 +2658,14 @@ func _physics_process(dt):
 	var id=multiplayer.get_unique_id()
 	if not players.has(id):return
 	var u=players[id]
+	if wildlife:
+		if multiplayer.is_server():
+			if tick%15==0 or wildlife.animals.is_empty():wildlife.refresh(players)
+			wildlife.advance(dt,elapsed,players)
+			if tick%6==0:
+				for peer in players:
+					if peer!=1:fauna_frame.rpc_id(peer,wildlife.snapshot(players[peer].p))
+		else:wildlife.interpolate(dt)
 	handling.arms.select(u.outfit)
 	if elapsed>=overlay.inventory_until:preview=-1
 	if not Input.is_mouse_button_pressed(1):consumed_click=false

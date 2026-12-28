@@ -7,13 +7,13 @@ const RED=Color("ff8068")
 const PINK=Color("ff80bb")
 const PALE=Color("edead7")
 const INK=Color("101d20")
-const FRAME=Rect2(873,34,378,396)
+const FRAME=Rect2(873,34,378,455)
 const MINT=Color("6dfac0")
-const TITLES=["Vision field","Hearing range","Live map","X-ray","Raptor intent"]
-const COLORS=[AMBER,CYAN,RED,PINK,MINT]
+const TITLES=["Vision field","Hearing range","Live map","X-ray","Raptor intent","Instant map teleport"]
+const COLORS=[AMBER,CYAN,RED,PINK,MINT,Color("d9b4ff")]
 var game
 var opened=false
-var flags=[false,false,false,false,false]
+var flags=[false,false,false,false,false,false]
 var screen=TextureRect.new()
 var viewport
 var camera
@@ -97,14 +97,21 @@ func handle(e):
 	var selected=-1
 	if e is InputEventKey and e.pressed and not e.echo:
 		if e.keycode==KEY_ESCAPE:toggle()
-		elif e.keycode==KEY_M:
+		elif e.keycode==KEY_M and not game.practice:
 			game.toggle_map(not game.overlay.opened)
 			saved_mouse=Input.MOUSE_MODE_CAPTURED
-		elif e.keycode>=KEY_1 and e.keycode<=KEY_5:selected=e.keycode-KEY_1
+		elif e.keycode>=KEY_1 and e.keycode<=KEY_6:selected=e.keycode-KEY_1
 	if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:
+		if flags[5] and game.overlay.opened and game.overlay.MAP.has_point(e.position):
+			toggle()
+			game.map_click(e.position)
+			return true
 		for i in TITLES.size():
 			if row(i).has_point(e.position):selected=i
 		if not FRAME.has_point(e.position) or Rect2(1192,42,52,48).has_point(e.position):toggle()
+	if selected==5:
+		if game.practice or not multiplayer.is_server():return true
+		if game.overlay.travel_until<=0.:game.overlay.destination=null
 	if selected>=0:
 		flags[selected]=not flags[selected]
 		if selected==4:
@@ -165,6 +172,7 @@ func field(d,dist):
 		piece.extra_cull_margin=300.
 		var mat=ShaderMaterial.new()
 		mat.shader=preload("res://shaders/sense_field.gdshader")
+		mat.set_shader_parameter("cell_size",game.valley.CELL)
 		mat.set_shader_parameter("relief",game.trails.multimesh.mesh.material.get_shader_parameter("relief"))
 		piece.material_override=mat
 		viewport.add_child(piece)
@@ -363,7 +371,7 @@ func _draw():
 	draw_rect(FRAME,Color("997d50"),false,1.)
 	text_at(896,75,"Raptor debug",23,PALE)
 	text_at(1204,72,"N  ×",15,AMBER)
-	var details=["Sight cone and cover","Cyan steps   •   Purple gunshot","M   •   %d living raptors" % count,"Silhouettes through cover","Gold clue   •   Green waypoint"]
+	var details=["Sight cone and cover","Cyan steps   •   Purple gunshot","M   •   %d living raptors" % count,"Silhouettes through cover","Gold clue   •   Green waypoint","Unavailable in range" if game.practice else ("M   •   Click to move immediately" if multiplayer.is_server() else "Host only")]
 	for i in TITLES.size():
 		var r=row(i)
 		var c=COLORS[i]
@@ -376,8 +384,8 @@ func _draw():
 		draw_line(point-Vector2(10,0),point+Vector2(10,0),c if flags[i] else Color("46585a"),20)
 		for side in [-1,1]:draw_circle(point+Vector2(10*side,0),10,c if flags[i] else Color("46585a"),true,-1,true)
 		draw_circle(point+Vector2(10 if flags[i] else -10,0),7,INK if flags[i] else PALE,true,-1,true)
-	text_at(896,412,"LOCAL   /   LIVE",12,AMBER)
-	text_at(1120,412,"N   Close menu",13,PALE)
+	text_at(896,471,"LOCAL   /   LIVE",12,AMBER)
+	text_at(1120,471,"N   Close menu",13,PALE)
  
 var routes=[]
 var remote=PackedVector3Array()

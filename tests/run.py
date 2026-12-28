@@ -18,7 +18,9 @@ with tempfile.TemporaryDirectory() as tmp:
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "range" if test == "range.gd" else "solo"], check=True, timeout=45)
     script.write_text(source + "\n" + (root / "tests/reserves.gd").read_text())
-    for reserve in range(4):
+    for reserve in range(5):
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", f"map={reserve}"], check=True, timeout=45)
     script.write_text(source + "\n" + (root / "tests/menus.gd").read_text())
     subprocess.run(args + ["--fixed-fps", "60"], check=True, timeout=45)
+    script.write_text(source + "\n" + (root / "tests/basin.gd").read_text())
+    subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)

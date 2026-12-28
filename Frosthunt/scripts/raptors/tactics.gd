@@ -189,13 +189,13 @@ func route(d,land,flee):
 	if flee:
 		# Turn along the boundary or around a snag before choosing cover.
 		var probe=d.p+escape*20.
-		if absf(probe.x)>1998. or absf(probe.z)>1998. or d.p.distance_squared_to(flight_step)<4.:
+		if absf(probe.x)>land.extent-2. or absf(probe.z)>land.extent-2. or d.p.distance_squared_to(flight_step)<4.:
 			var best_exit=-INF
 			var exit_dir=escape
 			for angle in [1.25,-1.25,1.75,-1.75,2.35,-2.35,PI]:
 				var candidate=escape.rotated(UP,angle*flank)
 				var end=d.p+candidate*20.
-				if absf(end.x)>1998. or absf(end.z)>1998.:continue
+				if absf(end.x)>land.extent-2. or absf(end.z)>land.extent-2.:continue
 				var score=end.distance_to(flight_start)-absf(angle)*3.
 				if score>best_exit:
 					best_exit=score
