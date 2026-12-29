@@ -131,7 +131,7 @@ func _draw():
 		centered(panel,countdown(),16,GOLD)
 	var left=game.scanner.ready_at-game.elapsed
 	if left>0.:
-		var c=Vector2(1217,656)
+		var c=Vector2(1156,656)
 		draw_circle(c,35.,Color("101915eb"),true,-1,true)
 		draw_circle(c,31.,Color("665941"),false,3.,true)
 		draw_arc(c,31.,-PI/2.,-PI/2.+TAU*(1.-left/game.scanner.COOLDOWN),72,GOLD,3.,true)
@@ -142,10 +142,9 @@ func _draw():
 	if timeout>game.elapsed:
 		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
 		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
+	if local_low and me:
+		draw_texture_rect(preload("res://textures/ui/crouch.svg"),Rect2(1208,640,44,44),false,Color(1,1,1,.72))
 	if game.gear==2:
-		if local_low:
-			field_plate(Rect2(28,633,129,59),1.)
-			crouch_badge()
 		var ink=Color("111a14e0")
 		for i in range(-8,9):
 			var h=10 if i%4==0 else 4
@@ -164,20 +163,6 @@ func _draw():
 	if game.aim>.8 and game.breath<.995:
 		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
 		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
-
-func crouch_badge():
-	var ink=Color("241b10")
-	draw_rect(Rect2(34,639,117,47),GOLD)
-	draw_rect(Rect2(36,641,113,43),Color("a87331"),false,1.)
-	draw_set_transform(Vector2(41,646))
-	draw_circle(Vector2(18,5),4.5,ink,true,-1,true)
-	# Leaning torso, bent arm, planted foot and trailing shin.
-	draw_line(Vector2(14,12),Vector2(9,22),ink,8.,true)
-	draw_polyline(PackedVector2Array([Vector2(14,12),Vector2(21,17),Vector2(29,14)]),ink,3.5,true)
-	draw_polyline(PackedVector2Array([Vector2(9,22),Vector2(22,21),Vector2(22,32),Vector2(29,32)]),ink,4.5,true)
-	draw_polyline(PackedVector2Array([Vector2(9,22),Vector2(13,32),Vector2(0,32)]),ink,4.5,true)
-	draw_set_transform(Vector2.ZERO)
-	txt(76,667,"CROUCHED",12,ink)
 
 func instrument(u):
 	var pos=Vector2(84,80)
@@ -200,50 +185,44 @@ func instrument(u):
 	draw_colored_polygon(PackedVector2Array([Vector2(-6,-56),Vector2(6,-56),Vector2(0,-44)]),Color("f9be61"))
 	draw_set_transform(Vector2.ZERO)
 	var plasma=game.gear==1 and game.weapon.charge_profile!=null
-	var panel=Rect2(28,633,355+(184 if plasma else 0),59)
+	var panel=Rect2(28,633,233+(184 if plasma else 0),59)
 	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
-	if local_low:
-		crouch_badge()
-	else:
-		txt(46,657,"STANCE",13,cream)
-		txt(46,676,"STANDING",12,GOLD)
-	for xx in [156,271]:
-		draw_line(Vector2(xx,644),Vector2(xx,681),Color("766043"),1.)
+	draw_line(Vector2(149,644),Vector2(149,681),Color("766043"),1.)
 	if game.gear==0:
-		txt(168,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
-		txt(168,676,"7/B   BINOCS",12,cream)
+		txt(46,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
+		txt(46,676,"7/B   BINOCS",12,cream)
 	var capacity=game.weapon.capacity
 	if game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
 		var title=game.weapon.title.to_upper()
 		var font_size=12 if ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=95. else 11
-		draw_string(ThemeDB.fallback_font,Vector2(168,657),title,HORIZONTAL_ALIGNMENT_LEFT,95,font_size,cream)
-		txt(168,676,"%d / %d" % [u.ammo,capacity],14,cream)
+		draw_string(ThemeDB.fallback_font,Vector2(46,657),title,HORIZONTAL_ALIGNMENT_LEFT,95,font_size,cream)
+		txt(46,676,"%d / %d" % [u.ammo,capacity],14,cream)
 	for j in (capacity if game.gear==1 and not plasma and capacity<=5 and game.weapons.size()==1 else 0):
-		var x=172+j*19
+		var x=50+j*19
 		var ink=Color("dba552") if j<u.ammo else Color("736042")
 		draw_rect(Rect2(x,656,10,18),ink)
 		draw_rect(Rect2(x+2,653,6,4),ink)
 		draw_colored_polygon(PackedVector2Array([Vector2(x+2,653),Vector2(x+5,647),Vector2(x+8,653)]),ink)
 		draw_rect(Rect2(x,675,10,2),ink)
 		if j<u.ammo:draw_rect(Rect2(x+2,656,2,17),cream)
-	txt(286,657,"RANGE" if game.practice else "KILLS   %d" % u.score,14,cream)
-	txt(286,676,"Q   EXIT" if game.practice else "M   MAP",13,Color("d1ac69"))
+	txt(164,657,"RANGE" if game.practice else "KILLS   %d" % u.score,14,cream)
+	txt(164,676,"Q   EXIT" if game.practice else "M   MAP",13,Color("d1ac69"))
 
 	if plasma:
-		draw_line(Vector2(379,644),Vector2(379,681),Color("766043"),1.)
+		draw_line(Vector2(257,644),Vector2(257,681),Color("766043"),1.)
 		var venting=game.vent_left>0.
-		txt(393,657,"VENT" if venting else "CHARGE",12,RED if venting else cream)
+		txt(271,657,"VENT" if venting else "CHARGE",12,RED if venting else cream)
 		if venting:
-			txt(464,657,"%.1f s" % game.vent_left,13,RED)
+			txt(342,657,"%.1f s" % game.vent_left,13,RED)
 		else:
 			meter(648,game.charge_level,Color("a2f78f"))
-		txt(393,676,"HEAT",12,cream)
+		txt(271,676,"HEAT",12,cream)
 		meter(667,game.heat_level,RED if venting or game.heat_level>=.8 else GOLD)
 
 func meter(y,level,ink):
 	for i in 10:
-		var slot=Rect2(464+i*9,y,7,9)
+		var slot=Rect2(342+i*9,y,7,9)
 		draw_rect(slot,Color("594a33"))
 		slot.size.x*=clampf(level*10.-i,0.,1.)
 		if slot.size.x>0.:draw_rect(slot,ink)

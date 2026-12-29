@@ -119,7 +119,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | Space | Exit crouch and jump. Land before you jump again. |
 | Mouse | Look |
 | Shift | Exit crouch and sprint while moving. Aiming or using binoculars prevents sprinting. |
-| C | Toggle crouch to reduce noise and visibility. A gold kneeling hunter badge appears at the lower left, including in binocular view. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
+| C | Toggle crouch to reduce noise and visibility. A translucent crouching hunter appears at the lower right only while crouched, including in binocular view. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
 | Right mouse | Hold to aim. The plasma pistol shows a centre dot. |
 | Shift while aiming | Steady your aim for up to four seconds |
 | Left mouse | Fire |
@@ -295,6 +295,8 @@ The wildlife calls use edited excerpts from the public domain crane, raven and a
 The files `ripple.wav`, `sip.wav` and `splash.wav` in `audio/fauna` adapt [Water sound 02 by Anasskoko](https://commons.wikimedia.org/wiki/File:Water_sound_02.ogg). These three clips retain the [CC BY-SA 4.0 license](https://creativecommons.org/licenses/by-sa/4.0/). Changes include trimming, mono conversion, pitch, filtering, fades and repetition.
 
 ## Bamboo and water
+
+Crouch in shallow or deep water to hear a soft swish with each step.
 
 Crouch and stop inside bamboo to hide. Dense stands also block sight across the stalks. Partial cover hides more of a still hunter at long range. Moving through the leaves makes a sound. A raptor can still investigate your last known position.
 

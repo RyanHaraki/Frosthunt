@@ -11,7 +11,7 @@ func _process(_dt):
 	var u=players[1]
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if not overlay.local_low:errors.append("missing crouch badge")
+	if not overlay.local_low:errors.append("missing crouch icon")
 	for i in weapons.size():
 		draw_gear(1,i)
 		raised=1.
@@ -40,7 +40,7 @@ func _process(_dt):
 	if crouched:errors.append("stand")
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	if overlay.local_low:errors.append("badge after standing")
+	if overlay.local_low:errors.append("icon after standing")
 	aim=0.
 	for action in [KEY_SHIFT,KEY_SPACE]:
 		button.keycode=KEY_C

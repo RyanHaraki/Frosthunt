@@ -3,7 +3,7 @@ func _process(_dt):
 	if checked_water or not playing:return
 	checked_water=true
 	var errors=[]
-	for sound in SHALLOW_STEPS+DEEP_STEPS:
+	for sound in SHALLOW_STEPS+DEEP_STEPS+QUIET_STEPS:
 		if sound.loop_mode!=AudioStreamWAV.LOOP_DISABLED or sound.get_length()<.3 or sound.get_length()>1.:
 			errors.append(["step duration",sound.resource_path])
 	for p in [Vector3(0,20.47,80),Vector3(-20,20.65,516)]:
@@ -15,6 +15,9 @@ func _process(_dt):
 		errors.append(["pool",valley.walk(pool,true)])
 	if water_steps(Vector3(0,19.95,0))!=SHALLOW_STEPS or water_steps(Vector3(0,20,0))!=null:
 		errors.append("shore")
+	for depth in [.05,.74]:
+		if water_steps(Vector3(0,20.-depth,0),true)!=QUIET_STEPS:errors.append(["crouch",depth])
+	if water_steps(Vector3(0,20.,0),true)!=null:errors.append("dry crouch")
 	var critters=preload("res://scripts/world/fauna.gd").new()
 	critters.setup(valley)
 	var contacts=[]

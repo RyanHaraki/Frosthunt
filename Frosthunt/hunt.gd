@@ -1819,6 +1819,7 @@ func confirm(power,killed,metres):
 	overlay.notice="KILL    +1" if killed else ("HEAD HIT" if power==2 else "")
 	overlay.timeout=elapsed+(.93 if killed else (.44 if power==2 else 0.))
 const SHALLOW_STEPS=[preload("res://audio/movement/splash0.wav"),preload("res://audio/movement/splash1.wav"),preload("res://audio/movement/splash2.wav")]
+const QUIET_STEPS=[preload("res://audio/movement/swish0.wav"),preload("res://audio/movement/swish1.wav"),preload("res://audio/movement/swish2.wav")]
 const DEEP_STEPS=[preload("res://audio/movement/wade0.wav"),preload("res://audio/movement/wade1.wav"),preload("res://audio/movement/wade2.wav")]
 
 # Use resolved foot height. Terrain can be underwater beneath a dry deck.
@@ -1826,13 +1827,14 @@ func water_level(feet):
 	if valley.reserve==valley.ASHLANDS:return valley.district.water_level(feet)
 	return 20.
 
-func water_steps(feet):
+func water_steps(feet,low=false):
 	var depth=water_level(feet)-feet.y
 	if depth<=0.:return null
+	if low:return QUIET_STEPS
 	return DEEP_STEPS if depth>.24 else SHALLOW_STEPS
 
-func splash(feet,local,vol,rate,reach=42.,linear=false):
-	var bank=water_steps(feet)
+func splash(feet,local,vol,rate,reach=42.,linear=false,low=false):
+	var bank=water_steps(feet,low)
 	if not bank:return false
 	var surface=Vector3(feet.x,water_level(feet),feet.z)
 	sample_sound(bank[cue_rng.randi_range(0,2)],surface,local,vol,rate,reach,true,linear)
@@ -1842,8 +1844,8 @@ func runner_step(feet,fast):
 	if feet.distance_squared_to(pos)<25.*25.:
 		splash(feet,false,-16. if fast else -21.,cue_rng.randf_range(1.28,1.45),25.)
 
-func play_clip(key,p,local,vol,rate):
-	if key=="foot" and splash(p,local,vol,rate):return
+func play_clip(key,p,local,vol,rate,low=false):
+	if key=="foot" and splash(p,local,vol,rate,42.,false,low):return
 	sample_sound(sounds.pick_random() if key=="foot" else clips[key],p,local,vol,rate,110.,key=="foot")
 func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false):
 	if not stream or DisplayServer.get_name()=="headless":return
@@ -2870,7 +2872,7 @@ func animate(dt):
 		if u.hp>0 and feet.y<water_level(feet) and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
 			var speed=other.velocity.length()
 			if speed>.1 and signf(swing)!=signf(cos(other.cycle)):
-				splash(feet,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14))
+				splash(feet,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14),42.,false,u.low)
 		if peer_profile.energy_bolt and peer_profile.world_model:
 			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
 			other.get_node("Held/Flux").advance(dt,level)
@@ -2980,7 +2982,7 @@ func _physics_process(dt):
 		if jumping.has("rise"):noise=0.
 		var old=step
 		if not jumping.has("rise"):step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
-		if floor(old/PI)!=floor(step/PI):play_clip("foot",pos,true,-20 if low else (-7 if run else -11),randf_range(1.04,1.24))
+		if floor(old/PI)!=floor(step/PI):play_clip("foot",pos,true,-20 if low else (-7 if run else -11),randf_range(1.04,1.24),low)
 	if multiplayer.is_server():
 		var from_p=u.p
 		u.p=pos
