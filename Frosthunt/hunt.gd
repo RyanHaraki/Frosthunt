@@ -2947,6 +2947,7 @@ func _physics_process(dt):
 	tracking.update(self,live,dt)
 	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
+	overlay.local_low=low
 	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not aiming_input
 	auto_wait=maxf(0.,auto_wait-dt)

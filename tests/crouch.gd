@@ -9,7 +9,9 @@ func _process(_dt):
 	hunt_input(button)
 	if not crouched:errors.append("hold C")
 	var u=players[1]
-	u.low=crouched
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if not overlay.local_low:errors.append("missing crouch badge")
 	for i in weapons.size():
 		draw_gear(1,i)
 		raised=1.
@@ -36,5 +38,8 @@ func _process(_dt):
 	button.echo=false
 	hunt_input(button)
 	if crouched:errors.append("stand")
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if overlay.local_low:errors.append("badge after standing")
 	print("crouch shot errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

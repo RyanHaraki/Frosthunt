@@ -20,6 +20,8 @@ const LIGHT=Color("e5eade")
 const DARK=Color("102025")
 var game
 var opened=false
+# Use local movement immediately, even before the server echoes the stance.
+var local_low=false
 var notice=""
 var timeout=0.
 func _ready():
@@ -141,6 +143,9 @@ func _draw():
 		draw_rect(Rect2(488,96,304,38),Color("102025dc"))
 		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
 	if game.gear==2:
+		if local_low:
+			field_plate(Rect2(28,633,129,59),1.)
+			crouch_badge()
 		var ink=Color("111a14e0")
 		for i in range(-8,9):
 			var h=10 if i%4==0 else 4
@@ -159,6 +164,20 @@ func _draw():
 	if game.aim>.8 and game.breath<.995:
 		draw_rect(Rect2(549,628,182,4),Color("191d1d94"))
 		draw_rect(Rect2(550,629,180*game.breath,2),GOLD)
+
+func crouch_badge():
+	var ink=Color("241b10")
+	draw_rect(Rect2(34,639,117,47),GOLD)
+	draw_rect(Rect2(36,641,113,43),Color("a87331"),false,1.)
+	draw_set_transform(Vector2(41,646))
+	draw_circle(Vector2(18,5),4.5,ink,true,-1,true)
+	# Leaning torso, bent arm, planted foot and trailing shin.
+	draw_line(Vector2(14,12),Vector2(9,22),ink,8.,true)
+	draw_polyline(PackedVector2Array([Vector2(14,12),Vector2(21,17),Vector2(29,14)]),ink,3.5,true)
+	draw_polyline(PackedVector2Array([Vector2(9,22),Vector2(22,21),Vector2(22,32),Vector2(29,32)]),ink,4.5,true)
+	draw_polyline(PackedVector2Array([Vector2(9,22),Vector2(13,32),Vector2(0,32)]),ink,4.5,true)
+	draw_set_transform(Vector2.ZERO)
+	txt(76,667,"CROUCHED",12,ink)
 
 func instrument(u):
 	var pos=Vector2(84,80)
@@ -184,8 +203,11 @@ func instrument(u):
 	var panel=Rect2(28,633,355+(184 if plasma else 0),59)
 	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
-	txt(46,657,"STANCE",13,cream)
-	txt(46,676,"CROUCHED" if u.low else "STANDING",12,GOLD)
+	if local_low:
+		crouch_badge()
+	else:
+		txt(46,657,"STANCE",13,cream)
+		txt(46,676,"STANDING",12,GOLD)
 	for xx in [156,271]:
 		draw_line(Vector2(xx,644),Vector2(xx,681),Color("766043"),1.)
 	if game.gear==0:

@@ -119,7 +119,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | Space | Jump once. Land before you jump again. |
 | Mouse | Look |
 | Shift | Sprint when moving without aiming |
-| C | Toggle crouch to reduce noise and visibility. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
+| C | Toggle crouch to reduce noise and visibility. A gold kneeling hunter badge appears at the lower left, including in binocular view. Windows also accepts Ctrl. On Mac, Ctrl + left click acts as right click. |
 | Right mouse | Hold to aim. The plasma pistol shows a centre dot. |
 | Shift while aiming | Steady your aim for up to four seconds |
 | Left mouse | Fire |
