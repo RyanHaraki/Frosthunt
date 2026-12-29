@@ -300,4 +300,4 @@ Crouch in shallow or deep water to hear a soft swish with each step.
 
 Crouch and stop inside bamboo to hide. Dense stands also block sight across the stalks. Partial cover hides more of a still hunter at long range. Moving through the leaves makes a sound. A raptor can still investigate your last known position.
 
-Listen for light splashes in the shallows and heavier steps in deeper water. Hunters, raptors and small runners use the same recordings. Dry decks stay quiet above the water.
+Listen for light ripples in the shallows and longer swishes in deeper water. Your steps alternate between different recordings. Hunters, raptors and small runners use the same recordings. Dry decks stay quiet above the water.

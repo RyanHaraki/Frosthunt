@@ -1842,11 +1842,19 @@ func water_steps(feet,low=false):
 	if low:return QUIET_STEPS
 	return DEEP_STEPS if depth>.24 else SHALLOW_STEPS
 
+var last_water_take=-1
+func water_take(bank,local):
+	var index=cue_rng.randi_range(0,bank.size()-1)
+	if local:
+		if index==last_water_take:index=(index+cue_rng.randi_range(1,bank.size()-1))%bank.size()
+		last_water_take=index
+	return bank[index]
+
 func splash(feet,local,vol,rate,reach=42.,linear=false,low=false):
 	var bank=water_steps(feet,low)
 	if not bank:return false
 	var surface=Vector3(feet.x,water_level(feet),feet.z)
-	sample_sound(bank[cue_rng.randi_range(0,2)],surface,local,vol,rate,reach,true,linear)
+	sample_sound(water_take(bank,local),surface,local,vol,rate,reach,true,linear)
 	return true
 
 func runner_step(feet,fast):

@@ -6,6 +6,13 @@ func _process(_dt):
 	for sound in SHALLOW_STEPS+DEEP_STEPS+QUIET_STEPS:
 		if sound.loop_mode!=AudioStreamWAV.LOOP_DISABLED or sound.get_length()<.3 or sound.get_length()>1.:
 			errors.append(["step duration",sound.resource_path])
+	for bank in [SHALLOW_STEPS,DEEP_STEPS,QUIET_STEPS]:
+		var previous=water_take(bank,true)
+		for i in 20:
+			water_take(bank,false)
+			var next=water_take(bank,true)
+			if next==previous:errors.append("repeated water step")
+			previous=next
 	for p in [Vector3(0,20.47,80),Vector3(-20,20.65,516)]:
 		var deck=valley.walk(p,true)
 		if deck.y<20. or splash(deck,true,-10.,1.) or splash(raptor_step(p),false,-5.,.8):
