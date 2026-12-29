@@ -153,6 +153,12 @@ func prepare_weapons():
 	load_view(weapons[0])
 const TRAVEL_DELAY=3.
 func map_click(point):
+	if overlay.MAP.has_point(point) and valley.in_crater(overlay.world(point)):
+		if overlay.travel_until<=0.:
+			overlay.destination=null
+			overlay.crater_notice_until=elapsed+2.
+		return
+	overlay.crater_notice_until=0.
 	if debug_panel.flags[5] and overlay.MAP.has_point(point) and multiplayer.is_server() and not practice:
 		var u=players.get(1)
 		if not u or u.hp<=0:return
@@ -212,6 +218,7 @@ func spawn_point():
 func queue_travel(id,w):
 	if practice:return
 	if not players.has(id) or not w.is_finite() or abs(w.x)>valley.extent or abs(w.y)>valley.extent:return
+	if valley.in_crater(w):return
 	var u=players[id]
 	if u.hp<=0 or u.has("journey"):return
 	u.journey={destination=w,until=elapsed+TRAVEL_DELAY,life=u.life}
@@ -1094,6 +1101,8 @@ func _input(event):
 		return
 	if overlay.opened:
 		if event.is_action_pressed("ui_cancel"):toggle_map(false)
+		elif event is InputEventKey and event.keycode in [KEY_C,KEY_CTRL,KEY_SHIFT,KEY_SPACE]:
+			hunt_input(event)
 		elif event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 			map_click(event.position)
 		return
@@ -2950,21 +2959,23 @@ func _physics_process(dt):
 			pending_gear=-1
 	else:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
-	var live=not debug_panel.opened and not exam.visible and not overlay.opened and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and u.hp>0
+	# The map owns the cursor and weapon controls, but leaves movement active.
+	var can_move=u.hp>0 and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
+	var live=can_move and not overlay.opened
 	scanner.advance(self,live,dt)
 	update_charge_ui(u,live,dt)
 	tracking.update(self,live,dt)
 	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
 	overlay.local_low=low
-	var run=live and key(KEY_SHIFT)>0 and not low and sprint_allowed()
+	var run=can_move and key(KEY_SHIFT)>0 and not low and sprint_allowed()
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and not consumed_click and preview<0 and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
 	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and aiming_input and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
-	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if live else Vector3.ZERO
+	var v=Vector3(key(KEY_D)-key(KEY_A),0,key(KEY_S)-key(KEY_W)).normalized().rotated(UP,yaw) if can_move else Vector3.ZERO
 	var noise=0.
 	var jumping=u if multiplayer.is_server() else local_jump
 	landing_dip=move_toward(landing_dip,0.,dt*.62)

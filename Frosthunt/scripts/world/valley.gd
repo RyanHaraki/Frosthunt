@@ -150,7 +150,7 @@ func light_at(p):
 		e.fog_light_color=e.fog_light_color.lerp(tint,.34)
 	if reserve==ASHLANDS:
 		e.fog_light_color=Color("bb8063").lerp(Color("919576"),c.r)
-		e.sky.sky_material.set_shader_parameter("crater",Vector2(-p.x,-390.-p.z))
+		e.sky.sky_material.set_shader_parameter("crater",CRATER-Vector2(p.x,p.z))
 	water.set_shader_parameter("mist",e.fog_light_color)
 	water.set_shader_parameter("reach",sight)
 	e.ambient_light_energy=.64-.13*c.r+.03*c.b
@@ -707,6 +707,16 @@ func update_view(p):
 			var delta=(Vector2(a)*TILE+Vector2.ONE*TILE*.5-centre).abs()-Vector2.ONE*TILE*.5
 			if not tiles.has(a) and delta.max(Vector2.ZERO).length()<SIGHT+29.:make_tile(a)
 const HUNTER_CEILING=165.
+const CRATER=Vector2(0,-390)
+# Match the crest in art/maps/ashlands.py. The floor is below the normal ceiling.
+func crater_radius(angle:float)->float:
+	return 192.+7.*sin(3.*angle)+4.*sin(7.*angle)
+
+func in_crater(point:Vector2)->bool:
+	if reserve!=ASHLANDS:return false
+	var offset=point-CRATER
+	return offset.length_squared()<204.*204. and offset.length()<crater_radius(offset.angle())
+
 const MAX_GRADE=2.14450692 # tan(65 degrees)
 # Same two triangles as h() and make_tile(). A diagonal approach cannot
 # defeat a face limit by reducing just the rise along the walking direction.
@@ -723,7 +733,12 @@ func gradient(p:Vector3)->Vector2:
 	var e=sample_at(i+1,j+1)
 	return Vector2(e-c,e-b)/CELL
 func accessible(p:Vector3)->bool:
-	return (reserve!=ASHLANDS or p.y>=18.65) and p.y<=HUNTER_CEILING and (gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p)))
+	if reserve==ASHLANDS:
+		var point=Vector2(p.x,p.z)
+		if p.y<18.65 or in_crater(point):return false
+		if p.y>HUNTER_CEILING and point.distance_squared_to(CRATER)>400.*400.:return false
+	elif p.y>HUNTER_CEILING:return false
+	return gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p))
 func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var delta=destination-origin
 	delta.y=0.
@@ -744,7 +759,13 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 		if accessible(q) and absf(q.y-p.y)<=MAX_GRADE*inc.length()+.0001:
 			p=q
 			continue
+		# Follow the curved lip when pressing diagonally against the edge.
 		var axis=gradient(q).normalized().orthogonal()
+		if in_crater(Vector2(q.x,q.z)):
+			var a=(Vector2(p.x,p.z)-CRATER).angle()
+			var before=Vector2.from_angle(a-.002)*crater_radius(a-.002)
+			var after=Vector2.from_angle(a+.002)*crater_radius(a+.002)
+			axis=(after-before).normalized()
 		var tangent=Vector3(axis.x,0.,axis.y)
 		var slide=tangent*inc.dot(tangent)
 		if slide.length_squared()<.0000001:break

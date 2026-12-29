@@ -4,6 +4,36 @@ func _process(_dt):
 	island_checked=true
 	var issues=[]
 	var district=valley.district
+	var crater_center=valley.CRATER
+	var floor_point=valley.ground(crater_center.x,crater_center.y)
+	var hunter=players[1]
+	var life=hunter.life
+	for instant in [false,true]:
+		debug_panel.flags[5]=instant
+		map_click(overlay.uv(floor_point))
+		if overlay.destination!=null or hunter.life!=life:issues.append("crater click")
+	debug_panel.flags[5]=false
+	queue_travel(1,crater_center)
+	if hunter.has("journey") or valley.accessible(floor_point):issues.append("crater travel")
+	var safe=landing(floor_point,0.)
+	if valley.in_crater(Vector2(safe.x,safe.z)):issues.append("landing search")
+	var crest=valley.ground(-42,-111)
+	crest=valley.hunter_move(crest,Vector3(-42,0,-185))
+	if absf(crest.z+185)>.1:issues.append(["station ascent",crest])
+	var walker=Vector3.ZERO
+	for i in 721:
+		var angle=i*TAU/720.
+		var direction=Vector2.from_angle(angle)
+		var mark=crater_center+direction*(valley.crater_radius(angle)+6.)
+		var target=valley.ground(mark.x,mark.y)
+		walker=target if i==0 else valley.hunter_move(walker,target)
+		if not valley.accessible(target) or walker.distance_to(target)>.1:
+			issues.append(["rim route",i,walker,target])
+			break
+		if i%15==0:
+			var inside=walker-Vector3(direction.x,0,direction.y)*12.
+			var stop=valley.hunter_move(walker,inside,{lift=.7})
+			if valley.in_crater(Vector2(stop.x,stop.z)):issues.append(["crater entry",i])
 	if district.landmark_offsets().size()!=8 or pack.size()!=20:issues.append("reserve")
 	for title in district.landmark_offsets():
 		var node=district.get_node(title)
@@ -50,5 +80,19 @@ func _process(_dt):
 		if k==f.SHOREBIRD and a.node.position.y<p.y+1.:issues.append("takeoff")
 		f.strike(id)
 		if f.remains[id].parts.has(null):issues.append(["missing bone",k])
+	pos=valley.ground(-42,-181)
+	hunter.p=pos
+	yaw=0.
+	toggle_map(true)
+	var forward=InputEventKey.new()
+	forward.keycode=KEY_W
+	forward.pressed=true
+	Input.parse_input_event(forward)
+	Input.flush_buffered_events()
+	for step_index in 6:await get_tree().physics_frame
+	forward.pressed=false
+	Input.parse_input_event(forward)
+	Input.flush_buffered_events()
+	if not overlay.opened or pos.z>=-181.1:issues.append(["map movement",pos])
 	print("island issues ",issues)
 	get_tree().quit(0 if issues.is_empty() else 1)

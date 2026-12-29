@@ -13,6 +13,7 @@ const ICONS={
 var inventory_until=0.
 var destination=null
 var travel_until=0.
+var crater_notice_until=0.
 const GOLD=Color("f2bd66")
 const BLUE=Color("79dce4")
 const RED=Color("ff856d")
@@ -112,6 +113,10 @@ func _draw():
 			draw_circle(pin,3.7,DARK,false,3.4,true)
 			draw_circle(pin,3.7,RED,false,1.9,true)
 		draw_circle(you,1.95,GOLD,true,-1,true)
+		if crater_notice_until>game.elapsed:
+			var warning=Rect2(494,558,292,32)
+			draw_rect(warning,DARK)
+			centered(warning,"Crater closed. Select the rim.",15,GOLD)
 		if destination!=null:
 			var target=uv(Vector3(destination.x,0,destination.y))
 			draw_circle(target,radius,Color("79dce432"))

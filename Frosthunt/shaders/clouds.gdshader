@@ -19,7 +19,9 @@ void sky(){
   vec2 radial=crater/max(1.,length(crater));
   float along=dot(radial,e.xz);
   float across=dot(vec2(radial.y,-radial.x),e.xz);
-  float peak=clamp(227./max(length(crater),520.),.16,.43);
+  // At the rim, the actual terrain replaces the distant mountain silhouette.
+  float distant=smoothstep(220.,380.,length(crater));
+  float peak=clamp(227./max(length(crater),520.),.16,.43)*distant;
   float ridge=haze(vec2(across*3.4,.61));
   float slope=peak*max(.0,1.-1.55*abs(across))+.11*(ridge-.48)+.04*(c-.5);
   slope=min(slope,peak*.88+.055*ridge);
@@ -29,7 +31,7 @@ void sky(){
   float dispersion=1.-smoothstep(.58,.94,h+.13*(plume-.5));
   smoke*=dispersion*smoothstep(.06,.55,along);
   base=mix(base,vec3(.19,.17,.19),smoke*smoothstep(peak-.085,peak+.04,h)*smoothstep(.23,.53,plume));
-  base=mix(base,mix(vec3(.24,.19,.18),vec3(.53,.44,.39),ridge*.59+.25*lit),smoothstep(.1,.51,along)*(1.-smoothstep(slope-.002,slope+.003,h)));
+  base=mix(base,mix(vec3(.24,.19,.18),vec3(.53,.44,.39),ridge*.59+.25*lit),distant*smoothstep(.1,.51,along)*(1.-smoothstep(slope-.002,slope+.003,h)));
  }
  float g=max(a,0.);
  COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));

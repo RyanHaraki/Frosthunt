@@ -19,7 +19,7 @@ wide,rock,grit=noise(12),noise(42),noise(245)
 r=dist(0,-390)
 coast=1380-dist(0,0)+wide*72+rock*18
 cone=np.exp(-(r/448)**2)
-y=49+14*wide+6*rock+1.2*grit+166*cone+18*np.cos(np.arctan2(x,z+390)*13)*cone
+y=49+14*wide+6*rock+1.2*grit+166*cone+18*np.cos(np.arctan2(x,z+390)*13)*cone*smooth((r-40)/120)
 y-=116*smooth((208-r+rock*16)/113)
 y=np.maximum(24+grit,y)
 y+=(19.35+.101*np.maximum(0,coast)+.22*grit-y)*smooth((290-coast)/188)
@@ -76,6 +76,15 @@ clear=np.maximum(clear,smooth((edge*-1+6)/4)*smooth((105-up)/8)*smooth((up+6)/4)
 creek=(edge<0)&(up>0)&(up<93)&(y<level)
 pad(637,43,52,36,34,74)
 pad(-580,-771,70,32,50,68)
+# A continuous crest above the inner scarp. Match Valley.crater_radius.
+angle=np.arctan2(z+390,x)
+rim=r-(192+7*np.sin(3*angle)+4*np.sin(7*angle))
+crest=186+6*np.sin(5*angle)+3*np.cos(11*angle)+1.2*grit
+crest-=.26*np.maximum(0,rim)+47*smooth((-rim-1)/22)
+y+=(crest-y)*smooth((rim+48)/23)*smooth((61-rim)/44)
+# Leave the lip and an approach from the west side of Rim Station clear.
+clear=np.maximum(clear,smooth((17-abs(rim-6))/6))
+clear=np.maximum(clear,smooth((14-abs(x+42))/6)*smooth((z+225)/16)*smooth((-78-z)/12))
 pad(0,-99,137,27,45,60)
 forest=np.clip(.21+wide*.15+.89*smooth((500-dist(740,557))/320)+.35*smooth((420-dist(-889,-180))/254)-cone,.02,1)
 dry=np.clip(.81-forest*.88+rock*.1,.025,.99)
@@ -87,5 +96,6 @@ dz,dx=np.gradient(gaussian_filter(y,1.6),cell)
 color=np.array([158,91,63])+forest[:,:,None]*[-101,17,-12]
 for mask,tint in [(cone,[61,47,44]),(smooth((221-steps)/144),[198,157,61]),(smooth((326-basin)/114),[191,127,85]),(smooth((8-road)/6),[234,179,105]),((y<20)|creek,[47,90,99])]:
     color+=(tint-color)*mask[:,:,None]
+color[rim<0]*=[.64,.43,.38]
 color*=np.clip(.99+.74*dx+.64*dz+.032*grit-.21*(y%10<.81),.48,1.42)[:,:,None]
 Image.fromarray(np.uint8(color.clip(0,255))).resize((768,768),Image.Resampling.LANCZOS).save(out/'atlas.png')

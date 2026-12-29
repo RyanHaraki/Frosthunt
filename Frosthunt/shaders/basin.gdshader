@@ -91,6 +91,14 @@ void fragment(){
  }
  float summit_rock=max(smoothstep(155.,166.,w.y),smoothstep(.17,.26,steep));
  vec3 cliff=mix(texture(stone,vec2(p.x,w.y)*.18).rgb,texture(stone,vec2(p.y,w.y)*.18).rgb,abs((INV_VIEW_MATRIX*vec4(NORMAL,0.)).x));
+ // High elevation alone does not make the walkable rim a vertical face.
+ if(volcanic){
+  float rim=1.-smoothstep(236.,285.,distance(p,vec2(0.,-390.)));
+  vec3 crust=texture(stone,p*.29+k.rg*.18).rgb;
+  vec3 gravel=mix(crust,dirt,.24)*vec3(.54,.47,.44)*(.71+.6*k.b);
+  t=mix(t,gravel,rim);
+  summit_rock=mix(summit_rock,smoothstep(.13,.49,steep),rim);
+ }
  t=mix(t,cliff*vec3(.93,.91,.88)*band,summit_rock*.89);
  if(volcanic && distance(p,vec2(735.,525.))<46.){
   vec3 grain=texture(field,vec2(w.x+.49*w.z,w.y-.68*w.z)*.052).rgb;
