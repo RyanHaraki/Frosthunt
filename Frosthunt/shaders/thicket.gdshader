@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool frozen;
 uniform vec4 wake[6];
 uniform sampler2D imprint : filter_linear, repeat_disable;
 uniform vec2 trail_center;
@@ -33,6 +34,7 @@ void fragment(){
  vec4 t=texture(leaf,UV);
  if(t.a*smoothstep(0.,.12,min(UV.x,1.-UV.x))< mix(.43,.29,smoothstep(15.,80.,distance_m)))discard;
  ALBEDO=t.rgb*COLOR.rgb;
+ if(frozen) ALBEDO=vec3(.93,.54,.18)*(.28+t.g)*COLOR.rgb;
  EMISSION=ALBEDO*.15;
  ROUGHNESS=1.;
  SPECULAR=.03;

@@ -74,6 +74,9 @@ func refresh(players):
 				var k=RUNNER if id%3 else GLIDER
 				if p.y<19.7:k=FISH if id%2 else SKIMMER
 				elif p.y<23.:k=FROG if id%2 else SKIMMER
+				if land.reserve==land.FRONTIER:
+					if id%5!=0 or p.y>104.:continue
+					k=SHOREBIRD
 				if land.reserve==land.ASHLANDS:
 					k=island_kind(p,id)
 					if k<0:continue

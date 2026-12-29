@@ -19,7 +19,7 @@ func _process(_dt):
 	back()
 	commands.get_node("Hunt solo").pressed.emit()
 	if not reserves.visible or hunt_mode!=0:errors.append("solo reserve")
-	if valley.RESERVES.keys()!=[0,4,5] or reserves.get_child_count()!=4:errors.append("reserve list")
+	if valley.RESERVES.keys()!=[0,4,5,6] or reserves.get_child_count()!=5:errors.append("reserve list")
 	reserves.get_node("The Ashlands").pressed.emit()
 	if not playing or valley.reserve!=valley.ASHLANDS:errors.append("launch Ashlands")
 	var esc=InputEventKey.new()

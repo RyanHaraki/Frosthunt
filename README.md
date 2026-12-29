@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 3 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 4 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>
@@ -22,7 +22,7 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
-## Three hunting reserves
+## Four hunting reserves
 
 Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
@@ -31,6 +31,18 @@ Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separat
 | Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Follow the orange poles east to the Boneyard. |
 | The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
+| The Frozen Frontier | Pleistocene | Cross Mirror Lake to Last Light Lodge. Follow the eastern trail to the bridge at Frostfall. |
+
+## The Frozen Frontier
+
+Select **The Frozen Frontier** in **Hunt solo** or **Host hunt**. Press **M** to see the eight pins. The reserve covers 2 × 2 km. Each hunt starts with 14 independent Utahraptors.
+
+- Cross **Mirror Lake** on foot. Look for the upturned canoe on the southwest shore.
+- Enter **Last Light Lodge** from the lakeside deck.
+- Follow the western trail past the excavation at **Mammoth’s Rest**. Walk through **The Blue Cathedral** from either end.
+- Follow the flags at **Deadman’s Pass**. Take the stairs into **Station Polaris**.
+- Cross the suspension bridge at **Frostfall**. Follow the river north to the top of the frozen falls.
+- Look for the herd on **The Golden Steppe** in the southeast. The mammoths have idle motion and stay in place. They are scenery and do not count as hunting targets.
 
 ## The Ashlands
 

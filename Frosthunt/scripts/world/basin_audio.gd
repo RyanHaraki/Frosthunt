@@ -22,6 +22,12 @@ const ROOMS=[
 	AABB(Vector3(38.6,29.6,76.6),Vector3(6.8,4,6.8))
 ]
 const CAVERN=AABB(Vector3(10,18,-609),Vector3(18,7,15))
+var frozen=false
+const WINTER={
+	"gust":preload("res://audio/ambient/spindrift.wav"),
+	"ice":preload("res://audio/ambient/icefield.wav"),
+	"metal":BEDS.metal,"cave":BEDS.cave
+}
 var volcanic=false
 const ISLAND={
 	"surf":preload("res://audio/ambient/surf.wav"),
@@ -46,11 +52,11 @@ func _ready():
 	rng.randomize()
 	next_event=rng.randf_range(6.,16.)
 	next_quiet=rng.randf_range(52.,100.)
-	var beds=ISLAND if volcanic else BEDS
+	var beds=WINTER if frozen else ISLAND if volcanic else BEDS
 	for key in beds:
 		var player=AudioStreamPlayer.new()
 		player.stream=beds[key]
-		if key in ["vent","caldera","wind","surf"]:
+		if key in ["gust","ice","vent","caldera","wind","surf"]:
 			player.stream=player.stream.duplicate()
 			player.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 			player.stream.loop_end=roundi(player.stream.get_length()*player.stream.mix_rate)
@@ -64,6 +70,16 @@ func coverage(p,box):
 	return smoothstep(-1.3,.75,minf(edge.x,minf(edge.y,edge.z)))
 
 func locate(p,land):
+	if frozen:
+		var pt=Vector2(p.x,p.z)
+		var shelter=1.-smoothstep(3.,10.,pt.distance_to(Vector2(0,187)))
+		inside=1.-smoothstep(6.,19.,pt.distance_to(Vector2(555,-660)))
+		cave=coverage(p,AABB(Vector3(-561,87,-310),Vector3(22,17,60)))
+		var frost=maxf(land.moisture(p.x,p.z),cave)
+		frost=maxf(frost,1.-smoothstep(14.,48.,pt.distance_to(Vector2(-605,166))))
+		var exposure=.11+.18*smoothstep(42.,136.,p.y)
+		targets={gust=exposure*(1.-.86*maxf(cave,maxf(inside,shelter))),ice=.18*frost,cave=.31*cave,metal=.48*inside}
+		return
 	if volcanic:
 		var pt=Vector2(p.x,p.z)
 		var nearest=INF
@@ -98,7 +114,7 @@ func accent(game,p):
 	var heading=Vector3.FORWARD.rotated(Vector3.UP,rng.randf()*TAU)
 	var pitch=rng.randf_range(.88,1.08)
 	# No random movement or electrical cues in the volcanic reserve.
-	if volcanic:return
+	if volcanic or frozen:return
 	if inside>.65:
 		if rng.randf()<.45:
 			game.sample_sound(BUZZ,p+heading*2.,false,-2.,pitch,10.)

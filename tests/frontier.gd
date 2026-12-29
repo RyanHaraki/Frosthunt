@@ -1,0 +1,32 @@
+
+var checked_frontier=false
+func _process(_dt):
+	if checked_frontier or not playing:return
+	checked_frontier=true
+	var issues=[]
+	var sites=valley.district
+	if sites.landmark_offsets().size()!=8 or pack.size()!=14 or valley.paired:issues.append("reserve")
+	for title in sites.landmark_offsets():
+		var node=sites.get_node(title)
+		if not node.mesh or node.mesh.get_faces().is_empty():issues.append(title)
+		var safe=landing(node.position,0.)
+		if not valley.accessible(safe) or safe.distance_to(node.position)>30.:issues.append(["travel",title,safe])
+	# Traverse both directions. Short steps expose gaps hidden by long strides.
+	for route in [[0,197,0,186,36.046],[-550,-245,-550,-315,88.],[555,-648,555,-661,133.],
+			[438,-294,482,-294,80.],[0,234,0,422,34.],[-140,-650,-140,-660,120.]]:
+		var a=valley.ground(route[0],route[1])
+		var b=Vector3(route[2],route[4],route[3])
+		var p=a
+		for target in [b,a]:
+			var step_count=ceili(Vector2(p.x-target.x,p.z-target.z).length()*20.)
+			var inc=(target-p)/step_count
+			for i in step_count:p=valley.hunter_move(p,p+inc)
+			if p.distance_to(target)>.22:issues.append(["route",target,p])
+	if not sites.blocked(Vector3(0,37,187),Vector3(7,37,187)):issues.append("lodge wall")
+	if not sites.blocked(Vector3(555,132,-660),Vector3(555,134,-660)):issues.append("station deck")
+	if sites.pursuit_path(Vector3(555,131,-649),Vector3(555,133,-660)).is_empty():issues.append("station route")
+	for region in [["ice",0,320],["cave",-550,-280],["metal",555,-660],["gust",-140,-655]]:
+		basin_audio.locate(valley.ground(region[1],region[2])+UP, valley)
+		if basin_audio.targets[region[0]]<.1:issues.append(region)
+	print("frontier issues ",issues)
+	get_tree().quit(0 if issues.is_empty() else 1)

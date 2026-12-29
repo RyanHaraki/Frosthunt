@@ -7,6 +7,7 @@ var paired=12
 var district
 const BASIN=4
 const ASHLANDS=5
+const FRONTIER=6
 var TILE=125.
 var heights=PackedFloat32Array()
 var tiles={}
@@ -33,10 +34,11 @@ var water
 const RESERVES={
 	0:["Frostpine Valley","Cretaceous","Lake islands and highland trails","terrain"],
 	BASIN:["Blackwater Basin","Meridian 01","Jungle ruins and drowned forest","maps/blackwater"],
-	ASHLANDS:["The Ashlands","Late Cretaceous","Basalt coast and volcanic rim","maps/ashlands"]
+	ASHLANDS:["The Ashlands","Late Cretaceous","Basalt coast and volcanic rim","maps/ashlands"],
+	FRONTIER:["The Frozen Frontier","Pleistocene","Glacial passes and mammoth steppe","maps/frontier"]
 }
 # Half width in metres, raptor count, number hunting in pairs.
-const SETTINGS={BASIN:[800.,12,0],ASHLANDS:[1500.,20,0]}
+const SETTINGS={BASIN:[800.,12,0],ASHLANDS:[1500.,20,0],FRONTIER:[1000.,14,0]}
 var reserve=-1
 var climates:Image
 var atlas:Texture2D
@@ -56,6 +58,10 @@ func load_ground(index):
 	# 32 complete heightfield cells per volcanic tile. No fractional seams.
 	TILE=32.*CELL if index==ASHLANDS else 125.
 	earth.set_shader_parameter("volcanic",index==ASHLANDS)
+	earth.set_shader_parameter("frozen",index==FRONTIER)
+	reeds.set_shader_parameter("frozen",index==FRONTIER)
+	for layer in horizon.get_children():
+		layer.mesh.surface_get_material(0).set_shader_parameter("frozen",index==FRONTIER)
 	horizon.visible=index!=ASHLANDS
 	earth.set_shader_parameter("span",extent*2.)
 	earth.set_shader_parameter("blackwater",index==BASIN)
@@ -64,7 +70,7 @@ func load_ground(index):
 		district.queue_free()
 		district=null
 	if e.sky:
-		e.sky.sky_material.set_shader_parameter("tint",{0:Vector3.ONE,BASIN:Vector3(.91,1.,.88),ASHLANDS:Vector3(1.25,.68,.43)}[index])
+		e.sky.sky_material.set_shader_parameter("tint",{0:Vector3.ONE,BASIN:Vector3(.91,1.,.88),ASHLANDS:Vector3(1.25,.68,.43),FRONTIER:Vector3(1.09,.86,1.08)}[index])
 	for node in tiles.values():node.queue_free()
 	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
@@ -88,8 +94,11 @@ func load_ground(index):
 	upload_relief()
 	earth.set_shader_parameter("shore",ImageTexture.create_from_image(Image.create_from_data(1025,1025,false,Image.FORMAT_R8,shore)))
 	build_grid()
-	if index in [BASIN,ASHLANDS]:
-		district=preload("res://scripts/world/ashlands.gd").new() if index==ASHLANDS else preload("res://scripts/world/blackwater.gd").new()
+	if index in [BASIN,ASHLANDS,FRONTIER]:
+		match index:
+			FRONTIER:district=preload("res://scripts/world/frontier.gd").new()
+			ASHLANDS:district=preload("res://scripts/world/ashlands.gd").new()
+			BASIN:district=preload("res://scripts/world/blackwater.gd").new()
 		add_child(district)
 		district.build(self)
 
@@ -109,7 +118,8 @@ func columns(q):
 		var x=(q.x+rng.randf_range(.048,.952))*TILE
 		var z=(q.y+rng.randf_range(.048,.952))*TILE
 		var biome=zone(x,z)
-		var red=biome.g>.54
+		var red=biome.g>.54 and reserve!=FRONTIER
+		if reserve==FRONTIER and i>3:continue
 		if not red and biome.b<.26 and (i>4 or biome.r>.43):continue
 		if h(x,z)<21 or biome.a>.08 or (abs(x)<45 and abs(z)<45):continue
 		var size_=rng.randf_range(1.08,3.18)
@@ -151,12 +161,18 @@ func light_at(p):
 	if reserve==ASHLANDS:
 		e.fog_light_color=Color("bb8063").lerp(Color("919576"),c.r)
 		e.sky.sky_material.set_shader_parameter("crater",CRATER-Vector2(p.x,p.z))
+	if reserve==FRONTIER:
+		e.fog_light_color=Color("b7c6dd").lerp(Color("e9c2ae"),c.g)
 	water.set_shader_parameter("mist",e.fog_light_color)
 	water.set_shader_parameter("reach",sight)
 	e.ambient_light_energy=.64-.13*c.r+.03*c.b
 	e.ambient_light_color=Color("c5d1e1").lerp(Color("aac9c1"),c.r).lerp(Color("e4c7bc"),c.g)
 	sun.light_color=Color("ffead0").lerp(Color("ffead3"),c.g).lerp(Color("fff6ea"),c.b)
 	sun.light_energy=.72-.12*c.r-.14*c.g-.12*c.b
+	if reserve==FRONTIER:
+		e.ambient_light_color=Color("bacdef")
+		sun.light_color=Color("ffcfac")
+		sun.light_energy=.72
 var shore=PackedByteArray()
 var grove=preload("res://scripts/world/grove.gd").new()
 var horizon=Node3D.new()
@@ -203,6 +219,7 @@ var canopy={}
 var cover_bins={}
 var bamboo_sites={}
 var thicket
+var winter_grass
 var reeds=ShaderMaterial.new()
 var fronds=ShaderMaterial.new()
 var broadleaf
@@ -381,6 +398,7 @@ func trees(q):
 		var density=(.32+.31*region.r+.21*patch)*lerpf(.23,1.,smoothstep(.12,.44,lane))*lerpf(.52,1.,edge)*(1.-.9*region.g)*(1.-.71*region.b)
 		if district:
 			density=clampf(density*1.32+.1*region.r,.02,.97)
+		if reserve==FRONTIER:density=region.r*.68*clampf(.76+patch*.36,.2,1.)
 		if reserve==ASHLANDS:density*=1.-smoothstep(.31,.77,region.g)
 		if rng.randf()>density:continue
 		a.append(Vector4(x,h(x,z),z,rng.randf_range(.54,1.34)*(1.+.25*region.r)))
@@ -446,6 +464,10 @@ func make_tile(q):
 	for t in trees(q):
 		var tr=Transform3D(Basis(Vector3.UP,t.x*6.).scaled(Vector3.ONE*t.w),Vector3(t.x,t.y,t.z))
 		var c=zone(t.x,t.z)
+		if reserve==FRONTIER:
+			sets[0].append(tr)
+			sets[3].append(tr)
+			continue
 		if reserve==ASHLANDS and c.g>.39:
 			sets[0].append(tr)
 			continue
@@ -478,12 +500,15 @@ func make_tile(q):
 		if abs(x)<4. and abs(z-14)<6:continue
 		var wet=moisture(x,z)
 		var c=zone(x,z)
-		if h(x,z)<19.91 or c.a>.39:continue
+		if h(x,z)<19.91 or (c.a>.39 and reserve!=FRONTIER):continue
 		var patch=sin(x*.21+sin(z*.07)*2)+cos(z*.22)+sin(x*.12+z*.27)
 		if patch<-.7 and rng.randf()<.95:continue
 		var k=7
 		var scale_=rng.randf_range(.62,1.29)*(1.+.16*patch)
-		if i<29+19*c.g+34*c.b:
+		if reserve==FRONTIER:
+			if c.g<.33:continue
+			k=7
+		elif i<29+19*c.g+34*c.b:
 			k=8
 			scale_*=1.-.28*c.g+.14*c.b
 		elif c.g>.52 or c.b>.35:
@@ -532,7 +557,7 @@ func make_tile(q):
 			fans.append(Transform3D(slope*Basis(Vector3.UP,spin).scaled(Vector3(1.,height/1.85,1.)),base))
 			continue
 		tufts.append(Transform3D(slope*Basis(Vector3.UP,spin).scaled(Vector3(1.,height/1.96,1.)),base))
-		if height>1.86:
+		if height>1.86 and reserve!=FRONTIER:
 			sets[5].append(Transform3D(Basis(Vector3.UP,spin).scaled(Vector3.ONE*1.5),base))
 	scatter(node,thicket,tufts,0.)
 	scatter(node,broadleaf,fans,0.)
@@ -545,7 +570,14 @@ func make_tile(q):
 	for i in sets.size():
 		# Only small non-colliding detail has a near range. Preserve the whole
 		# tree, rock formations and terrain until well behind the fog.
-		if i in [13,14,15]:
+		if reserve==FRONTIER and i==7:
+			if not winter_grass:
+				winter_grass=grove.meshes[i].duplicate(true)
+				winter_grass.surface_get_material(0).set_shader_parameter("straw",true)
+			scatter(node,winter_grass,sets[i],61.)
+		elif reserve==FRONTIER and i==3:
+			scatter(node,district.fir,sets[i],0.)
+		elif i in [13,14,15]:
 			# The flowering trees have several surfaces. Bounds for a whole
 			# 125 m tile keep many hidden trees in both camera and shadow draws.
 			var quadrants=[[],[],[],[]]
@@ -582,6 +614,9 @@ func brush(q):
 		var fringe=1.-smoothstep(.04,.32,absf(lane-.43))
 		var wet=moisture(x,z)
 		var density=(.09+.49*c.r+.52*fringe+.22*wet)*(1.-.84*c.g)*(1.-.94*c.b)
+		if reserve==FRONTIER:
+			if c.g<.36:continue
+			density=.8*c.g
 		if not extra and (lane<.15 or rng.randf()>density):continue
 		var count=rng.randi_range(2,4) if extra else 2+int(fringe*2.+c.r*1.5)
 		var direction=Vector2.from_angle(rng.randf()*TAU)

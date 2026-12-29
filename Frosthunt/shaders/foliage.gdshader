@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
+uniform bool straw;
+uniform bool frost;
 uniform float wind=0.07;
 void vertex(){
  vec3 p=MODEL_MATRIX[3].xyz;
@@ -12,6 +14,11 @@ void fragment(){
  float side=min(UV.x,1.-UV.x);
  if(t.a*smoothstep(.0,.052,side)*smoothstep(.0,.065,UV.y)<.41){discard;}
  ALBEDO=t.rgb*COLOR.rgb;
+ if(straw) ALBEDO=vec3(.82,.51,.22)*(.21+t.g)*COLOR.rgb;
+ if(frost){
+  float cover=smoothstep(.37,.67,.61*UV.y+.28*t.g+.16*sin(UV.x*32.+UV.y*19.));
+  ALBEDO=mix(t.rgb*vec3(.59,.74,.71),vec3(.67,.75,.86),cover);
+ }
  EMISSION=ALBEDO*.21;
  ROUGHNESS=1.;
  SPECULAR=.04;
