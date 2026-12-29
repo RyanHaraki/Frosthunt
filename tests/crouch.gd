@@ -41,5 +41,18 @@ func _process(_dt):
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if overlay.local_low:errors.append("badge after standing")
+	aim=0.
+	for action in [KEY_SHIFT,KEY_SPACE]:
+		button.keycode=KEY_C
+		hunt_input(button)
+		button.keycode=action
+		hunt_input(button)
+		if crouched:errors.append([action,"still crouched"])
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if overlay.local_low or u.low:errors.append([action,"stance mismatch"])
+		if action==KEY_SPACE and u.lift<=0.:errors.append("no jump")
+	while u.has("rise"):await get_tree().physics_frame
+	if crouched or overlay.local_low:errors.append("crouched after landing")
 	print("crouch shot errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

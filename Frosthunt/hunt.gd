@@ -1143,11 +1143,18 @@ func reset_jump(u):
 		local_jump.clear()
 		landing_dip=0.
 
+func sprint_allowed():
+	# Shift steadies a weapon while aiming.
+	return gear!=2 and (consumed_aim or not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
+
 func hunt_input(event):
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
-		if event.keycode==KEY_SPACE:
+		if event.keycode==KEY_SPACE or (event.keycode==KEY_SHIFT and sprint_allowed()):
+			crouched=false
+			tracking.reading=null
+			if event.keycode==KEY_SHIFT:return
 			var u=players.get(multiplayer.get_unique_id())
-			if u and u.hp>0 and tracking.reading==null:
+			if u and u.hp>0:
 				var state=u if multiplayer.is_server() else local_jump
 				if start_jump(state) and not multiplayer.is_server():jump_request.rpc_id(1,u.life)
 			return
@@ -2948,10 +2955,10 @@ func _physics_process(dt):
 	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
 	overlay.local_low=low
-	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
-	var run=live and gear!=2 and key(KEY_SHIFT)>0 and not low and not aiming_input
+	var run=live and key(KEY_SHIFT)>0 and not low and sprint_allowed()
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and not consumed_click and preview<0 and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
+	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
 	var can_aim=live and scanner.lift<.08 and tracking.reading==null and gear==1 and raised>=1. and aiming_input and u.reload<=0
 	can_aim=can_aim and (not weapon.manual_action or bolt_timer<weapon.interval*.26)
 	aim=move_toward(aim,1. if can_aim else 0.,dt*(1. if can_aim else 1.42)/weapon.ads_time())
