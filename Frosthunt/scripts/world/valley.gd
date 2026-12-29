@@ -62,7 +62,13 @@ func load_ground(index):
 	reeds.set_shader_parameter("frozen",index==FRONTIER)
 	for layer in horizon.get_children():
 		layer.mesh.surface_get_material(0).set_shader_parameter("frozen",index==FRONTIER)
-	horizon.visible=index!=ASHLANDS
+	horizon.visible=index not in [ASHLANDS,FRONTIER]
+	if e.sky:
+		e.sky.sky_material.set_shader_parameter("winter",index==FRONTIER)
+	if index==FRONTIER:
+		var alpine=preload("res://textures/maps/frontier/alpine.png")
+		e.sky.sky_material.set_shader_parameter("alpine",alpine)
+		earth.set_shader_parameter("alpine",alpine)
 	earth.set_shader_parameter("span",extent*2.)
 	earth.set_shader_parameter("blackwater",index==BASIN)
 	if water:water.set_shader_parameter("blackwater",index==BASIN)
@@ -172,7 +178,14 @@ func light_at(p):
 	if reserve==FRONTIER:
 		e.ambient_light_color=Color("bacdef")
 		sun.light_color=Color("ffcfac")
-		sun.light_energy=.72
+		var storm=1.-smoothstep(26.,143.,Vector2(p.x+140,p.z+655).length())
+		var dusk=1.-smoothstep(43.,235.,Vector2(p.x-555,p.z+660).length())
+		var cave=1.-smoothstep(19.,32.,maxf(absf(p.z+280),1.55*absf(p.x+550)))
+		e.sky.sky_material.set_shader_parameter("conditions",Vector2(storm,dusk))
+		e.fog_light_color=e.fog_light_color.lerp(Color("77859d"),maxf(dusk,storm))
+		sun.light_energy=.69-.46*maxf(storm,maxf(dusk,cave))
+		e.ambient_light_energy=.54-.22*maxf(cave,dusk)
+		if district:district.weather(p,storm,dusk)
 var shore=PackedByteArray()
 var grove=preload("res://scripts/world/grove.gd").new()
 var horizon=Node3D.new()
@@ -219,7 +232,6 @@ var canopy={}
 var cover_bins={}
 var bamboo_sites={}
 var thicket
-var winter_grass
 var reeds=ShaderMaterial.new()
 var fronds=ShaderMaterial.new()
 var broadleaf
@@ -493,7 +505,8 @@ func make_tile(q):
 			continue
 		sets[1 if kind==2 else 0].append(tr)
 		sets[2+kind].append(tr)
-	for i in 810:
+	var meadow=reserve==FRONTIER and zone((q.x+.5)*TILE,(q.y+.5)*TILE).g>.18
+	for i in (4400 if meadow else 810):
 		var x=(q.x+rng.randf())*TILE
 		var z=(q.y+rng.randf())*TILE
 		if range_lane.has_point(Vector2(x,z)):continue
@@ -506,7 +519,8 @@ func make_tile(q):
 		var k=7
 		var scale_=rng.randf_range(.62,1.29)*(1.+.16*patch)
 		if reserve==FRONTIER:
-			if c.g<.33:continue
+			if c.g<.33 or absf(x-530.-sin(z*.24)*1.8)<1.1+patch*.34:continue
+			scale_*=1.26
 			k=7
 		elif i<29+19*c.g+34*c.b:
 			k=8
@@ -571,10 +585,12 @@ func make_tile(q):
 		# Only small non-colliding detail has a near range. Preserve the whole
 		# tree, rock formations and terrain until well behind the fog.
 		if reserve==FRONTIER and i==7:
-			if not winter_grass:
-				winter_grass=grove.meshes[i].duplicate(true)
-				winter_grass.surface_get_material(0).set_shader_parameter("straw",true)
-			scatter(node,winter_grass,sets[i],61.)
+			var swaths={}
+			for tr in sets[i]:
+				var cell=Vector2i(floori(tr.origin.x/25.),floori(tr.origin.z/25.))
+				if not swaths.has(cell):swaths[cell]=[]
+				swaths[cell].append(tr)
+			for group in swaths.values():scatter(node,district.straw,group,70.)
 		elif reserve==FRONTIER and i==3:
 			scatter(node,district.fir,sets[i],0.)
 		elif i in [13,14,15]:

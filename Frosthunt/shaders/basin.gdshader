@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/fernspring.gdshaderinc"
+#include "res://shaders/frontier_sky.gdshaderinc"
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grass : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D earth : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -11,6 +12,7 @@ uniform float span=4000.;
 uniform bool blackwater;
 uniform bool volcanic;
 uniform bool frozen;
+
 uniform sampler2D zones : filter_linear,repeat_disable;
 uniform sampler2D snow : source_color,repeat_enable,filter_linear_mipmap;
 uniform sampler2D micro : repeat_enable,filter_linear_mipmap_anisotropic;
@@ -121,15 +123,29 @@ void fragment(){
   vec3 straw=mix(dirt*1.14,texture(sand,uv).rgb*vec3(.81,.67,.54),.62);
   vec3 ground=mix(drift,straw,smoothstep(.34,.87,zone.g+.51*(k.b-.47)));
   ground=mix(ground,bedrock*vec3(.85,.97,1.18),bare);
-  vec2 fissure=p*.14+.27*k.rb;
+  float path=zone.a*(1.-smoothstep(.67,.94,zone.a));
+  ground*=1.-path*.39;
+  vec2 fissure=p*.14+.053*k.rb;
   float crack=abs(texture(field,fissure*.16).r-.48);
-  float vein=1.-smoothstep(.002,.011+fwidth(crack),crack);
+  float vein=1.-smoothstep(.0006,.0021+fwidth(crack),crack);
   float glaze=smoothstep(.36,.92,COLOR.r+.21*(k.g-.48));
   vec3 sheet=mix(vec3(.044,.11,.21),vec3(.22,.41,.55),n.g);
   sheet+=vec3(.37,.48,.53)*vein*(.34+.66*k.b);
-  sheet=mix(sheet,drift,smoothstep(.59,.75,k.r));
+  vec3 ray=normalize(w-CAMERA_POSITION_WORLD);
+  vec3 reflection=reflect(ray,normalize(vec3(.012*(k.r-.5),1.,.013*(k.b-.5))));
+  float sheen=pow(1.-abs(ray.y),3.);
+  vec3 detail=texture(field,p*.091+.13*n.xy).rgb*vec3(.22,.62,.87);
+  sheet=sheet*.51+detail*.19;
+  float dust=smoothstep(.56,.72,k.r+.16*(n.g-.51));
+  sheet=mix(sheet,drift,dust);
+  EMISSION=glaze*(1.-dust)*(.17+.63*sheen)*alpine_view(reflection);
+  float vault=1.-smoothstep(20.,31.,max(abs(p.y+280.),abs(p.x+550.)*1.8));
+  ground=mix(ground,bedrock*.6+detail*.22,vault);
+  float stream=vault*(1.-smoothstep(1.2,2.3,abs(p.x+550.+sin(p.y*.24)*2.5+k.r)));
+  ground=mix(ground,vec3(.024,.123,.19)*(.63+1.5*n.g),stream);
+  EMISSION+=stream*vec3(.013,.087,.13)*(.54+k.r);
   ALBEDO=mix(ground*(.76+.42*k.r),sheet,glaze);
-  ROUGHNESS=mix(.88,.29,glaze);
+  ROUGHNESS=mix(.88,.29,max(stream,glaze));
   SPECULAR=.29+.22*glaze;
  }
  if(w.y<20. && length(w-CAMERA_POSITION_WORLD)<45.){

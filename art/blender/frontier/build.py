@@ -5,7 +5,7 @@ out=out.parent/'frontier'
 out.mkdir(exist_ok=True)
 rng.seed(816)
 ICE,SNOW,FUR,CANVAS,EMBER,CLIFF=48,64,80,96,112,128
-for name,rgb in [('glacier',(.19,.54,.82)),('drift',(.92,.95,1)),('pelt',(.27,.12,.05)),('canvas',(.92,.29,.06)),('ember',(1,.48,.08)),('cliff',(.35,.31,.28))]:
+for name,rgb in [('glacier',(.19,.54,.82)),('drift',(.92,.95,1)),('pelt',(.27,.12,.05)),('canvas',(.92,.29,.06)),('ember',(1,.48,.08)),('cliff',(.35,.31,.28)),('crust',(.45,.76,.92)),('window',(.06,.13,.21))]:
     mat=bpy.data.materials.new(name)
     mat.diffuse_color=(*rgb,1)
     materials.append(mat)
@@ -46,10 +46,48 @@ def lodge():
     for j in range(10):box(0,.02,4.2+j*.34,10,.06,.33,WOOD)
     floor(0,.05,5.9,10,3.4)
     for s in signs:rail((s*5,0,4),(s*5,0,7.4),3,WOOD,True)
+    # Shelves, cot, field charts, split firewood and rough benches.
+    for i in range(4):
+        box(-4.29,.55+i*.56,-.93,.84,.095,3.6,WOOD)
+        for j in range(7):
+            x=-4.25
+            z=-2.39+j*.461
+            h=rand(.18,.38)
+            rod((x,.6+i*.56,z),(x,.6+i*.56+h,z),rand(.078,.145),rng.choice([TIN,RUST,GREEN]))
+    box(-4.29,1.22,-.93,.84,2.44,.11,WOOD)
+    solid((-4.32,1.24,-.93),(.85,2.48,3.6))
+    for z in [-2.72,.84]:box(-4.29,1.24,z,.89,2.48,.11,WOOD)
+    for x in [-1.96,1.96]:
+        box(x,2.39,4,.1,2.78,.22,WOOD)
+    box(0,3.24,4,10,.14,.28,WOOD)
+    for z in [-2.2,0,2.2]:
+        box(0,3.61,z,10,.21,.25,WOOD)
+        for side in signs:rod((side*4.86,2.21,z),(side*3.21,3.61,z),.137,BARK)
+    wood=len(verts)
+    for i in range(20):
+        x=.77+i%4*.22
+        y=.17+i//4*.212
+        rod((x,y,-3.68),(x,y,-2.98+rand(-.06,.06)),.108,BARK)
+    solid((1,.51,-3.31),(.92,1.1,.8))
+    wood_end=len(verts)
+    box(-1.62,.41,-3.02,3.06,.58,1.11,WOOD,True,top=TARP)
+    lump((-2.69,.71,-3.06),(.51,.21,.47),TARP)
+    panel((-1.67,1.98,-3.816),X*1.93,Y*1.3,MAP)
     desk(-2.7,.046,1.6,3.1,'dispatch')
-    lamp(-3.95,1.016,1.5)
-    box(-1.86,1.23,1.58,.65,.43,.37,GREEN,front=RADIO)
-    crate(-4,.046,-2)
+    box(-2.71,1.036,1.6,3.33,.04,1.03,WOOD,top=MAP)
+    box(-2.83,.51,.51,1.64,.13,.49,WOOD,True)
+    for x in [-3.49,-2.17]:box(x,.28,.51,.12,.45,.4,BARK)
+    for i in range(3):
+        box(-2.95,1.078+i*.05,1.47,.59,.045,.38,TARP,angle=.21*i)
+    rod((-2.37,1.06,1.35),(-2.37,1.27,1.35),.085,TIN)
+    for i in range(8):
+        a=i*pi/4
+        rod((-3.95+.12*sin(a),1.08,1.5+.12*cos(a)),(-3.95+.12*sin(a),1.36,1.5+.12*cos(a)),.009,IRON)
+    light(-3.34,1.69,1.34,5,2.8)
+    light(3.0,1.27,1.26,6,2.8)
+    lamp(-3.95,1.056,1.5)
+    box(-1.86,1.27,1.58,.65,.43,.37,GREEN,front=RADIO,angle=pi)
+    hearth=len(verts)
     for j in range(9):
         for i in range(5):
             if j<4 and 0<i<4:continue
@@ -69,7 +107,40 @@ def lodge():
         for j in range(3):
             q=p+V((s*(.48+.21*j),.15*j,0))
             rod(q,q+V((s*.04,.44,.14)),.045,BONE,6,.006)
+    # Angle the gathering space towards both the fire and the lake.
+    for j in [*range(wood,wood_end),*range(hearth,len(verts))]:
+        x,y,h=verts[j]
+        verts[j]=(.9+y,1.4-x,h)
+    for b in info['boxes']:
+        if b[0]>0 and b[2]<-3 and b[3]<3:
+            b[0],b[2],b[3],b[5]=.9-b[2],b[0]-1.4,b[5],b[3]
+    info['lights'][-1]=[3.78,.58,1.4,5,2.62]
+    for s in signs:
+        box(s*3,1.07,4,4.12,.11,.36,WOOD)
+        box(s*3,2.2,4,4.12,.07,.18,WOOD)
+    box(-2.77,.38,2.72,.64,.12,.64,WOOD)
+    for side in signs:
+        box(-2.77+side*.27,.53,3,.064,1,.065,WOOD)
+        box(-2.77+side*.27,.2,2.46,.064,.41,.065,WOOD)
+    for h in [.61,.83,.98]:box(-2.77,h,3,.58,.094,.064,WOOD)
+    solid((-2.77,.5,2.72),(.62,.98,.6))
+    for i in range(10):
+        lump((.27*(-1)**i,.05,3.76-i*.37),(.093,.004,.165),MUD,9)
     finish()
+def drift(x,z,w,d,h):
+    # Taper a rolling snow lip into the ground, with the crest on the lee side.
+    rings=[]
+    for j in range(11):
+        v=j/10
+        row=[]
+        for i in range(28):
+            a=tau*i/28
+            r=(1-v)*(1+.062*sin(4*a+x)+.048*sin(7*a+z))
+            y=h*(.5-.5*cos(pi*v))*(1+r*.24*sin(5*a+z))-.034
+            row.append(V((x+w*(r*cos(a)+.16*v),y,z+d*(r*sin(a)-.32*v))))
+        rings.append(row)
+    skin(rings,SNOW,7)
+
 def lake():
     start('Lake','Mirror Lake',-106,34,417)
     # Upturned canoe, bent ribs and keel.
@@ -86,91 +157,198 @@ def lake():
         x,z=3+.48*i+sin(i*.51)*.47,5-i*.83
         lump((x,0,z),(.118,.024,.13),ROCK)
         for j in range(4):lump((x+(j-1.5)*.069,0,z-.14+.022*abs(j-1)),(.03,.018,.055),ROCK,5)
+    drift(-.4,.82,3.52,1.26,.39)
+    drift(1.59,.78,1.94,1.15,.24)
     for i in range(23):
-        p=(rand(-13,-6),0,rand(-7,1))
-        lump(p,(1.3,rand(.41,1.74),.96),ICE)
+        p=(rand(-14,-9),0,rand(-9,2))
+        lump(p,(1.3,rand(.31,1.06),.96),ICE)
         solid(p,(2,2,1.6))
     finish()
 def cathedral():
     start('Vault','The Blue Cathedral',-550,88,-280)
-    # Open at both ends. Two scalloped arcades meet at a split skylight.
-    for s in signs:
-        prev=None
-        for i in range(49):
-            z=-30+i*1.25
-            width=12+1.2*sin(z*.24)
-            height=15+3*cos(z*.27)
-            ring=[]
-            for j in range(17):
-                a=j*pi/32
-                r=rand(.988,1.012)
-                top=V((s*(width*r*cos(a)+1.6*math.exp(-z*z/39)),height*r*sin(a)-.5,z))
-                ring.append(top)
-            if prev:
-                for j in range(16):
-                    face([prev[j],ring[j],ring[j+1],prev[j+1]],ICE)
-                solid((s*(width+1.55),4,z-.625),(4.7,9,1.34))
-            prev=ring
-            if i%3==0:
-                p=(s*(width-.78),0,z)
-                lump(p,(1.73,rand(1,3),2.3),ICE)
-                solid(p,(2.65,3,3.6))
-            if i%2==0:
-                a=ring[12]
-                rod(a+Y,a-Y*rand(.5,4),rand(.2,.7),ICE,7,.02)
-        for i in range(6):
-            x=s*6.8
-            rod((x,0,i*4),(x,1,i*4),.057,WOOD)
-            if i:rod((x,.87,i*4),(x,.87,i*4-4),.023,GOLD)
-    solid((0,7,-7),(22,1,2))
-    for i in range(22):
-        x=i-11
-        rod((x,6-.025*x*x,-7),(x+1,6-.025*(x+1)**2,-7),1.23,ICE,10)
-    lamp(6,0,19)
-    finish()
-def mammoth(x,z,k):
-    first=len(verts)
-    def p(a,b,c):return V((x+a*k,b*k,z+c*k))
-    def mass(a,b,c,w,h,d):lump(p(a,b,c),(w*k,h*k,d*k),FUR,14,.045)
-    mass(-.42,2.43,0,2.17,1.56,1.12)
+    # Meltwater scallops, an off-centre skylight and an eastern branch.
     for side in signs:
-        for j in range(62):
-            u=rand(-1,1)
-            a=p(-.42+1.93*u,rand(1.86,2.6),side*(1.07-.58*u*u))
-            rod(a,a+V((-.19,rand(-.91,-.55),side*.074))*k,.12*k,FUR,5,.009*k)
-    mass(.68,2.84,0,1.19,1.45,1.03)
-    mass(1.91,2.85,0,1.01,1.22,.88)
+        prev=None
+        for i in range(65):
+            z=i-32
+            width=12+1.6*sin(.25*z)+side*1.21*cos(.39*z)
+            height=13+2.45*cos(z*.25)+1.3*sin(z*.56)
+            row=[]
+            for j in range(21):
+                a=j*pi/40
+                r=1+.061*sin(9*a+.41*z)+.054*sin(5*a-.68*z)+.018*sin(17*a-z*.5)
+                gap=3.55*math.exp(-((z-4)/4)**2)
+                x=side*((width*r-2.1*sin(2*a))*cos(a)+gap*sin(a))+1.73*sin(a)*cos(z*.22)
+                row.append(V((x,height*r*sin(a)-.45,z)))
+            if prev:
+                open_side=side==1 and -5<z<=5
+                for j in range(20):
+                    if open_side and j<7:continue
+                    face([prev[j],row[j],row[j+1],prev[j+1]],ICE)
+                if not open_side:solid((side*(width+1),4,z-.5),(4.7,9,1.05))
+            prev=row
+            if side==1 and abs(z)<6:continue
+            if i%2==0:
+                p=(side*(width-1.35),0,z)
+                lump(p,(1.9,rand(.87,3.8),2.4),ICE)
+                solid(p,(2.95,3,3.65))
+            if rand(0,1)<.45:
+                a=row[rng.randint(9,17)]
+                rod(a+Y,a-Y*rand(.5,3.4),rand(.092,.47),ICE,7,.012)
+    for i in range(16):
+        x=i+8
+        row=[V((x,10.8*sin(j*pi/18)-.23,(5.65+.23*cos(.72*x))*cos(j*pi/18))) for j in range(19)]
+        if i:
+            for j in range(18):face([prev[j],row[j],row[j+1],prev[j+1]],ICE)
+        else:
+            # A rounded lip gives the open end of the branch visible thickness.
+            for k in range(1,7):
+                rim=[V((x-.75*sin(k*pi/6),a.y*(1+.18*k/6),a.z*(1+.36*k/6))) for a in row]
+                if k==1:last=row
+                for j in range(18):face([last[j],rim[j],rim[j+1],last[j+1]],ICE)
+                last=rim
+        prev=row
+        for side in signs:solid((x,2,side*5.78),(1.04,5,1.6))
+    # A freestanding ice arch divides the two routes through the main gallery.
+    for i in range(33):
+        t=i/32
+        x=-11+16*t
+        y=6.7*sin(t*pi)**.57-.4
+        r=1.12+1.53*abs(2*t-1)**3
+        row=[V((x+r*cos(t*pi)*cos(j*pi/8),y-r*sin(t*pi)*cos(j*pi/8),-5+1.5*t+r*sin(j*pi/8))) for j in range(16)]
+        if i:skin([prev,row],ICE)
+        prev=row
+    solid((4.5,2,-3.6),(3.7,5.8,4.36))
+    solid((-3,6,-4),(14,1.5,2.8))
+    for i in range(110):
+        z=rand(-29,29)
+        x=rand(2.6,8.4)*rng.choice(signs)
+        if x>0 and abs(z)<4:continue
+        r=rand(.09,.64)
+        lump((x,.01,z),(r,r*.58,r*1.15),CLIFF,7,.27)
+    for j in range(5):
+        x=-6+sin(j*.61)
+        z=11+j*3
+        rod((x,0,z),(x,1,z),.055,WOOD)
+        if j:path([(old,.91,z-3),(x,.68,z-1.5),(x,.91,z)],.023,GOLD)
+        old=x
+    lamp(-4,0,17)
+    finish()
+def sweep(points,t,n=12):
+    # Parallel sections along a tapered curved limb or tusk.
+    rings=[]
+    for j,(p,r) in enumerate(points):
+        axis=(points[min(j+1,len(points)-1)][0]-points[max(j-1,0)][0]).normalized()
+        u=axis.cross(Z).normalized()
+        v=axis.cross(u)
+        rings.append([p+r*(u*cos(i*tau/n)+v*sin(i*tau/n)) for i in range(n)])
+    skin(rings,t,n)
+
+def mammoth(x,z,k,heading=1,buried=False):
+    first=len(verts)
+    def p(a,b,c):
+        if buried:
+            # Hindquarters sink into the bank. Cheek and near tusk tip towards the trench.
+            return V((x+a*k,-.39+b*k*.83-.12*a,z+c*k+.31*b+.22*a))
+        return V((x+heading*a*k,b*k,z+c*k))
+    def tube(path,t):
+        sweep([(p(a,b,c),r*k) for a,b,c,r in path],t)
+    # A single continuous hide from the sloping rump through the withers to the brow.
+    sections=[(-2.29,2.74,2.52,.13),(-2.17,3.08,1.91,.52),(-1.83,3.43,1.42,.87),
+              (-1.38,3.65,1.19,1.02),(-.62,3.86,1.11,1.14),(.09,4.15,1.16,1.09),
+              (.58,4.28,1.28,.99),(.99,4.12,1.51,.92),(1.25,3.85,1.88,.79),
+              (1.55,4.02,2.07,.78),(1.88,4.11,2.15,.78),(2.23,4.01,2.17,.71),
+              (2.52,3.73,2.21,.59),(2.68,3.31,2.39,.44),(2.71,2.97,2.7,.16)]
+    rings=[]
+    for a,top,foot,w in sections:
+        rings.append([p(a,foot+(top-foot)*(.5+.5*cos(j*tau/24)),w*sin(j*tau/24)) for j in range(24)])
+    skin(rings,FUR,12)
+    for idx,(lo,hi) in enumerate(zip(rings,rings[1:])):
+        for j in range(24):
+            if j in (0,11,12,23):continue
+            for _ in range(4):
+                u=rand(.04,.96)
+                a=lo[j].lerp(hi[j],u)
+                b=lo[j+1].lerp(hi[j+1],u)
+                tip=rand(.15,.53)*k*(.64 if idx>8 else 1)
+                off=V((-.25*tip*heading,-tip,.082*k*(1 if j<12 else -1)))
+                face([a,b,b.lerp(a,.53)+off,a.lerp(b,.25)+off*.88],FUR)
+    if not buried:
+        tube([(-2,2.9,0,.13),(-2.34,2.22,0,.095),(-2.49,1.4,.11,.05),(-2.52,1.1,.12,.12),(-2.55,.88,.14,.01)],FUR)
     for s in signs:
-        mass(1.44,2.77,s*.78,.56,.74,.22)
-        lump(p(2.48,2.97,.74*s),(.078*k,.071*k,.058*k),IRON)
-        for a in [-1.48,.91]:
-            b=a+.24*s
-            rod(p(a,2.54,.56*s),p(b,.2,.58*s),.63*k,FUR,11,.34*k)
-            mass(b,.22,.58*s,.42,.34,.4)
-        curve([p(2.28,2.35,.42*s),p(2.83,1.84,.65*s),p(3.58,1.53,.83*s),p(4.21,1.74,.96*s),p(4.53,2.21,.87*s),p(4.5,2.69,.69*s)],.19*k,BONE)
-    curve([p(2.48,2.91,0),p(2.88,2.14,0),p(3,.98,0),p(3.25,.37,0),p(3.72,.35,0),p(3.87,.72,0)],.39*k,FUR)
-    if key=="Steppe":
-        for face_id,face_indices in enumerate(faces):
-            if slots[face_id]!=FUR//16 or face_indices[0]<first:continue
-            for j in face_indices:
+        lump(p(1.63,3.05,s*.71),(.46*k,.64*k,.19*k),FUR,12,.028)
+        lump(p(2.4,3.12,s*.676),(.092*k,.045*k,.046*k),IRON)
+        tube([(2.18,3.21,s*.71,.095),(2.42,3.24,s*.686,.067),(2.56,3.16,s*.58,.026)],FUR)
+        if not buried:
+            for a in [-1.53,.78]:
+                stride=.32*s*(1 if a<0 else -1)*heading
+                b=a+stride
+                tube([(a,2.47,.51*s,.58),(a,1.83,.54*s,.555),(a+.36*stride,1.22,.57*s,.413),
+                      (b,.53,.58*s,.32),(b+.046,.23,.59*s,.39),(b+.06,.03,.59*s,.415),(b+.06,-.05,.59*s,.35)],FUR)
+        if k>.75:
+            if buried:
+                if s<0:continue
+                tube([(2.44,2.68,.43,.195),(2.53,2.13,.88,.185),(2.47,1.44,1.26,.17),
+                      (2.11,.86,1.67,.14),(1.36,.84,2.01,.105),(.69,.96,2.17,.065),(.26,1.38,2.23,.007)],BONE)
+            else:
+                tube([(2.27,2.69,.42*s,.172),(2.66,2.11,.61*s,.165),(3.15,1.69,.83*s,.14),
+                      (3.69,1.57,.97*s,.115),(4.12,1.74,1.02*s,.087),(4.39,2.09,.98*s,.052),(4.43,2.53,.79*s,.008)],BONE)
+    tube([(2.42,3.21,0,.37),(2.68,2.79,0,.338),(2.86,2.21,0,.262),(2.87,1.58,0,.212),
+          (2.76,.84,.15,.175),(2.85,.35,.17,.148),(3.13,.23,.2,.128),(3.38,.39,.22,.094),(3.43,.57,.21,.074)],FUR)
+    if not buried:
+        for face_id,indices in enumerate(faces):
+            if slots[face_id]!=FUR//16 or indices[0]<first:continue
+            for j in indices:
                 a,b,c=verts[j]
-                uvs[j]=((a-x)/k,c/k)
-    solid(p(-.3,1.9,0),(4.6*k,3.9*k,2.15*k))
-    solid(p(2.41,1.63,0),(1.4*k,3.25*k,1.48*k))
+                uvs[j]=((a-x)*heading/k,c/k)
+        solid(p(-.36,1.94,0),(4.16*k,4*k,2.13*k))
+        solid(p(2.21,1.86,0),(1.53*k,3.78*k,1.57*k))
+
 def rest():
     start('Rest',"Mammoth's Rest",-605,58,166)
-    for i in range(-6,7):
-        z=-3.3+abs(i)*.57
-        lump((i*2,2,z-2),(3.4,rand(6,10),3.65),ICE,12)
-        solid((i*2,3,z-2),(2.1,10,6.6))
-        for j in range(4):rod((i*2+j*.5,6,z+.45),(i*2+j*.5,rand(2.5,5.8),z+.45),.18,ICE,6,.01)
-    mammoth(-1,-1.54,1.48)
-    # Windpacked snow and chunks of blue ice around the exposed flank.
-    for i in range(24):
-        x=rand(-5.5,1.47)
-        lump((x,.78,-.84),(rand(.5,1.3),rand(2.3,4.21),.64),ICE,10)
-    solid((-2,1,-.66),(8,3,1.5))
-    for i in range(32):lump((rand(-6,5),0,rand(-.84,.2)),(1,rand(.31,1.64),.82),ICE)
+    # One tilted, scalloped surface wraps the carcass, open on the trench side.
+    mammoth(-1,-2.89,1.74,buried=True)
+    for i in range(73):
+        x=-18+i*.5
+        toe=-.61+.016*x*x+.36*sin(x*.72)
+        ridge=9+.23*x+sin(x*.49)+.65*cos(x*.92)
+        row=[]
+        for j in range(24):
+            t=j/23
+            z=toe-4*t+.39*sin(1.51*x+8*t)+.51*cos(x*.77-13*t)
+            row.append(V((x,ridge*t-.35,z)))
+        if i:
+            for j in range(23):face([prev[j],row[j],row[j+1],prev[j+1]],ICE)
+        prev=row
+        solid((x,3,toe-2.56),(.53,10,5.6))
+        if i%3==0:
+            lump(row[-1],(1.64,.54,1.26),SNOW)
+            for j in range(4):
+                a=row[-1]+V((rand(-.71,.71),0,rand(.43,.77)))
+                rod(a,a-Y*rand(.5,3.1),rand(.085,.16),ICE,6,.01)
+    # Thin ablation crust in front of the hide. The ivory stays exposed.
+    for i in range(40):
+        x=-7+i*.285
+        row=[]
+        for j in range(19):
+            y=j*.36
+            z=.57+.42*sin(x*.66+y*.38)-.58*max(0,y-4.1)-.34*max(0,abs(x+1)-4)
+            row.append(V((x,y,z)))
+        if i:
+            for j in range(18):face([prev[j],row[j],row[j+1],prev[j+1]],144)
+        prev=row
+    solid((2,.98,1.42),(4.5,2.3,1.58))
+    for i in range(94):
+        a=rand(-15,15)
+        b=rand(.19,.86)+.016*a*a
+        r=rand(.18,.46) if -2<a<4 else rand(.35,1.46)
+        lump((a,.03,b),(r,r*rand(.51,1.58),r*.91),ICE if i%4 else SNOW,8,.26)
+    for i in range(36):
+        x=rand(-11,11)
+        z=rand(2,11)
+        if abs(x)<5:continue
+        lump((x,0,z),(.91,rand(.24,.84),1.31),CLIFF)
+        solid((x,.12,z),(1.4,.6,1.86))
     for i in range(3):rod((-4,1.48,5),(-4+.63*cos(i*tau/3),0,5+.63*sin(i*tau/3)),.043,WOOD)
     box(-4,1.66,5,.54,.41,.4,GREEN)
     rod((-4,1.67,5),(-4,1.67,4.58),.15,IRON)
@@ -193,65 +371,114 @@ def passage():
         x=-9-14*sin(z*.033)
         lump((x,2,z),(3.1,rand(4,12),4.2),CLIFF,11,.18)
         solid((x,2,z),(5.84,10,5.1))
-    for i in range(5):
-        ring=[(-3.6+1.7*cos(j*pi/12),2.05*sin(j*pi/12),i-2) for j in range(13)]
-        path(ring,.046,IRON)
-        if i:
-            for j in range(12):
-                if i==4 and j in [4,5]:continue
-                face([prev[j],prev[j+1],ring[j+1],ring[j]],CANVAS)
-        prev=ring
-        for s in signs:solid((-3.6+s*1.46,1,i-2),(.47,2,1))
+    # The broken ridgepole leaves a low, wind-torn lee beside the rock wall.
+    for j in range(12):
+        z=-2.6+j*.41
+        peak=V((-3.83+.18*sin(z),2.37-.72*math.exp(-z*z*1.2),z))
+        for side in signs:
+            root=V((-3.6+side*1.61,.025,z))
+            mid=root.lerp(peak,.47)+V((side*(.27+.05*sin(j*2)),.09*sin(j*3),0))
+            row=[root,mid,peak]
+            if j:
+                for k in range(2):
+                    if side==1 and j in [7,8] and k==1:continue
+                    a,b=prior[side][k:k+2]
+                    face([a,b,row[k+1],row[k]],CANVAS)
+            if j in [0,11]:
+                path(row,.039,TIN)
+                rod(peak,root+X*side*.82,.012,TARP)
+                if j==0:face([root,peak,peak-X*.1,V((-3.8,0,z))],CANVAS)
+            if j==0 and side==-1:prior={}
+            prior[side]=row
+            if j in (2,5,9):
+                path(row,.016,TARP)
+                anchor=root+X*side*.87
+                rod(mid,anchor,.015,BARK)
+                rod(anchor-Y*.08,anchor+Y*.18,.032,WOOD)
+    for side in signs:drift(-3.6+side*1.68,-.23,.97,3.51,.57)
+    for s in signs:solid((-3.6+s*1.42,.84,-.42),(.54,1.68,4.76))
     crate(-3.6,0,-1)
+    lump((-3.42,.08,.82),(.58,.23,1.13),TARP)
     for s in signs:
         path([(2+s*.62,.1,-1),(2+s*.62,.1,2),(2+s*.62,.49,2.45)],.082,WOOD)
     box(2,.24,.5,1.43,.15,3,WOOD,True)
-    for i in range(3):crate(2,.315,i-.5)
+    for i in range(3):
+        z=i-.5
+        lump((2,.57,z),(.71,rand(.44,.66),.67),GREEN,10)
+        path([(1.32,.26,z),(1.39,.81,z),(1.74,1.09,z),(2.34,1.06,z),(2.67,.72,z),(2.68,.22,z)],.04,CANVAS)
+        solid((2,.61,z),(1.44,1.06,.98))
+    path([(1.4,.32,2.36),(1.61,.07,2.97),(2.66,.068,3.25),(3.5,.067,4.17),(4.1,.069,4.03)],.034,BARK)
+    drift(3.68,-.42,1.94,5.31,.76)
+    drift(4.73,2,1.46,2.36,.42)
     finish()
 def plain():
     start('Steppe','The Golden Steppe',530,42,485)
-    for x,z,k in [(-17,-6,1.12),(1,2,.61),(6,-4,1.02),(20,-16,.86)]:
-        mammoth(x,z,k)
     for i in range(14):
         x,z=rand(-30,-19),rand(9,16)
         lump((x,.21,z),(2.2,1.8,2),ROCK)
         solid((x,.77,z),(3.68,2.7,3.58))
     finish()
+    for i,(x,z,k) in enumerate([(-17,-6,1.12),(-1,5,.61),(7,-5,1.02),(21,-10,.86)]):
+        name='Mammoth'+str(i)
+        start(name,name,530+x,42,485+z)
+        info['size']=k
+        mammoth(0,0,k)
+        finish()
 def falls():
     start('Falls','Frostfall',460,80,-294)
-    # Continuous ice flutes with different bulges, hanging daggers and a snow apron.
-    for i in range(40):
-        x=(i-19.5)*.54
-        jolt=sin(x*1.44)*.63+rand(-.37,.37)
-        rings=[]
-        for j in range(25):
-            t=j/24
-            y=20.04-42*t*t
-            reach=4*(1-math.exp(-t*15))+8*t**4+jolt*(.52+t)
-            radius=.58+.53*t+.44*sin(x+t*6)**2
-            rings.append([V((x+radius*cos(k*tau/9)+.31*sin(t*8+x),y,-33+reach+radius*sin(k*tau/9))) for k in range(9)])
-        skin(rings,ICE)
-        for j in range(4):
-            a=V((x+rand(-.37,.37),rand(16,19),-28.8+jolt*.67))
-            rod(a,a-Y*rand(2,17)+Z*.48,rand(.17,.47),ICE,7,.014)
-        lump((x,-19,-21+jolt),(2.1,rand(1.6,5),3),SNOW)
+    # The stream fans out around two ledges and widens into the talus.
+    levels=[(-35,20.06,10),(-32,20.26,10),(-30,19,10.4),(-29,14,10.4),
+            (-28,6,11),(-25,3,12),(-24,-4,12),(-21,-8,13),(-19,-15,13),(-15,-20.3,14)]
+    for i in range(97):
+        u=i/48-1
+        row=[]
+        for j,(z,y,width) in enumerate(levels):
+            t=j/(len(levels)-1)
+            rib=.47*sin(38*u)+.38*cos(21*u+t)+.17*sin(136*u-2*t)
+            lobe=sin(6*u+2*t)+cos(12*u-3*t)
+            row.append(V((width*u+.54*sin(u*4+t*4)*t,y+min(1,t*4)*(lobe+rand(-.24,.24)),z+(rib+1.1*lobe)*min(1,t*4))))
+        if i:
+            for j in range(1,len(row)):
+                face([prev[j-1],row[j-1],row[j],prev[j]],ICE)
+        prev=row
+        if i%2==0:
+            for j in [3,5,7,8]:
+                q=row[j]
+                lump(q,(rand(.66,1.8),rand(.83,3.2),rand(.68,1.67)),ICE,9,.05)
+                if j>4:lump(q+Y*.83,(1.34,.42,1.17),SNOW)
+        for j in [2,5,7]:
+            a=row[j]+Z*.25
+            rod(a,a-Y*rand(1.,8.)+Z*.5,rand(.06,.26),ICE,6,.012)
     for side in signs:
-        for i in range(14):
-            x=side*(13+i*2.36)
-            z=rand(-33,-30)
-            h=rand(21,28)
-            r=rand(2.8,5.2)
-            lump((x,8,z),(r,h-8,r),CLIFF,10,.18)
-            lump((x,h-1,z),(r*.8,1.8,r*.78),SNOW)
-            solid((x,10,z),(r*1.65,2*h-20,r*1.7))
-    solid((0,0,-29),(22,42,5))
-    solid((0,-15,-24),(22,12,7))
+        for i in range(40):
+            x=side*rand(12.7,42)
+            z=rand(-34,-28)+.18*(abs(x)-12)
+            h=rand(18,26)+2*sin(x*.32)
+            r=rand(1.9,4.4)
+            bottom=rand(-8,5)
+            lump((x,bottom,z),(r,h-bottom,r),CLIFF,11,.29)
+            for j in range(4):
+                ledge=V((x+rand(-1,1),rand(1,h),z+r*.52))
+                lump(ledge,(r,rand(1.3,3.1),2.2),CLIFF,9,.23)
+                lump(ledge+Y*1.34,(r*.92,.47,2.05),SNOW)
+            solid((x,9,z),(r*1.48,2*h-18,r*1.72))
+        for i in range(26):
+            z=rand(-22,-5)
+            x=side*rand(11,16)
+            lump((x,-12,z),(3.1,rand(6,13),3.7),CLIFF,11,.22)
+            solid((x,-11,z),(5,16,5))
+    for j in range(1,len(levels)):
+        z,y,w=levels[j]
+        old_z,old_y,_=levels[j-1]
+        solid((0,(y+old_y)/2,(z+old_z)/2-1.3),(w*2,abs(y-old_y)+.6,z-old_z+3))
     for i in range(40):
         x=i-20
         def sag(a):return .012-1.7*max(0,1-(a/16)**2)
         y=sag(x)
         slope=sag(x+1)-y
-        for j in [.25,.75]:box(x+j,y+j*slope-.08,0,.47,.16,2.53,WOOD,top=SNOW if i%5==0 else WOOD)
+        for j in [.25,.75]:
+            box(x+j,y+j*slope-.08,rand(-.05,.05),.47,.16,rand(2.47,2.68),WOOD)
+            if rand(0,1)<.72:lump((x+j,y+j*slope,rand(-.95,.95)),(.29,.032,rand(.28,.69)),SNOW,7)
         info['decks'].append([x,-1.26,1,2.52,y,0,True,slope])
         for s in signs:
             a=V((x,y,s*1.22))
@@ -273,7 +500,7 @@ def station():
             box(x,3.81,3,1.72,3.62,.24,CANVAS if i<2 or i==5 else WALL,True)
             if i in [2,3,4]:
                 box(x,3.94,3.15,1.52,1.39,.11,IRON)
-                box(x,3.94,3.22,1.34,1.2,.05,GLASS)
+                box(x,3.94,3.22,1.34,1.2,.05,160)
             for j in range(6):
                 z=3.52
                 rod((x+j*.29-.7,5.83,z),(x+j*.29-.7,rand(4.91,5.77),z),.069,ICE,6,.004)
@@ -294,18 +521,53 @@ def station():
         b=V((3+cos((i+1)*tau/3)*.51,5.88,sin((i+1)*tau/3)*.51))
         rod(a,a+Y*11,.056,IRON)
         for j in range(11):rod(a+Y*j,b+Y*(j+1),.029,IRON)
+    # Windward service annex, struts, downpipes and inset window frames.
+    box(7.52,3.54,4.1,7.8,3.66,2.51,WALL,True)
+    box(7.52,5.49,4.1,8.14,.31,2.93,IRON,top=SNOW)
+    for x in [4.82,6.53,8.24,9.95]:
+        box(x,3.93,5.38,1.46,1.45,.14,IRON)
+        box(x,3.93,5.47,1.31,1.25,.08,160)
+        box(x,3.93,5.53,.08,1.31,.06,TIN)
+        box(x,3.27,5.53,1.52,.09,.21,SNOW)
+        for j in range(5):
+            a=V((x+rand(-.81,.81),5.58,5.56))
+            rod(a,a-Y*rand(.14,.93),.053,ICE,6,.009)
+    for x in [-11,-7,-3,3,7,11]:
+        z=5.68 if x>3 else 3.46
+        path([(x,.04,z),(x,5.71,z),(x,5.71,z-.76)],.093,TIN)
+        for y in [1.1,2.7,4.6]:rod((x,y,z),(x,y+.14,z),.122,IRON)
+        for side in signs:
+            rod((x,0,4),(x+side*1.69,1.89,4),.069,IRON)
+    box(0,4.71,3.7,3.1,.17,1.68,IRON,top=SNOW)
+    box(0,4.53,3.85,.67,.23,.23,EMBER)
+    light(0,4.25,4.3,6,2.9)
+    for s in signs:
+        box(1.13*s,3.32,3.14,.16,2.68,.3,IRON)
+        box(s*9,2.92,-1.5,1.4,1.83,.88,GREEN,True,LOCKER)
     # Snowcat parked beside the stair.
     for s in signs:
         box(-7+s*1.18,.58,10,.7,1.16,4.5,IRON,True)
         for j in range(18):box(-7+s*1.18,1.15,8+j*.232,.74,.12,.16,PLATE)
     box(-7,1.32,10,2.71,.62,4.1,CANVAS,True)
-    box(-7,2.25,10.63,2.52,1.24,2.28,CANVAS,True,GLASS)
+    box(-7,2.25,10.63,2.52,1.24,2.28,CANVAS,True,160)
     box(-7,2.95,10.63,2.72,.19,2.49,SNOW)
-    for i in range(19):
-        x=rand(-11,11)
-        if abs(x)>3:
-            lump((x,0,rand(3.3,4.8)),(1.7,rand(.39,1.37),1.14),SNOW,10)
-            solid((x,.46,4.1),(2.2,.92,1.5))
+    for i in range(6):
+        for side in signs:
+            x=-7+side*1.54
+            rod((x,.56,8.3+i*.68),(x+side*.09,.56,8.3+i*.68),.31,TIN,12)
+    box(-7,2.22,11.84,.1,1.19,.15,IRON)
+    for x in [-7.89,-6.11]:box(x,1.41,12.06,.34,.26,.17,LAMP)
+    path([(-8.19,2.99,10.1),(-8.19,3.9,10.1),(-8.19,4.21,10.52)],.09,IRON)
+    box(0,.94,2.8,22.7,1.96,.35,IRON,True)
+    for s in signs:
+        drift(s*7.5,4.61,6.02,4.23,2.52)
+        drift(s*4.3,4.7,2.84,3.86,1.75)
+        drift(s*10.2,5.8,3.03,3.75,1.36)
+        solid((s*7,1,4.42),(8.7,2,4.27))
+    drift(-7.8,12.86,3.35,2.32,1.38)
+    drift(-5.37,12.16,1.9,2.36,.72)
+    for j in range(21):
+        lump((.24*(-1)**j+.31*sin(j*.32),.0,9.71+j*.44),(.098,.013,.17),CLIFF)
     box(-7,.54,12.66,3.82,1.07,.29,RUST,True,top=SNOW)
     finish()
 for make in (lodge,lake,cathedral,rest,passage,plain,falls,station):make()

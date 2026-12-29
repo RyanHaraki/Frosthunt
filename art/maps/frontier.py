@@ -54,11 +54,17 @@ u=x-460
 axis=u-7*np.sin((z+326)*.052)*smooth((-326-z)/22)
 bank=smooth((abs(axis)-10+grit)/7)
 crest=100+bank*(6+rock*2)+np.maximum(0,-326-z)*.055
-lower=60+smooth((abs(u)-8)/8)*20
+flank=smooth((abs(z+294)-3)/14)
+lower=60+smooth((abs(u)-8+(2*np.sin(z*.27)+grit)*flank)/8)*20
+lower+=flank*smooth((abs(u)-11)/8)*(grit*1.22+3*np.sin(u*.41)+2*np.cos(z*.39))
 cross=smooth((18-abs(z+294))/9)*smooth((34-abs(u))/10)
 lower+=smooth((abs(u)-17)/17)*(rock*3+grit)*(1-cross)
-blend(crest+(lower-crest)*smooth((z+326)/5),smooth((88-abs(u))/46)*smooth((z+442)/41)*smooth((-192-z)/49))
+scarp=smooth((abs(u)-9)/9)*(4*np.sin(u*.34)+1.7*grit)
+blend(crest+(lower-crest)*smooth((z+326-scarp)/5),smooth((88-abs(u))/46)*smooth((z+442)/41)*smooth((-192-z)/49))
 clear=np.maximum(clear,smooth((22-abs(axis))/7)*smooth((z+430)/22)*smooth((-216-z)/24),)
+# Keep the approaches clear while allowing stands of spruce above the gorge.
+clear*=1-smooth((11-abs(u-23))/4)*smooth((z+318)/6)*smooth((-299-z)/4)
+clear=np.maximum(clear,smooth((13-dist(482,-285))/6))
 forest=np.clip((.7+.22*wide+.14*rock)*(1-steppe)*(1-smooth((y-84)/40)),0,1)
 ice=np.maximum(smooth((2-lake)/5),smooth((11-abs(axis))/3)*smooth((z+426)/20)*smooth((-216-z)/24))
 alt=np.uint16(np.clip(y,26,310)*200)

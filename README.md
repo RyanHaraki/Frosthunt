@@ -39,10 +39,10 @@ Select **The Frozen Frontier** in **Hunt solo** or **Host hunt**. Press **M** to
 
 - Cross **Mirror Lake** on foot. Look for the upturned canoe on the southwest shore.
 - Enter **Last Light Lodge** from the lakeside deck.
-- Follow the western trail past the excavation at **Mammoth’s Rest**. Walk through **The Blue Cathedral** from either end.
+- Follow the western trail past the excavation at **Mammoth’s Rest**. Enter **The Blue Cathedral** from either end or through the east passage.
 - Follow the flags at **Deadman’s Pass**. Take the stairs into **Station Polaris**.
 - Cross the suspension bridge at **Frostfall**. Follow the river north to the top of the frozen falls.
-- Look for the herd on **The Golden Steppe** in the southeast. The mammoths have idle motion and stay in place. They are scenery and do not count as hunting targets.
+- Look for the herd on **The Golden Steppe** in the southeast. Four mammoths walk short loops through the grass. They are scenery and do not count as hunting targets.
 
 ## The Ashlands
 

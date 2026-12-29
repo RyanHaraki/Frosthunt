@@ -13,7 +13,7 @@ func _process(_dt):
 		if not valley.accessible(safe) or safe.distance_to(node.position)>30.:issues.append(["travel",title,safe])
 	# Traverse both directions. Short steps expose gaps hidden by long strides.
 	for route in [[0,197,0,186,36.046],[-550,-245,-550,-315,88.],[555,-648,555,-661,133.],
-			[438,-294,482,-294,80.],[0,234,0,422,34.],[-140,-650,-140,-660,120.]]:
+			[-550,-280,-528,-280,88.],[438,-294,482,-294,80.],[0,234,0,422,34.],[-140,-650,-140,-660,120.]]:
 		var a=valley.ground(route[0],route[1])
 		var b=Vector3(route[2],route[4],route[3])
 		var p=a
@@ -22,11 +22,22 @@ func _process(_dt):
 			var inc=(target-p)/step_count
 			for i in step_count:p=valley.hunter_move(p,p+inc)
 			if p.distance_to(target)>.22:issues.append(["route",target,p])
+	if not sites.blocked(Vector3(0,36.64,188.6),Vector3(-3,36.64,188.6)):issues.append("chart table")
+	if not sites.blocked(Vector3(0,37,188.4),Vector3(4.6,37,188.4)):issues.append("hearth")
 	if not sites.blocked(Vector3(0,37,187),Vector3(7,37,187)):issues.append("lodge wall")
 	if not sites.blocked(Vector3(555,132,-660),Vector3(555,134,-660)):issues.append("station deck")
 	if sites.pursuit_path(Vector3(555,131,-649),Vector3(555,133,-660)).is_empty():issues.append("station route")
 	for region in [["ice",0,320],["cave",-550,-280],["metal",555,-660],["gust",-140,-655]]:
 		basin_audio.locate(valley.ground(region[1],region[2])+UP, valley)
 		if basin_audio.targets[region[0]]<.1:issues.append(region)
+	if sites.herd.size()!=4:issues.append("herd size")
+	for m in sites.herd:
+		var initial=m.mesh.position
+		sites.advance_herd(30.)
+		var moved=m.mesh.position
+		if moved.distance_to(initial)<7.:issues.append("herd motion")
+		if sites.blocked(initial,initial+UP*3.):issues.append("stale herd collision")
+		if not sites.blocked(moved,moved+UP*3.):issues.append("herd line of sight")
+		if sites.resolve(moved,true).distance_to(moved)<.8:issues.append("herd contact")
 	print("frontier issues ",issues)
 	get_tree().quit(0 if issues.is_empty() else 1)

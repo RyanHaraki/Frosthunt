@@ -1,6 +1,9 @@
 shader_type sky;
+uniform bool winter;
+uniform vec2 conditions;
 uniform vec2 crater;
 uniform vec3 tint=vec3(1.);
+#include "res://shaders/frontier_sky.gdshaderinc"
 uniform sampler2D field : repeat_enable, filter_linear_mipmap;
 float haze(vec2 uv){
  return texture(field,uv).r*.49+texture(field,uv*1.6).g*.24+texture(field,uv*4.9).r*.14+texture(field,uv*7.7).g*.085+texture(field,uv*21.).g*.045;
@@ -35,4 +38,5 @@ void sky(){
  }
  float g=max(a,0.);
  COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
+ if(winter) COLOR=mix(winter_horizon(e,conditions),COLOR,smoothstep(.35,.64,h));
 }

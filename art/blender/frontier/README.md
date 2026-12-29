@@ -13,4 +13,6 @@ godot --path Frosthunt -- solo map=6
 
 Use the same coordinates in the terrain generator and the Blender site origins. Positive Z points south. The blue altitude channel controls the ice surface. Mirror Lake sits at 34 m. The Frostfall bridge spans the gorge at 80 m. The deck data includes the slope of each section along the X axis.
 
-The packed Blender file contains eight editable sites. The exporter writes the meshes and collision data together. The steppe hide UVs store local coordinates for idle motion. The excavation uses a separate frozen pose.
+The packed Blender file contains eight editable sites. The exporter writes the meshes and collision data together. Each of the four steppe mammoths has a separate mesh. Its hide UVs store local coordinates for the gait and trunk motion. The game transforms each collision box with its mesh. The excavation uses a separate frozen pose.
+
+The winter sky and lake reflection share the alpine panorama. The glacier and frozen crust use the rime texture. The steppe uses the tussock cutout. These three generated source images live in `Frosthunt/textures/maps/frontier`. Rebuilding the terrain leaves them in place.

@@ -780,6 +780,11 @@ func spawn_pack():
 		pack.append(beast(i))
 # Six hunting pairs share feeding grounds. Other raptors roam independently.
 var dens=PackedVector2Array()
+@rpc("authority","call_remote","unreliable")
+func herd_clock(seconds:float):
+	if valley.reserve==valley.FRONTIER and valley.district:
+		valley.district.herd_time=seconds
+
 var wildlife
 @rpc("authority","call_remote","unreliable_ordered",2)
 func fauna_frame(data:PackedFloat32Array):
@@ -2930,6 +2935,10 @@ func _physics_process(dt):
 	var id=multiplayer.get_unique_id()
 	if not players.has(id):return
 	var u=players[id]
+	if valley.reserve==valley.FRONTIER and valley.district:
+		valley.district.advance_herd(dt)
+		if multiplayer.is_server() and players.size()>1 and tick%120==0:
+			herd_clock.rpc(valley.district.herd_time)
 	if wildlife:
 		if multiplayer.is_server():
 			if tick%15==0 or wildlife.animals.is_empty():wildlife.refresh(players)

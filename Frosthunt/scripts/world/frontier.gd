@@ -3,6 +3,7 @@ extends "res://scripts/world/blackwater.gd"
 const LOCATIONS=preload("res://models/frontier/sites.gd").DATA
 const MODELS_WINTER=preload("res://models/frontier/sites.glb")
 var offsets={}
+var straw
 var fir
 
 func landmark_offsets():return offsets
@@ -11,17 +12,42 @@ func build(world):
 	land=world
 	rng.seed=604
 	var finishes={}
-	for name_ in ["glacier","drift","pelt","canvas","ember","cliff"]:
+	for name_ in ["glacier","drift","pelt","canvas","ember","cliff","crust","window"]:
 		var material=ShaderMaterial.new()
 		material.shader=preload("res://shaders/frontier.gdshader")
 		material.set_shader_parameter("kind",finishes.size())
 		material.set_shader_parameter("noise_tex",preload("res://textures/terrain/turbulence.png"))
+		material.set_shader_parameter("rime",preload("res://textures/maps/frontier/rime.png"))
 		material.set_shader_parameter("rock",preload("res://textures/terrain/granite.png"))
 		material.set_shader_parameter("powder",preload("res://textures/terrain/snow.png"))
 		finishes[name_]=material
-	install_sites(LOCATIONS,MODELS_WINTER,finishes)
+	var shell=finishes.crust
+	shell.shader=preload("res://shaders/glacial_crust.gdshader")
+	shell.set_shader_parameter("rime",preload("res://textures/maps/frontier/rime.png"))
+	var glow=OmniLight3D.new()
+	glow.position=Vector3(-539,91,-280)
+	glow.light_color=Color("76dfff")
+	glow.omni_range=12.
+	glow.light_energy=3.2
+	add_child(glow)
+	var sites=LOCATIONS.duplicate(true)
+	for item in sites.values():
+		if item.has("size"):item.boxes=[]
+	install_sites(sites,MODELS_WINTER,finishes)
 	for item in LOCATIONS.values():
+		if item.has("size"):
+			var model=get_node(item.title)
+			var skin=finishes.pelt.duplicate()
+			for i in model.mesh.get_surface_count():
+				if model.get_surface_override_material(i)==finishes.pelt:model.set_surface_override_material(i,skin)
+			var shapes=[]
+			for b in item.boxes:
+				var span=Vector3(b[3],b[4],b[5])
+				shapes.append(AABB(Vector3(b[0],b[1],b[2])-span*.5,span))
+			herd.append({mesh=model,center=model.position,skin=skin,scale=item.size,shapes=shapes})
+			continue
 		offsets[item.title]=Vector2(0,23)
+	advance_herd(0.)
 	build_routes(["Lodge","Polaris"],LOCATIONS)
 	# A low skirt of snow-laden boughs, thinning towards the leader.
 	var needles=land.grove.branch(preload("res://textures/effects/spray0.png"))
@@ -34,3 +60,81 @@ func build(world):
 		land.grove.blade(st,UP*(3.4+11.16*f),axis,reach,reach*.96,.32,-reach*.42+f*.49,2,.94)
 	st.index()
 	fir=st.commit()
+	var grass=land.grove.branch(preload("res://textures/maps/frontier/tussock.png"))
+	grass.set_shader_parameter("wind",.18)
+	st=land.grove.surface(grass)
+	for j in 3:
+		var axis=EAST.rotated(UP,j*PI/3.)
+		for uv in land.grove.uvquad:
+			st.set_uv(uv)
+			st.set_color(Color.WHITE)
+			st.set_normal(UP)
+			st.add_vertex(axis*(uv.x-.5)*2.74+UP*(.69-.8*uv.y))
+	st.index()
+	straw=st.commit()
+	build_weather()
+
+var flakes=MeshInstance3D.new()
+var drift=ShaderMaterial.new()
+
+func build_weather():
+	var st=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	drift.shader=preload("res://shaders/spindrift.gdshader")
+	st.set_material(drift)
+	for i in 1950:
+		var seed_pos=Vector3(rng.randf(),rng.randf(),rng.randf())
+		for uv in [Vector2(-1,-1),Vector2(2,-1),Vector2(-1,2)]:
+			st.set_uv(uv)
+			st.add_vertex(seed_pos)
+	flakes.mesh=st.commit()
+	flakes.custom_aabb=AABB(Vector3.ONE*-17.,Vector3.ONE*34.)
+	flakes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(flakes)
+
+func weather(p,storm,dusk):
+	var winter=maxf(storm,maxf(.44*dusk,.24*(1.-smoothstep(64.,128.,p.distance_to(Vector3(460,80,-294))))))
+	if absf(p.x-555.)<12. and absf(p.z+660.)<4.:winter=0.
+	flakes.visible=winter>.01
+	if not flakes.visible:return
+	flakes.position=p
+	drift.set_shader_parameter("intensity",winter)
+
+# Keep the moving collision shapes in each animal's local frame.
+var herd=[]
+var herd_time=0.
+func advance_herd(dt):
+	herd_time+=dt
+	for i in herd.size():
+		var m=herd[i]
+		var angle=herd_time*.087+i*.49+2.43
+		m.mesh.rotation.y=angle
+		m.mesh.position=m.center+Vector3(sin(angle),0,cos(angle))*4.8
+		m.skin.set_shader_parameter("stride",herd_time*.4176*TAU/(1.39*m.scale)+i*1.7)
+
+func blocked(a,b):
+	if super.blocked(a,b):return true
+	if minf(a.x,b.x)>564 or maxf(a.x,b.x)<496 or minf(a.z,b.z)>508 or maxf(a.z,b.z)<462:return false
+	for m in herd:
+		var local=m.mesh.transform.inverse()
+		for shape_ in m.shapes:
+			if shape_.intersects_segment(local*a,local*b)!=null:return true
+	return false
+
+func resolve(p,hunter):
+	var q=super.resolve(p,hunter)
+	if absf(q.x-530.)>34 or absf(q.z-485.)>23:return q
+	for m in herd:
+		if m.mesh.position.distance_squared_to(q)>49:continue
+		var v=m.mesh.transform.inverse()*q
+		for shape_ in m.shapes:
+			var bounds=shape_.grow(.31)
+			if not bounds.has_point(v):continue
+			var gap=bounds.size*.5-(v-bounds.get_center()).abs()
+			# Never push into the seam between the head and shoulders.
+			var rear=v.x<bounds.get_center().x
+			var outer=(rear and shape_==m.shapes.front()) or (not rear and shape_==m.shapes.back())
+			if outer and gap.x<gap.z:v.x=bounds.position.x if rear else bounds.end.x
+			else:v.z=bounds.position.z if v.z<bounds.get_center().z else bounds.end.z
+		q=m.mesh.transform*v
+	return q

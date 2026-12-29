@@ -6,6 +6,9 @@ uniform float reach=160.;
 uniform vec3 mist : source_color;
 uniform float strength=1.35;
 uniform bool hunting=false;
+uniform bool winter=false;
+uniform vec2 conditions;
+#include "res://shaders/frontier_sky.gdshaderinc"
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 
 // The compatibility renderer stores OpenGL depth. Reconstruct camera-space
@@ -56,5 +59,12 @@ void fragment(){
  // Composite shadows under the fog so distant silhouettes cannot leak through.
  float alpha=obscured+(1.-obscured)*ao;
  ALBEDO=mix(mist,vec3(.70,.76,.81),cloud*.49)*obscured/max(.00001,alpha);
+ if(winter && hunting && obscured>0.){
+  vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*pos);
+  vec3 backdrop=winter_horizon(ray,conditions);
+  vec3 veil=mix(mist,backdrop,smoothstep(-.23,.035,h));
+  ALBEDO=veil*obscured/max(.00001,alpha);
+  if(textureLod(scene_depth,SCREEN_UV,0.).r<.000001)alpha*=1.-smoothstep(.26,.36,h);
+ }
  ALPHA=alpha;
 }
