@@ -25,6 +25,15 @@ func _process(_dt):
 		if not valley.accessible(p) or p.y<20.2:errors.append(["landing",p])
 		for d in pack:
 			if p.distance_to(d.p)<65.:errors.append("unsafe landing")
+	toggle_map(true)
+	if not overlay.tablet.visible or overlay.MAP.intersects(overlay.CONFIRM):errors.append("tablet layout")
+	if overlay.tablet.material.get_shader_parameter("atlas")!=valley.atlas or overlay.tablet.material.get_shader_parameter("relief")!=valley.relief:errors.append("tablet terrain")
+	for fraction in [Vector2(.01,.01),Vector2(.5,.5),Vector2(.99,.99)]:
+		var click=overlay.MAP.position+fraction*overlay.MAP.size
+		map_click(click)
+		if overlay.destination==null or overlay.uv(Vector3(overlay.destination.x,0,overlay.destination.y)).distance_to(click)>.01:errors.append("tablet selection")
+	toggle_map(false)
+	if overlay.tablet.visible or overlay.destination!=null:errors.append("lower tablet")
 	var esc=InputEventKey.new()
 	esc.keycode=KEY_ESCAPE
 	esc.pressed=true

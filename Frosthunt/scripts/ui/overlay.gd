@@ -1,6 +1,6 @@
 extends Control
-const MAP=Rect2(449,169,382,382)
-const CONFIRM=Rect2(850,338,152,44)
+const MAP=Rect2(353,110,500,500)
+const CONFIRM=Rect2(859,566,126,32)
 const ICONS={
 	"carbine":preload("res://textures/ui/gear/carbine.png"),
 	"barrett":preload("res://textures/ui/gear/barrett.png"),
@@ -20,12 +20,17 @@ const RED=Color("ff856d")
 const LIGHT=Color("e5eade")
 const DARK=Color("102025")
 var game
-var opened=false
+var opened=false:
+	set(value):
+		opened=value
+		if opened:show_chart()
+		else:tablet.hide()
 # Use local movement immediately, even before the server echoes the stance.
 var local_low=false
 var notice=""
 var timeout=0.
 func _ready():
+	setup_tablet()
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func txt(x,y,t,s=17,c=LIGHT):
@@ -38,61 +43,81 @@ func uv(p):
 func dot(p,col,r):
 	draw_circle(p,r+2,DARK,true,-1,true)
 	draw_circle(p,r,col,true,-1,true)
+# The bezel uses the approved artwork. The shader replaces the
+# whole display with the active reserve. Clicks and markers share MAP.
+const TABLET=preload("res://textures/ui/tablet.png")
+var tablet=Polygon2D.new()
+
+func setup_tablet():
+	var outline=PackedVector2Array([
+		Vector2(250,816),Vector2(250,474),Vector2(254,457),
+		Vector2(252,222),Vector2(246,211),Vector2(248,153),
+		Vector2(257,132),Vector2(288,104),Vector2(303,97),Vector2(396,97),
+		Vector2(416,109),Vector2(631,110),Vector2(653,103),Vector2(813,103),
+		Vector2(835,109),Vector2(1043,109),Vector2(1064,98),Vector2(1154,98),
+		Vector2(1197,140),Vector2(1202,153),Vector2(1203,211),Vector2(1194,229),
+		Vector2(1194,457),Vector2(1201,474),Vector2(1200,817),Vector2(1207,841),
+		Vector2(1206,899),Vector2(1150,952),Vector2(1058,953),Vector2(1043,945),
+		Vector2(790,945),Vector2(780,957),Vector2(683,957),Vector2(671,947),
+		Vector2(408,949),Vector2(383,958),Vector2(303,956),Vector2(249,900),
+		Vector2(245,873),Vector2(245,838)])
+	var points=PackedVector2Array()
+	for p in outline:
+		var x=284.+(p.x-303.)*712./848.
+		points.append(Vector2(x,94.+(p.y-159.)*532./731.))
+	tablet.polygon=points
+	tablet.uv=outline
+	tablet.texture=TABLET
+	tablet.show_behind_parent=true
+	tablet.antialiased=true
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/tablet.gdshader")
+	mat.set_shader_parameter("chart",Vector4(MAP.position.x,MAP.position.y,MAP.size.x,MAP.size.y))
+	tablet.material=mat
+	tablet.hide()
+	add_child(tablet)
+
+func show_chart():
+	var valley=game.valley
+	tablet.material.set_shader_parameter("atlas",valley.atlas)
+	tablet.material.set_shader_parameter("relief",valley.relief)
+	tablet.material.set_shader_parameter("island",valley.reserve==valley.ASHLANDS)
+	tablet.show()
+
 func draw_landmarks(district):
-	var font=ThemeDB.fallback_font
-	var ink=Color("141911")
-	var cream=Color("ffedbc")
-	# Keep survey dots and the hunter visible without moving their coordinates.
-	var avoid=[uv(game.pos)]
-	if game.debug_panel.flags[2]:
-		for animal in game.pack:
-			if animal.hp>0:avoid.append(uv(animal.p))
-	else:
-		for p in game.sightings.estimates.values():avoid.append(uv(p))
-		for p in game.sightings.pins.values():avoid.append(uv(p))
-	for hunter in game.players.values():avoid.append(uv(hunter.p))
-	if destination!=null:avoid.append(uv(Vector3(destination.x,0,destination.y)))
-	var placed=[]
 	for title in district.landmark_offsets():
-		var pin=uv(district.get_node(title).position).round()
-		var at=pin+district.landmark_offsets()[title]
-		var w=ceilf(font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x*.5)+6
-		var plaque=Rect2(at-Vector2(w,9),Vector2(w*2,18))
-		for scale_y in [1.,-1.,1.8,-1.8]:
-			var candidate=plaque
-			candidate.position.y=roundf(pin.y+(at.y-pin.y)*scale_y)-9
-			if not MAP.encloses(candidate.grow(3.)):continue
-			if placed.any(func(other):return candidate.grow(3.).intersects(other)):continue
-			if avoid.any(func(p):return candidate.grow(7.).has_point(p)):continue
-			plaque=candidate
-			break
-		placed.append(plaque)
-		at=plaque.get_center()
-		draw_line(pin,at,ink,3.,true)
-		draw_line(pin,at,cream,1.,true)
-		draw_rect(plaque.grow(1),ink)
-		draw_rect(plaque,Color("1e221be8"))
-		draw_rect(plaque,Color("b59a62"),false,1.)
-		centered(plaque,title,12,cream)
-		# Square survey posts mark installations. Diamonds mark field sites.
+		var pin=uv(district.get_node(title).position)
 		var facility=title.contains("Station") or title.contains("Post")
 		draw_set_transform(pin,0. if facility else PI*.25)
-		draw_rect(Rect2(-6,-6,12,12),ink)
-		draw_rect(Rect2(-5,-5,10,10),cream)
-		draw_rect(Rect2(-3,-3,6,6),ink)
+		draw_rect(Rect2(-4,-4,8,8),Color("251809"))
+		draw_rect(Rect2(-3,-3,6,6),Color("ffdf9e"),false,1.5)
 		draw_set_transform(Vector2.ZERO)
+
+func arrow(at,heading,ink):
+	draw_set_transform(at,heading)
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(11,11),Vector2(0,6),Vector2(-11,11)]),Color("171509"))
+	draw_colored_polygon(PackedVector2Array([Vector2(0,-11),Vector2(8,8),Vector2(0,4),Vector2(-8,8)]),ink)
+	draw_set_transform(Vector2.ZERO)
+
+func destination_pin(at):
+	# Keep the tip on the selection even at the northern edge.
+	draw_set_transform(at,PI if at.y<124. else 0.)
+	at=Vector2.ZERO
+	for edge in [true,false]:
+		var r=10. if edge else 8.
+		var ink=DARK if edge else Color("26dbe2")
+		draw_circle(at-Vector2(0,17),r,ink,true,-1,true)
+		draw_colored_polygon(PackedVector2Array([at-Vector2(r*.89,13),at-Vector2(0,0 if edge else 2),at+Vector2(r*.89,-13)]),ink)
+	draw_circle(at-Vector2(0,17),4.5,DARK,true,-1,true)
+	draw_set_transform(Vector2.ZERO)
 
 func _draw():
 	if not game.playing:return
 	var me=game.players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:return
 	if opened:
-		draw_rect(MAP.grow(7),Color("111a1bd7"))
-		draw_rect(MAP.grow(5),Color("35586b"))
-		draw_rect(MAP.grow(4),Color("93afae"),false,1.)
-		draw_rect(MAP.grow(2),Color("172e37"))
-		draw_texture_rect(game.valley.atlas,MAP,false,Color(.85,.91,.87))
-		draw_rect(MAP,Color("cbb67c"),false,1.5)
+		centered(Rect2(302,117,40,22),"N",19,Color("ffe8b0"))
+		arrow(Vector2(322,155),0.,Color("ffe8b0"))
 		if game.valley.district:draw_landmarks(game.valley.district)
 		if game.debug_panel.flags[2]:
 			game.debug_panel.live_map(self)
@@ -102,32 +127,28 @@ func _draw():
 		for id in game.players:
 			if id!=multiplayer.get_unique_id() and game.players[id].hp>0:dot(uv(game.players[id].p),BLUE,4.5)
 		var you=uv(game.pos)
-		var f=Vector2.UP.rotated(-game.yaw)
 		var radius=game.valley.sight*MAP.size.x/(2.*game.valley.extent)
 		draw_arc(you,radius,0.,TAU,48,Color("ffefb980"),1.,true)
-		var side=f.orthogonal()
-		var head=you+f*radius
-		draw_colored_polygon(PackedVector2Array([head+f*5,head-f*4+side*5,head-f*2,head-f*4-side*5]),GOLD)
 		for at in ([] if game.debug_panel.flags[2] else game.sightings.pins.values()):
 			var pin=uv(at)
 			draw_circle(pin,3.7,DARK,false,3.4,true)
 			draw_circle(pin,3.7,RED,false,1.9,true)
-		draw_circle(you,1.95,GOLD,true,-1,true)
+		arrow(you,-game.yaw,GOLD)
 		if crater_notice_until>game.elapsed:
-			var warning=Rect2(494,558,292,32)
+			var warning=Rect2(494,636,292,32)
 			draw_rect(warning,DARK)
 			centered(warning,"Crater closed. Select the rim.",15,GOLD)
 		if destination!=null:
 			var target=uv(Vector3(destination.x,0,destination.y))
-			draw_circle(target,radius,Color("79dce432"))
-			draw_circle(target,radius,DARK,false,3.,true)
-			draw_circle(target,radius,BLUE,false,1.6,true)
-			dot(target,BLUE,3.)
-			var hover=CONFIRM.has_point(get_local_mouse_position()) and travel_until<=0.
-			draw_rect(CONFIRM.grow(3),DARK)
-			draw_rect(CONFIRM,Color("405046") if hover else Color("202a27"))
-			draw_rect(CONFIRM,GOLD,false,1.5)
-			centered(CONFIRM,countdown() if travel_until>0. else "Confirm",17,GOLD)
+			destination_pin(target)
+		if travel_until>0.:
+			draw_rect(CONFIRM,DARK)
+			draw_rect(CONFIRM,GOLD,false,1.)
+			centered(CONFIRM,countdown(),14,GOLD)
+		elif not game.debug_panel.flags[5]:
+			var hover=CONFIRM.has_point(get_local_mouse_position())
+			var tint=Color(1,1,1,.42) if destination==null else (Color(1.3,1.3,1.3) if hover else Color.WHITE)
+			draw_texture_rect_region(TABLET,CONFIRM,Rect2(923,806,211,53),tint)
 		return
 	if inventory_until>game.elapsed:inventory()
 	if travel_until>0.:

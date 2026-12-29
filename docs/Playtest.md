@@ -35,7 +35,7 @@ Look for the egg under the lab lamp at Research Station 01. Climb to the telesco
 
 Walk through the hollow trunk at the Ancients. Watch the spray at the base of the falls. Check the continuous spray at the base from both sides of the falls. Wade behind the lower waterfall at the Hollow. Follow the east bank to the survey camp. Look for tag MB-417 among the broken eggs at the Nursery. Follow the ribs to the skull at the Boneyard. The equipment and tags are scenery.
 
-Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. The line connects each name to its exact position. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
+Press **M** to see all eight landmarks. Cream squares mark the three facilities. Diamonds mark the five other sites. Click the symbol to select that location. Normal travel still adjusts your landing for nearby raptors or blocked ground.
 
 Jump onto the open sides of the pump walkway from shallow water. Raptors can follow you up the stairs at the observation post and research station. Walls and stair treads block bites.
 
@@ -126,7 +126,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | R | Reload. Fire to interrupt the bolt-action rifle reload. |
 | M | Open or close the map |
 | N | Open or close raptor debug controls |
-| Left click on map | Select a location. Click Confirm to start the three-second countdown. |
+| Left click on map | Select a location. Click **Confirm Travel** to start the three-second countdown. |
 | Hold E | Crouch and inspect a print under the centre of the screen |
 | T | Pulse the LiDAR scanner once every 10 seconds. The lower-right dial shows time remaining. Hold to keep the display up. |
 | X | Clear the compass bearing and lower the scanner |
@@ -157,11 +157,11 @@ The shaded areas sample terrain and cover. Narrow obstacles can differ from the 
 
 ## Find a raptor
 
-Press M to open the map. North is up. The gold dot marks your position. The arrow on the 160 m ring shows your heading. Blue dots mark friends. Each solid red dot marks a search area. Look for stripped ribs at the dot. Follow the line of old prints from the remains toward the raptor’s starting position. These prints stay for the entire hunt. They do not update as the animal moves. Look for fresher tracks along the way. All hunters get the same 24 estimates. The hunt continues with the map open.
+Press **M** to raise the field tablet. North is up. The gold arrow shows your position and heading. The thin ring shows your sight range. Blue dots mark friends. Each solid red dot marks a search area. Look for stripped ribs at the dot. Follow the line of old prints from the remains toward the raptor’s starting position. These prints stay for the entire hunt. They do not update as the animal moves. Look for fresher tracks along the way. All hunters share the same estimates. The hunt continues with the map open.
 
 Look directly at a raptor to record a sighting. The limit varies from 92 m in thick mist to 128 m in clear air. Distant sightings take longer to confirm. The binoculars cannot measure a raptor beyond that range. Binoculars and scopes work too. Your sighting replaces the dot with a hollow red circle on your map only. A marker stays in place when the raptor leaves view or you open the map. Find the tracks near the marker to continue the hunt.
 
-You can walk, sprint, crouch and jump with the map open. The mouse controls the map. You cannot cross slopes steeper than 65°. The 165 m elevation limit has one exception on the Ashlands volcano. The same limits apply to spawn points. Click the map to move the blue circle. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
+You can walk, sprint, crouch and jump with the map open. The mouse controls the map. You cannot cross slopes steeper than 65°. The 165 m elevation limit has one exception on the Ashlands volcano. The same limits apply to spawn points. Click the map to move the cyan pin. Select **Confirm Travel** to start the countdown. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
 
 ## Choose an approach
 

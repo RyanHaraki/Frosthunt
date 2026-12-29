@@ -3081,7 +3081,7 @@ func _physics_process(dt):
 	glass.visible=gear==2 and not overlay.opened
 	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
-	gun.visible=u.hp>0 and gear==1 and (not weapon.scoped or aim<.69)
+	gun.visible=u.hp>0 and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
 	hud.text=""
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)
