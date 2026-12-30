@@ -174,6 +174,53 @@ def lake():
     finish()
 def cathedral():
     start('Vault','The Blue Cathedral',-550,88,-280)
+    # A glacial ridge crosses the passage. Its flanks sink into the terrain.
+    # Both end walls and the east buttress follow the actual tunnel rims.
+    def summit(x,z):
+        spine=math.exp(-((x+6+4*sin(.12*z))/15)**2-((z+8)/24)**2)
+        corner=max(0,(abs(x)-14)/10)*max(0,(abs(z)-18)/14)
+        return 17-8*corner+24*spine+2.2*sin(.21*x+.12*z)+1.3*cos(.24*z-.21*x)+.58*sin(.41*x+.37*z)
+    def crown(x,z):
+        return V((x,summit(x,z),z))
+    for x in range(-24,24,2):
+        for z in range(-32,32,2):
+            a,b,c,d=[crown(x+dx,z+dz) for dx,dz in [(0,0),(2,0),(2,2),(0,2)]]
+            face([a,b,c,d],CLIFF)
+    # Recess the outer rim into the rock skirt. Its samples follow the
+    # irregular ice cross-section rather than the two-metre crest grid.
+    for normal,width in [(X,32),(-X,32),(Z,24),(-Z,24)]:
+        tangent=Z if width==32 else X
+        for i in range(-width,width,2):
+            a,b=[normal*(56-width)+tangent*k for k in (i,i+2)]
+            a,b=crown(a.x,a.z),crown(b.x,b.z)
+            face([a,b,b-Y*2.6,a-Y*2.6],CLIFF)
+    def apron(edge,normal):
+        last=None
+        for p in edge:
+            phase=(p.x if normal.z else p.z)*.53
+            peak=crown(p.x,p.z)-Y*.55
+            row=[p]
+            for j in range(1,8):
+                t=j/8
+                q=p.lerp(peak,t)
+                ledge=sin(pi*t)*(1.3+sin(phase+t*4)+.48*cos(j*2+phase*.8))
+                row.append(q+normal*ledge*(1.-abs(p.x)/24 if normal.z else 1.-abs(p.z)/32))
+            row.append(peak)
+            if last:
+                for j in range(8):
+                    face([last[j],row[j],row[j+1],last[j+1]],ICE if j==0 else CLIFF)
+            last=row
+    for side in signs:
+        # Ground-level portals open into three protected approaches.
+        for x in range(-23,24,2):
+            if abs(x)>10:solid((x,14,side*32),(2,32,2))
+        solid((0,16,side*32),(20,9,2))
+    solid((-24,16,0),(2,36,64))
+    for side in signs:solid((24,16,side*19),(2,36,26))
+    solid((24,16,0),(2,11,12))
+    solid((0,18,0),(46,2,62))
+    apron([V((-24,-2,z)) for z in range(-32,33)],-X)
+    west={}
     # Meltwater scallops, an off-centre skylight and an eastern branch.
     for side in signs:
         prev=None
@@ -188,6 +235,10 @@ def cathedral():
                 gap=3.55*math.exp(-((z-4)/4)**2)
                 x=side*((width*r-2.1*sin(2*a))*cos(a)+gap*sin(a))+1.73*sin(a)*cos(z*.22)
                 row.append(V((x,height*r*sin(a)-.45,z)))
+            if abs(z)==32:
+                foot=[V((side*x,-1,z)) for x in range(24,math.ceil(abs(row[0].x)),-1)]
+                if side<0:west[z]=foot+row
+                else:apron(west[z]+row[::-1]+foot[::-1],Z*(1 if z>0 else -1))
             if prev:
                 open_side=side==1 and -5<z<=5
                 for j in range(20):
@@ -203,7 +254,7 @@ def cathedral():
             if rand(0,1)<.45:
                 a=row[rng.randint(9,17)]
                 rod(a+Y,a-Y*rand(.5,3.4),rand(.092,.47),ICE,7,.012)
-    for i in range(16):
+    for i in range(17):
         x=i+8
         row=[V((x,10.8*sin(j*pi/18)-.23,(5.65+.23*cos(.72*x))*cos(j*pi/18))) for j in range(19)]
         if i:
@@ -217,6 +268,7 @@ def cathedral():
                 last=rim
         prev=row
         for side in signs:solid((x,2,side*5.78),(1.04,5,1.6))
+    apron([V((24,-1,z)) for z in range(32,5,-1)]+row+[V((24,-1,z)) for z in range(-6,-33,-1)],X)
     # A freestanding ice arch divides the two routes through the main gallery.
     for i in range(33):
         t=i/32
@@ -304,7 +356,7 @@ def mammoth(x,z,k,heading=1,buried=False):
 
 def rest():
     start('Rest',"Mammoth's Rest",-605,58,166)
-    # One tilted, scalloped surface wraps the carcass, open on the trench side.
+    # Return the ice over the brow and bury both ends in the moraine.
     mammoth(-1,-2.89,1.74,buried=True)
     for i in range(73):
         x=-18+i*.5
@@ -315,14 +367,18 @@ def rest():
             t=j/23
             z=toe-4*t+.39*sin(1.51*x+8*t)+.51*cos(x*.77-13*t)
             row.append(V((x,ridge*t-.35,z)))
+        brow=row[-1]
+        for j in range(1,7):
+            t=j/6
+            row.append(brow+V((0,1.1*sin(t*pi)-3*t,-6*t)))
         if i:
-            for j in range(23):face([prev[j],row[j],row[j+1],prev[j+1]],ICE)
+            for j in range(len(row)-1):face([prev[j],row[j],row[j+1],prev[j+1]],ICE)
         prev=row
         solid((x,3,toe-2.56),(.53,10,5.6))
         if i%3==0:
-            lump(row[-1],(1.64,.54,1.26),SNOW)
+            lump(brow,(1.64,.54,1.26),SNOW)
             for j in range(4):
-                a=row[-1]+V((rand(-.71,.71),0,rand(.43,.77)))
+                a=brow+V((rand(-.71,.71),0,rand(.43,.77)))
                 rod(a,a-Y*rand(.5,3.1),rand(.085,.16),ICE,6,.01)
     # Thin ablation crust in front of the hide. The ivory stays exposed.
     for i in range(40):

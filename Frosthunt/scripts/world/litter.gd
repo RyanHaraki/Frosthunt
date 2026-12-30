@@ -9,6 +9,7 @@ var land
 var center=Vector2i(9999,9999)
 var batches=[]
 var cells={}
+var reserve=-1
 var rng=RandomNumberGenerator.new()
 func setup(valley):
 	land=valley
@@ -60,13 +61,21 @@ func append(st,mesh,basis,p,color):
 		st.set_color(color.lightened(.16) if v.y>mesh.get_aabb().size.y*.47 else color)
 		st.add_vertex(p+basis*v)
 func key(p):return Vector2i(floori(p.x/CELL),floori(p.z/CELL))
+func reset_map():
+	reserve=land.reserve
+	cells.clear()
+	center=Vector2i(9999,9999)
+
 func item(k):
+	if reserve!=land.reserve:reset_map()
 	if cells.has(k):return cells[k]
 	if cells.size()>1500:cells.clear()
 	cells[k]=null
 	rng.seed=hash(k)^0x2b35a91
 	if rng.randf()>.22:return null
 	var p=land.ground(k.x*CELL+rng.randf_range(.65,CELL-.65),k.y*CELL+rng.randf_range(.65,CELL-.65))
+	# The winter map stores the ice mask in the shore channel.
+	if land.reserve==land.FRONTIER and land.moisture(p.x,p.z)>.04:return null
 	if p.y<20.09 or not land.accessible(p) or land.walk(p).distance_to(p)>.04:return null
 	var g=land.gradient(p)
 	var normal=Vector3(-g.x,1.,-g.y).normalized()
@@ -76,6 +85,7 @@ func item(k):
 	cells[k]=thing
 	return thing
 func refresh(p):
+	if reserve!=land.reserve:reset_map()
 	var q=key(p)
 	if center==q:return
 	center=q

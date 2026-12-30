@@ -795,6 +795,10 @@ func accessible(p:Vector3)->bool:
 func can_land(p:Vector3)->bool:
 	if not accessible(p):return false
 	if reserve!=FRONTIER:return true
+	# The heightfield inside the mountain is only exposed in the three passages.
+	var vault=(Vector2(p.x,p.z)-Vector2(-550,-280))
+	if absf(vault.x)<25. and absf(vault.y)<33.:
+		if absf(vault.x)>8. and (vault.x<0. or absf(vault.y)>4.):return false
 	if walk(p,true).distance_to(p)>.03:return false
 	if district.blocked(p+Vector3.UP*.12,p+Vector3.UP*1.81):return false
 	for dir in [Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT,Vector3.BACK]:

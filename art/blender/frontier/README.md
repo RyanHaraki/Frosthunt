@@ -22,3 +22,5 @@ The mountain panorama belongs to the sky and lake reflection. Keep the fog indep
 Keep the mammoth coat on the continuous hide mesh. The material samples the coat before the gait animation. The lodge uses two Godot particle emitters for the hearth. Keep the emitter origin aligned with the rotated log bed when editing the lodge. The camera at the dig faces north. The excavator at Station Polaris parks with its bucket down.
 
 Frontier travel checks foot clearance and headroom. It also tests a short walk in both directions along at least one axis. Use the same movement rules for travel and walking when editing cliffs and decks.
+
+Keep the north, south and east entrances of the Blue Cathedral open. The Blender crest overlaps the slopes in `art/maps/frontier.py`. Rebuild both assets after changing the ridge. Check all three approaches and the rear slope at Mammoth’s Rest. The ice mask excludes loose twigs and stones from Mirror Lake.

@@ -11,6 +11,13 @@ func _process(_dt):
 		if shader.get_shader_parameter("relief")!=valley.relief or shader.get_shader_parameter("span")!=valley.extent*2.:
 			issues.append("winter terrain alignment")
 	if mist.material_override.get_shader_parameter("reach")!=valley.sight:issues.append("fog distance")
+	var lake=debris.key(Vector3(0,34,335))
+	var ice_debris=0
+	for dx in range(-18,19):
+		for dz in range(-18,19):
+			var piece=debris.item(lake+Vector2i(dx,dz))
+			if piece!=null and valley.moisture(piece.at.x,piece.at.z)>.1:ice_debris+=1
+	if ice_debris>0:issues.append(["Mirror Lake debris",ice_debris])
 	if sites.landmark_offsets().size()!=8 or pack.size()!=14 or valley.paired:issues.append("reserve")
 	for title in sites.landmark_offsets():
 		var node=sites.get_node(title)
@@ -21,10 +28,20 @@ func _process(_dt):
 		var chosen=landing(point,0.)
 		if not valley.can_land(chosen) or chosen.distance_to(valley.ground(point.x,point.z))>55.:issues.append(["cliff",point,chosen])
 	if valley.can_land(Vector3(460,60,-315)):issues.append("inside falls")
+	# The exposed ice at Mammoth's Rest must have a walkable hillside behind it.
+	var hillside=valley.ground(-605,150)
+	if hillside.y<=71.:issues.append(["missing hillside",hillside])
+	var slope=valley.ground(-605,139)
+	var arrival=landing(slope,0.)
+	if not valley.can_land(arrival) or arrival.distance_to(slope)>10.:issues.append(["hillside travel",arrival])
+	if valley.ground(-572,-280).y<101.:issues.append("missing vault west slope")
+	if valley.can_land(valley.ground(-531,-269)):issues.append("inside east buttress")
+	if not sites.blocked(Vector3(-550,90,-280),Vector3(-550,135,-280)):issues.append("missing mountain roof")
 	for emitter in ["Flames","Sparks"]:
 		if not sites.get_node(emitter).emitting:issues.append(emitter)
 	# Traverse both directions. Short steps expose gaps hidden by long strides.
 	for route in [[0,197,0,186,36.046],[-550,-245,-550,-315,88.],[555,-648,555,-661,133.],
+			[-605,120,-605,150,hillside.y],[-605,180,-605,171,58.],
 			[-550,-280,-528,-280,88.],[438,-294,482,-294,80.],[0,234,0,422,34.],[-140,-650,-140,-660,120.]]:
 		var a=valley.ground(route[0],route[1])
 		var b=Vector3(route[2],route[4],route[3])
