@@ -2173,7 +2173,8 @@ func ground_noise(id,where,kind,level,radius):
 		delayed(sounds[1],where,own,gain-7.,1.92,.129,radius)
 
 const CLOSE_SPRINT=15.
-const UPRIGHT_STEP_VOLUME=.75
+const WALK_VOLUME=.75
+const RUN_VOLUME=.5625
 const FOOT_GAIN=.84
 const STEP_NOISE=[4.,18.,39.]
 # A 60 degree central sector. Peripheral movement can still draw a turn
@@ -3046,8 +3047,8 @@ func _physics_process(dt):
 		var old=step
 		if not jumping.has("rise"):step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
 		if floor(old/PI)!=floor(step/PI):
-			var step_db=-20. if low else (-7. if run else -11.)+linear_to_db(UPRIGHT_STEP_VOLUME)
-			play_clip("foot",pos,true,step_db,randf_range(1.04,1.24),low)
+			var step_db=-7.+linear_to_db(RUN_VOLUME) if run else -11.+linear_to_db(WALK_VOLUME)
+			play_clip("foot",pos,true,-20. if low else step_db,randf_range(1.04,1.24),low)
 	if multiplayer.is_server():
 		var from_p=u.p
 		u.p=pos
