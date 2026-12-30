@@ -5,6 +5,24 @@ func _process(_dt):
 	checked_frontier=true
 	var issues=[]
 	var sites=valley.district
+	# Both grass passes must sample the active heightfield, including after map changes.
+	for mesh in [sites.straw,valley.thicket]:
+		var mat=mesh.surface_get_material(0)
+		if mat.get_shader_parameter("relief")!=valley.relief or mat.get_shader_parameter("cell_size")!=valley.CELL:
+			issues.append("grass terrain binding")
+		var short=mesh==sites.straw
+		if short and not mat.get_shader_parameter("grounded"):issues.append("flat tussock")
+		if not short and mat.get_shader_parameter("root_depth")<.3:issues.append("reed roots")
+		var arrays=mesh.surface_get_arrays(0)
+		var uv=arrays[Mesh.ARRAY_TEX_UV]
+		var indices=arrays[Mesh.ARRAY_INDEX]
+		for i in range(0,indices.size(),3):
+			var a=uv[indices[i]].x
+			var b=uv[indices[i+1]].x
+			var c=uv[indices[i+2]].x
+			if maxf(a,maxf(b,c))-minf(a,minf(b,c))>(.251 if short else .501):
+				issues.append("grass spans too much terrain")
+				break
 	mist.update(valley)
 	var ridges=sites.get_node("DistantRidges")
 	for shader in [ridges.material_override,mist.material_override]:

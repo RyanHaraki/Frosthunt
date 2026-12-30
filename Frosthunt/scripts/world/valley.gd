@@ -278,15 +278,17 @@ func setup():
 	jungle_noise.fractal_octaves=3
 	broadleaf=fern_mesh()
 	reeds.shader=preload("res://shaders/thicket.gdshader")
+	reeds.set_shader_parameter("root_depth",.38)
 	reeds.set_shader_parameter("leaf",preload("res://textures/foliage/reed.png"))
 	var st=grove.surface(reeds)
+	var strips=grove.strip_uvs(2)
 	# Layered fans with staggered tips and a dark, buried base.
 	for i in 7:
 		var axis=Vector3.FORWARD.rotated(Vector3.UP,i*2.4)
 		var side=axis.cross(Vector3.UP)
 		var base=axis*sqrt(i*.35)
 		var height=2.59-.095*i+.23*sin(i*5.)
-		for uv in grove.uvquad:
+		for uv in strips:
 			var t=1.-uv.y
 			st.set_normal((axis+Vector3.UP*.8).normalized())
 			st.set_color(Color(.38,.39,.29).lerp(Color(.89,.98,.79),t))
@@ -444,6 +446,8 @@ func upload_relief():
 	var image=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,heights.to_byte_array())
 	relief=ImageTexture.create_from_image(image)
 	earth.set_shader_parameter("relief",relief)
+	reeds.set_shader_parameter("relief",relief)
+	reeds.set_shader_parameter("cell_size",CELL)
 
 func build_grid():
 	var count=roundi(TILE/CELL)
@@ -587,6 +591,11 @@ func make_tile(q):
 		if reserve==FRONTIER and i==7:
 			var swaths={}
 			for tr in sets[i]:
+				# Thin ornamental tufts on bare rock. Keep the cover layout unchanged.
+				var grade=gradient(tr.origin).length()
+				if grade>.8:continue
+				var width=1.-.56*smoothstep(.2,.8,grade)
+				tr.basis=tr.basis.scaled(Vector3(width,1.,width))
 				var cell=Vector2i(floori(tr.origin.x/25.),floori(tr.origin.z/25.))
 				if not swaths.has(cell):swaths[cell]=[]
 				swaths[cell].append(tr)

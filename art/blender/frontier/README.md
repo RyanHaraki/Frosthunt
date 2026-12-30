@@ -34,3 +34,5 @@ Frozen Frontier uses the existing host simulation and eight-value wildlife snaps
 The game plays short mono effects generated with Sound. The hare uses soft bounds in snow. The fox, raven and saiga have distinct calls. Each client draws up to 192 local snow impressions for 35 seconds. These marks do not enter the scanner history or network stream.
 
 Run `tests/run.py` to check spawns, the three-metre startle distance, shot reactions, snapshots, sound selection, impacts, ragdoll creation and tracks. Inspect feet at rest and while feeding from both sides.
+
+The short steppe grass and tall cover use the same terrain triangles as the tracks. Keep the roots below the ground across the full width of each strip. Check from downhill at standing and crouching height. Only reduce ornamental grass on steep rock. The tall cover must match the concealment checks.

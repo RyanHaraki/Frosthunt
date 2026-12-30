@@ -1,7 +1,9 @@
 shader_type spatial;
 render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
+#include "res://shaders/terrain_height.gdshaderinc"
 uniform bool frozen;
+uniform float root_depth=0.;
 uniform vec4 wake[6];
 uniform sampler2D imprint : filter_linear, repeat_disable;
 uniform vec2 trail_center;
@@ -10,6 +12,8 @@ void vertex(){
  vec3 root=MODEL_MATRIX[3].xyz;
  vec3 world=VERTEX;
  float tip=1.-UV.y;
+ // The centre slope can miss a ridge under the outer fans.
+ if(root_depth>0. && tip<.01) world.y=height_at(world.xz)-root_depth*MODEL_MATRIX[1].y;
  float phase=world.x*.48+world.z*.23+TIME*1.73;
  world.xz+=vec2(.08,.036)*sin(phase)*tip;
  distance_m=length(CAMERA_POSITION_WORLD-root);

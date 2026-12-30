@@ -1,11 +1,18 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
+#include "res://shaders/terrain_height.gdshaderinc"
+uniform bool grounded;
 uniform bool straw;
 uniform bool frost;
 uniform float wind=0.07;
 void vertex(){
  vec3 p=MODEL_MATRIX[3].xyz;
+ // Sample before wind so the tips sway without moving the roots.
+ if(grounded){
+  vec2 foot=(MODEL_MATRIX*vec4(VERTEX,1.)).xz;
+  VERTEX.y+=(height_at(foot)-p.y)/MODEL_MATRIX[1].y;
+ }
  float f=TIME*1.48+p.z*.41+p.x*.23;
  VERTEX.x+=wind*(sin(f)+.37*sin(f*2.15+VERTEX.z))*pow(1.-UV.y,2.);
 }

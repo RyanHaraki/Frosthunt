@@ -62,10 +62,14 @@ func build(world):
 	fir=st.commit()
 	var grass=land.grove.branch(preload("res://textures/maps/frontier/tussock.png"))
 	grass.set_shader_parameter("wind",.18)
+	grass.set_shader_parameter("grounded",true)
+	grass.set_shader_parameter("relief",land.relief)
+	grass.set_shader_parameter("cell_size",land.CELL)
+	var strips=land.grove.strip_uvs(4)
 	st=land.grove.surface(grass)
 	for j in 3:
 		var axis=EAST.rotated(UP,j*PI/3.)
-		for uv in land.grove.uvquad:
+		for uv in strips:
 			st.set_uv(uv)
 			st.set_color(Color.WHITE)
 			st.set_normal(UP)

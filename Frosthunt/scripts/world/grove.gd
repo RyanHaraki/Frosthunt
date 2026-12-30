@@ -4,6 +4,12 @@ var rng=RandomNumberGenerator.new()
 var meshes=[]
 var range_end=[]
 var uvquad=[Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(0,1),Vector2(1,0),Vector2(1,1)]
+# Keep one continuous texture across strips that can follow separate terrain triangles.
+func strip_uvs(count):
+	var result=PackedVector2Array()
+	for i in count:
+		for uv in uvquad:result.append(Vector2((i+uv.x)/count,uv.y))
+	return result
 func register(m,d=0):
 	meshes.append(m)
 	range_end.append(d)
