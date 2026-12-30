@@ -139,13 +139,25 @@ void fragment(){
   float dust=smoothstep(.56,.72,k.r+.16*(n.g-.51));
   sheet=mix(sheet,drift,dust);
   EMISSION=glaze*(1.-dust)*(.07+.26*sheen)*alpine_view(reflection);
-  float vault=1.-smoothstep(20.,31.,max(abs(p.y+280.),abs(p.x+550.)*1.8));
-  ground=mix(ground,bedrock*.6+detail*.22,vault);
-  float stream=vault*(1.-smoothstep(1.2,2.3,abs(p.x+550.+sin(p.y*.24)*2.5+k.r)));
-  ground=mix(ground,vec3(.024,.123,.19)*(.63+1.5*n.g),stream);
-  EMISSION+=stream*vec3(.013,.087,.13)*(.54+k.r);
+  // Project the glacier onto the floor in XZ. Cliff UVs collapse at constant height.
+  vec2 cave=p+vec2(550.,280.);
+  float gallery=max(abs(cave.y)-26.,abs(cave.x)-10.);
+  float branch=max(abs(cave.x-12.)-10.,abs(cave.y)-4.);
+  float vault=1.-smoothstep(0.,7.,min(gallery,branch)+2.*(k.g-.5));
+  float stream=0.;
+  if(vault>0.){
+   vec3 frost=textureLod(field,p*.073+.09*k.rb,1.).rgb;
+   float crust=textureLod(field,vec2(p.x-p.y,p.x+p.y)*.085+.13*frost.gb,1.).g;
+   vec3 floor_ice=mix(vec3(.073,.155,.19),vec3(.23,.34,.38),floor(7.*smoothstep(.16,.84,.57*frost.g+.43*crust))/7.);
+   floor_ice+=vec3(.065,.087,.095)*(1.-smoothstep(.0,.025,abs(crust-.48)))*frost.r+vein*vec3(.12,.16,.17)*k.b;
+   float bank=abs(cave.x+sin(p.y*.24)*2.5+k.r+.85*(crust-.5));
+   stream=vault*(1.-smoothstep(.6,2.6,bank));
+   ground=mix(ground,floor_ice,vault);
+   ground=mix(ground,floor_ice*.38+vec3(.01,.044,.078),stream);
+   EMISSION+=stream*vec3(.009,.047,.069)*(.54+k.r);
+  }
   ALBEDO=mix(ground*(.76+.42*k.r),sheet,glaze);
-  ROUGHNESS=mix(.88,.29,max(stream,glaze));
+  ROUGHNESS=mix(.88,.29,max(.42*stream,glaze));
   SPECULAR=.29+.22*glaze;
  }
  if(w.y<20. && length(w-CAMERA_POSITION_WORLD)<45.){
