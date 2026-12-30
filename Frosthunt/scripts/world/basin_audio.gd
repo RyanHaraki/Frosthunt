@@ -77,8 +77,8 @@ func locate(p,land):
 		cave=coverage(p,AABB(Vector3(-561,87,-310),Vector3(22,17,60)))
 		var frost=maxf(land.moisture(p.x,p.z),cave)
 		frost=maxf(frost,1.-smoothstep(14.,48.,pt.distance_to(Vector2(-605,166))))
-		var exposure=.11+.18*smoothstep(42.,136.,p.y)
-		targets={gust=exposure*(1.-.86*maxf(cave,maxf(inside,shelter))),ice=.18*frost,cave=.31*cave,metal=.48*inside}
+		var exposure=.10+.055*smoothstep(42.,136.,p.y)
+		targets={gust=exposure*(1.-.86*maxf(cave,maxf(inside,shelter))),ice=.11*frost,cave=.19*cave,metal=.22*inside}
 		return
 	if volcanic:
 		var pt=Vector2(p.x,p.z)

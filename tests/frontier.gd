@@ -79,9 +79,15 @@ func _process(_dt):
 	if not sites.blocked(Vector3(0,37,187),Vector3(7,37,187)):issues.append("lodge wall")
 	if not sites.blocked(Vector3(555,132,-660),Vector3(555,134,-660)):issues.append("station deck")
 	if sites.pursuit_path(Vector3(555,131,-649),Vector3(555,133,-660)).is_empty():issues.append("station route")
-	for region in [["ice",0,320],["cave",-550,-280],["metal",555,-660],["gust",-140,-655]]:
+	for region in [["ice",0,320,.12],["cave",-550,-280,.20],["metal",555,-660,.23],["gust",-140,-655,.16]]:
 		basin_audio.locate(valley.ground(region[1],region[2])+UP, valley)
-		if basin_audio.targets[region[0]]<.1:issues.append(region)
+		var level=basin_audio.targets[region[0]]
+		if level<.1 or level>region[3]:issues.append([region,level])
+	basin_audio.locate(Vector3(0,37,187),valley)
+	if basin_audio.targets.gust>.02:issues.append("lodge wind")
+	for layer in ["gust","ice"]:
+		var stream=basin_audio.loops[layer].stream
+		if stream.get_length()<30. or stream.loop_mode!=AudioStreamWAV.LOOP_FORWARD:issues.append(["winter loop",layer])
 	if sites.herd.size()!=4:issues.append("herd size")
 	for m in sites.herd:
 		var initial=m.mesh.position

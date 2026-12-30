@@ -36,3 +36,5 @@ The game plays short mono effects generated with Sound. The hare uses soft bound
 Run `tests/run.py` to check spawns, the three-metre startle distance, shot reactions, snapshots, sound selection, impacts, ragdoll creation and tracks. Inspect feet at rest and while feeding from both sides.
 
 The short steppe grass and tall cover use the same terrain triangles as the tracks. Keep the roots below the ground across the full width of each strip. Check from downhill at standing and crouching height. Only reduce ornamental grass on steep rock. The tall cover must match the concealment checks.
+
+The wind source in `art/audio/winter_breeze.wav` is a mono downmix of an original Sound generation. Run `python3 art/audio/frontier.py` with NumPy and SciPy to rebuild the two winter loops. Preserve their RMS levels on import. The 32-second wind loop and 41-second ice loop run independently. Check the ridge, Mirror Lake, Blue Cathedral, Station Polaris and the lodge after changing the mix.
