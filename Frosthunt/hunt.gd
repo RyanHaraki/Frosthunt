@@ -1,6 +1,6 @@
 extends Node3D
 var practice
-const R=preload("res://models/raptor/raptor.glb")
+const R=preload("res://models/raptor/cinder/model.glb")
 const PORT=28462
 const UP=Vector3.UP
 const PROJECTILE_RANGE=200.
@@ -525,6 +525,7 @@ func update_bodies(dt):
 			nearest=body
 			near=dist
 func fold_jaw(r):
+	r.get_node("Cinder").sync()
 	var jaw=r.get_node("Jaw")
 	var skull=r.get_node("Skull")
 	var fold=r.get_node("Fold")
@@ -550,12 +551,11 @@ func die(d,owner,cause):
 	fallen.rpc(d.id,r.transform,pose,vel,fall_serial,d.wounds,cause,180.)
 @rpc("authority","call_local","reliable")
 func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
-	var r=R.instantiate()
-	add_child(r)
-	cheek(r)
-	coat(r,index)
+	var r=raptor(self)
 	r.transform=at
-	for n in r.get_children():n.transform=pose[str(n.name)]
+	for n in r.get_children():
+		if pose.has(str(n.name)):n.transform=pose[str(n.name)]
+	fold_jaw(r)
 	var rag=preload("res://scripts/raptors/fall.gd").new()
 	add_child(rag)
 	if vel!=null:
@@ -757,22 +757,15 @@ func cheek(r):
 	fold.name="Fold"
 	fold.mesh=mesh
 	r.add_child(fold)
-# A fixed coat per den. Use the same colour for each peer and the carcass.
-var coats={}
-func coat(r,index):
-	var a=dens[index]
-	var zone=valley.zone(a.x,a.y)
-	var habitat=3 if zone.b>.38 else (2 if zone.g>.44 else (1 if zone.r>.38 else 0))
-	for piece in r.get_children():
-		if not piece is MeshInstance3D:continue
-		for j in piece.mesh.get_surface_count():
-			var skin=piece.mesh.surface_get_material(j)
-			if not skin is StandardMaterial3D or skin.resource_name!="hide":continue
-			if not coats.has(habitat):
-				var m=skin.duplicate()
-				m.albedo_color=[Color(.91,.99,.88),Color(.65,.86,.71),Color(1.15,.99,.84),Color(.94,1.12,1.31)][habitat]
-				coats[habitat]=m
-			piece.set_surface_override_material(j,coats[habitat])
+func raptor(parent:Node3D,live=false):
+	var r=R.instantiate()
+	parent.add_child(r)
+	cheek(r)
+	var rig=preload("res://scripts/raptors/cinder.gd").new()
+	rig.attach(r,valley.reserve)
+	if not live:rig.set_dead()
+	return r
+
 var territories=preload("res://scripts/raptors/territories.gd").new()
 func spawn_pack():
 	# The lobby and range need models but no live feeding sites.
@@ -780,24 +773,7 @@ func spawn_pack():
 	territories.feeding.resize(24)
 	territories.feeding.fill(Vector3.ZERO)
 	for i in 24:
-		var r=R.instantiate()
-		add_child(r)
-		models.append(r)
-		cheek(r)
-		if i==0:
-			for piece in r.get_children():
-				if not piece is MeshInstance3D:continue
-				for surface_id in piece.mesh.get_surface_count():
-					var skin=piece.mesh.surface_get_material(surface_id)
-					if not skin is StandardMaterial3D:continue
-					if skin.resource_name=="hide":
-						skin.normal_enabled=true
-						skin.normal_texture=preload("res://textures/terrain/relief.png")
-						skin.normal_scale=.64
-						skin.albedo_color=Color(1.08,1.08,1.08)
-						skin.roughness=.78
-					if skin.resource_name=="iris":skin.albedo_color=Color("ba792a")
-		coat(r,i)
+		models.append(raptor(self,true))
 		pack.append(beast(i))
 # Six hunting pairs share feeding grounds. Other raptors roam independently.
 var dens=PackedVector2Array()
@@ -875,7 +851,7 @@ func set_reserve(index,anchors):
 	surface.set_shader_parameter("cell_size",valley.CELL)
 	territories.setup(valley,dens)
 	for i in pack.size():
-		coat(models[i],i)
+		models[i].get_node("Cinder").apply_coat(valley.reserve)
 		pack[i]=beast(i)
 
 func beast(i):
@@ -2840,8 +2816,9 @@ func animate(dt):
 		var tilt=clamp((valley.floor_at(d.p+slope).y-valley.floor_at(d.p-slope).y)*.31,-.25,.25)
 		var bank=clamp(angle_difference(r.rotation.y,d.a)*1.87,-.23,.23) if d.speed>6 else 0.
 		var base=d.p
-		if not multiplayer.is_server() and r.position.distance_to(d.p)<3.:
-			var smooth=r.position.lerp(d.p,minf(1.,dt*27.))
+		var prior=r.get_meta("gait_base",r.position)
+		if not multiplayer.is_server() and prior.distance_to(d.p)<3.:
+			var smooth=prior.lerp(d.p,minf(1.,dt*27.))
 			base=Vector3(smooth.x,d.p.y,smooth.z)
 		d.flinch_time=maxf(0.,d.flinch_time-dt)
 		if d.flinch_time>0.:
@@ -2851,7 +2828,7 @@ func animate(dt):
 			bank-=local.x*reflex
 			tilt+=local.z*reflex
 		d.sneak=move_toward(d.sneak,1. if d.hunt.mode=="stalk" else 0.,dt*3.)
-		gait.pose(d,r,base,tilt,lerpf(r.rotation.z,bank,minf(1.,dt*11.)),valley,elapsed)
+		gait.pose(d,r,base,tilt,lerpf(r.get_meta("gait_bank",r.rotation.z),bank,minf(1.,dt*11.)),valley,elapsed)
 		if playing and (d.speed>.45 or d.cool>.71) and int(d.phase/PI)!=r.get_meta("stride",0):
 			var contact=int(d.phase/PI)
 			r.set_meta("stride",contact)

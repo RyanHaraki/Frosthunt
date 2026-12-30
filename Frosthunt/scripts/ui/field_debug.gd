@@ -211,12 +211,11 @@ func xray(d,dist):
 	var px=game.cam.unproject_position(point)
 	if not Rect2(-140,-140,1560,1000).has_point(px) and dist>12.:return
 	if not silhouettes.has(d.id):
-		var copy=game.R.instantiate()
-		for part in copy.get_children():
+		var copy=game.raptor(viewport)
+		for part in copy.find_children("*","MeshInstance3D",true,false):
 			if part is MeshInstance3D:
 				part.material_override=pink
 				part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		viewport.add_child(copy)
 		silhouettes[d.id]=copy
 	var shape=silhouettes[d.id]
 	shape.show()
@@ -224,6 +223,7 @@ func xray(d,dist):
 	if original.visible:
 		shape.transform=original.transform
 		for part in shape.get_children():part.transform=original.get_node(NodePath(part.name)).transform
+		game.fold_jaw(shape)
 	else:
 		shape.position=d.p
 		shape.rotation=Vector3(0.,d.a,0.)

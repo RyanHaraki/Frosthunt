@@ -26,6 +26,8 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 
 Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
+Cinder has a different coat in each reserve. Look for tawny stripes in Frostpine Valley, moss green in Blackwater Basin, rust red in the Ashlands and blue-gray in the Frozen Frontier. The shooting range uses the Frostpine coat.
+
 | Reserve | Inspiration | Route to try |
 |---|---|---|
 | Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |

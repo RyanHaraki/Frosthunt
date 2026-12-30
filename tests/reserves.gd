@@ -5,6 +5,23 @@ func _process(_dt):
 	checked_reserve=true
 	var errors=[]
 	if valley.reserve!=launch_reserve() or valley.atlas==null:errors.append("map")
+	var expected={0:"0",4:"4",5:"model_cinder",6:"6"}[valley.reserve]
+	var atlas=load("res://models/raptor/cinder/"+expected+".png")
+	for i in pack.size():
+		var rig=models[i].get_node("Cinder")
+		if rig.coat.get_shader_parameter("atlas")!=atlas:errors.append(["coat",i])
+		if rig.face.transform!=models[i].get_node("Skull").transform:errors.append(["face",i])
+		if rig.get_node("Body").mesh!=models[0].get_node("Cinder/Body").mesh:errors.append("unshared body")
+	var live=models[0].get_node("Cinder")
+	live.blink_time=.08
+	live._process(0.)
+	if live.eyes.get_shader_parameter("closed")<.99:errors.append("blink")
+	live._process(.2)
+	if live.eyes.get_shader_parameter("closed")!=0.:errors.append("reopen")
+	var dead=raptor(self)
+	var corpse=dead.get_node("Cinder")
+	if corpse.is_processing() or corpse.coat.get_shader_parameter("atlas")!=atlas:errors.append("dead raptor")
+	dead.free()
 	# Old bones and fresh remains each share one textured surface.
 	for fresh in [false,true]:
 		var remains=territories.ribs(fresh)

@@ -73,20 +73,20 @@ func ball(pos,radius,tint):
 func rebuild():
 	for child in stage.get_children():child.queue_free()
 	var w=wounds[selected]
-	var specimen=game.R.instantiate()
-	stage.add_child(specimen)
+	var specimen=game.raptor(stage)
 	for n in specimen.get_children():
 		if not w.pose.has(str(n.name)):continue
 		n.transform=w.pose[str(n.name)]
-		if ghost:
-			var skin=StandardMaterial3D.new()
-			skin.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-			skin.albedo_color=Color(.68,.81,.74,.246)
-			skin.rim_enabled=true
-			skin.rim=.97
-			skin.rim_tint=.35
-			n.material_override=skin
+	game.fold_jaw(specimen)
 	if ghost:
+		var skin=StandardMaterial3D.new()
+		skin.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		skin.albedo_color=Color(.68,.81,.74,.246)
+		skin.rim_enabled=true
+		skin.rim=.97
+		skin.rim_tint=.35
+		for mesh in specimen.find_children("*","MeshInstance3D",true,false):
+			mesh.material_override=skin
 		for part in game.anatomy.ORGANS:
 			var t=w.pose[part[1]]
 			var organ=ball(t*part[2],part[3],Color(part[4]))

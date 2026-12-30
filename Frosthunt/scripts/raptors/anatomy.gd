@@ -3,15 +3,16 @@ extends RefCounted
 const ORGANS=[
  ["Brain","Skull",Vector3(0,.093,-.125),Vector3(.095,.082,.122),"e6b484",100,0.],
  ["Heart","Core",Vector3(0,-.14,-.78),Vector3(.128,.141,.145),"eb5146",18,24.],
- ["Left lung","Core",Vector3(-.135,.105,-.57),Vector3(.122,.175,.32),"db8d8a",14,4.5],
- ["Right lung","Core",Vector3(.135,.105,-.57),Vector3(.122,.175,.32),"db8d8a",14,4.5],
+ ["Left lung","Core",Vector3(-.155,.105,-.57),Vector3(.142,.175,.32),"db8d8a",14,4.5],
+ ["Right lung","Core",Vector3(.155,.105,-.57),Vector3(.142,.175,.32),"db8d8a",14,4.5],
  ["Liver","Core",Vector3(0,-.116,-.397),Vector3(.226,.145,.201),"b36443",11,6.],
  ["Spine","Core",Vector3(0,.296,-.346),Vector3(.054,.05,.575),"dfce99",34,1.1],
  ["Gut","Core",Vector3(0,-.052,-.044),Vector3(.202,.176,.173),"ae9176",5,1.3]]
 var trees={}
 func prepare(model):
 	for part in model.get_children():
-		if not part is MeshInstance3D or part.name=="Fold":continue
+		# Hidden rigid parts remain the hit proxies for the skinned body and face.
+		if not part is MeshInstance3D or part.name in ["Fold","Face"]:continue
 		var tree=TriangleMesh.new()
 		tree.create_from_faces(part.mesh.get_faces())
 		trees[str(part.name)]=tree
