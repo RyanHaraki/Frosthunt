@@ -73,6 +73,21 @@ func build(world):
 	st.index()
 	straw=st.commit()
 	build_weather()
+	var ridges=MeshInstance3D.new()
+	ridges.name="DistantRidges"
+	var plane=PlaneMesh.new()
+	plane.size=Vector2.ONE*land.extent*2.
+	plane.subdivide_width=255
+	plane.subdivide_depth=255
+	ridges.mesh=plane
+	ridges.custom_aabb=AABB(Vector3(-land.extent,-300,-land.extent),Vector3(land.extent*2.,600.,land.extent*2.))
+	ridges.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var material=ShaderMaterial.new()
+	material.shader=preload("res://shaders/frontier_ridges.gdshader")
+	material.set_shader_parameter("relief",land.relief)
+	material.set_shader_parameter("span",land.extent*2.)
+	ridges.material_override=material
+	add_child(ridges)
 
 var flakes=MeshInstance3D.new()
 var drift=ShaderMaterial.new()

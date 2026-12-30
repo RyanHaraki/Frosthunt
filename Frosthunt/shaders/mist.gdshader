@@ -7,8 +7,9 @@ uniform vec3 mist : source_color;
 uniform float strength=1.35;
 uniform bool hunting=false;
 uniform bool winter=false;
-uniform vec2 conditions;
-#include "res://shaders/frontier_sky.gdshaderinc"
+uniform sampler2D relief : filter_linear,repeat_disable;
+uniform sampler2D field : filter_linear_mipmap,repeat_enable;
+uniform float span;
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
 
 // The compatibility renderer stores OpenGL depth. Reconstruct camera-space
@@ -53,18 +54,27 @@ void fragment(){
   vec3 mid=CAMERA_POSITION_WORLD+mat3(INV_VIEW_MATRIX)*pos*.5;
   obscured+=(1.-obscured)*hollow(mid,dist);
  }
- if(hunting && textureLod(scene_depth,SCREEN_UV,0.).r<.000001){obscured=1.-cloud;}
+ bool sky=textureLod(scene_depth,SCREEN_UV,0.).r<.000001;
+ if(hunting && sky){obscured=1.-(winter?smoothstep(.0,.18,h):cloud);}
  float ao=0.;
  if(strength>0. && dist<59.){ao=occlusion(SCREEN_UV,pos,INV_PROJECTION_MATRIX,VIEWPORT_SIZE,.5*VIEWPORT_SIZE.y*PROJECTION_MATRIX[1][1]);}
  // Composite shadows under the fog so distant silhouettes cannot leak through.
  float alpha=obscured+(1.-obscured)*ao;
- ALBEDO=mix(mist,vec3(.70,.76,.81),cloud*.49)*obscured/max(.00001,alpha);
- if(winter && hunting && obscured>0.){
-  vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*pos);
-  vec3 backdrop=winter_horizon(ray,conditions);
-  vec3 veil=mix(mist,backdrop,smoothstep(-.23,.035,h));
-  ALBEDO=veil*obscured/max(.00001,alpha);
-  if(textureLod(scene_depth,SCREEN_UV,0.).r<.000001)alpha*=1.-smoothstep(.26,.36,h);
+ vec3 veil=mix(mist,vec3(.70,.76,.81),cloud*.49);
+ if(winter && hunting && !sky && obscured>0.){
+  // Give the real ridges atmospheric depth without projecting the sky onto them.
+  vec3 world=CAMERA_POSITION_WORLD+mat3(INV_VIEW_MATRIX)*pos;
+  vec2 uv=world.xz/span+.5;
+  vec2 sunward=vec2(-.93,.36)*4./span;
+  float slope=(textureLod(relief,uv+sunward,0.).r-textureLod(relief,uv-sunward,0.).r)/8.;
+  float rock=textureLod(field,(world.xz+world.y*.53)*.035,1.).g;
+  float light=smoothstep(-.86,.86,-slope+1.3*(rock-.5));
+  float ridge=smoothstep(-.045,.115,h);
+  float far_haze=smoothstep(reach,540.,dist);
+  vec3 shade=mix(mist,vec3(.20,.24,.39),.69);
+  shade*=1.+(.52+.48*smoothstep(reach+10.,reach+80.,dist))*(.62*light-.31);
+  veil=mix(mist,shade,ridge*(1.-.64*far_haze));
  }
+ ALBEDO=veil*obscured/max(.00001,alpha);
  ALPHA=alpha;
 }

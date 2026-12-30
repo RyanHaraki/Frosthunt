@@ -5,6 +5,12 @@ func _process(_dt):
 	checked_frontier=true
 	var issues=[]
 	var sites=valley.district
+	mist.update(valley)
+	var ridges=sites.get_node("DistantRidges")
+	for shader in [ridges.material_override,mist.material_override]:
+		if shader.get_shader_parameter("relief")!=valley.relief or shader.get_shader_parameter("span")!=valley.extent*2.:
+			issues.append("winter terrain alignment")
+	if mist.material_override.get_shader_parameter("reach")!=valley.sight:issues.append("fog distance")
 	if sites.landmark_offsets().size()!=8 or pack.size()!=14 or valley.paired:issues.append("reserve")
 	for title in sites.landmark_offsets():
 		var node=sites.get_node(title)

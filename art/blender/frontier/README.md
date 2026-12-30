@@ -16,3 +16,5 @@ Use the same coordinates in the terrain generator and the Blender site origins. 
 The packed Blender file contains eight editable sites. The exporter writes the meshes and collision data together. Each of the four steppe mammoths has a separate mesh. Its hide UVs store local coordinates for the gait and trunk motion. The game transforms each collision box with its mesh. The excavation uses a separate frozen pose.
 
 The winter sky and lake reflection share the alpine panorama. The glacier and frozen crust use the rime texture. The steppe uses the tussock cutout. These three generated source images live in `Frosthunt/textures/maps/frontier`. Rebuilding the terrain leaves them in place.
+
+The mountain panorama belongs to the sky and lake reflection. Keep the fog independent of that image. Its shading and the distant ridge mesh use the same heightfield and world span as the playable terrain.
