@@ -11,9 +11,9 @@ uniform mat4 pose2;
 uniform mat4 pose3;
 uniform mat4 pose4;
 uniform mat4 pose5;
-varying vec3 head_uv;
+varying vec4 head_uv;
 void vertex(){
-	head_uv=texelFetch(joint_delta,ivec2(6,VERTEX_ID),0).xyz;
+	head_uv=texelFetch(joint_delta,ivec2(6,VERTEX_ID),0);
 	VERTEX += (pose0 * texelFetch(joint_delta,ivec2(0,VERTEX_ID),0)).xyz;
 	VERTEX += (pose1 * texelFetch(joint_delta,ivec2(1,VERTEX_ID),0)).xyz;
 	VERTEX += (pose2 * texelFetch(joint_delta,ivec2(2,VERTEX_ID),0)).xyz;
@@ -41,5 +41,29 @@ void fragment(){
 	vec3 base=textureLod(atlas,skinUV,3.5).rgb;
 	float grain=clamp(dot(detail,vec3(.333))/(.008+dot(base,vec3(.333))),.55,1.6);
 	ALBEDO*=mix(1.,grain,.98*(1.-smoothstep(.035,.16,x))*head_uv.z);
+	if(y>1.16 && z>1.50){
+		// Project the lower jaw in its closed position to match all four coats.
+		vec2 jaw=mat2(vec2(.935897,.352274),vec2(-.352274,.935897))*(vec2(y,z)-vec2(1.54,1.94))+vec2(1.54,1.94);
+		jaw.x=1.42+(jaw.x-1.42)/.945;
+		jaw.y=1.96+(jaw.y-1.96)/1.13-max(0.,.12-x)*.34;
+		vec3 chin=read_hide(jaw,vec4(0,320,512,160),vec4(1.32,2.04,2.36,1.73));
+		ALBEDO=mix(ALBEDO,chin,head_uv.w);
+	}
+	// Rest-space coordinates keep the folds attached as the cheek stretches.
+	if(y>1.51 && z<2.04){
+		float u=smoothstep(1.52,1.80,y);
+		float top=1.913+.084*u-.072*max(y-1.78,0.);
+		float bottom=1.906-.081*u-.377*max(y-1.78,0.);
+		float t=(z-bottom)/(top-bottom);
+		float rim=smoothstep(0.,.014,min(z-bottom,top-z));
+		float width=.187-.095*smoothstep(1.78,2.18,y);
+		float interior=1.-smoothstep(width-.024,width+.006,x);
+		float cheek=1.-smoothstep(1.75,1.81,y);
+		float folds=sin(26.*t+3.*u+1.2*sin(10.*t+u));
+		float palate=sin(135.*(y-.86*x*x));
+		vec3 mucosa=mix(vec3(.12,.035,.028),vec3(.43,.218,.183),smoothstep(.0,.38,min(t,1.-t)));
+		mucosa*=mix(.84+.16*palate,1.+.16*folds,cheek)*mix(1.,grain,.44);
+		ALBEDO=mix(ALBEDO,mucosa,rim*max(cheek,interior)*smoothstep(1.52,1.59,y));
+	}
 	ROUGHNESS=.89;
 }

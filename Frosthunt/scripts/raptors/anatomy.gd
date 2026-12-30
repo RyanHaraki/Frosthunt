@@ -12,7 +12,7 @@ var trees={}
 func prepare(model):
 	for part in model.get_children():
 		# Hidden rigid parts remain the hit proxies for the skinned body and face.
-		if not part is MeshInstance3D or part.name in ["Fold","Face"]:continue
+		if not part is MeshInstance3D or part.name=="Face":continue
 		var tree=TriangleMesh.new()
 		tree.create_from_faces(part.mesh.get_faces())
 		trees[str(part.name)]=tree

@@ -526,12 +526,6 @@ func update_bodies(dt):
 			near=dist
 func fold_jaw(r):
 	r.get_node("Cinder").sync()
-	var jaw=r.get_node("Jaw")
-	var skull=r.get_node("Skull")
-	var fold=r.get_node("Fold")
-	var gape=skull.basis.get_rotation_quaternion().angle_to(jaw.basis.get_rotation_quaternion())
-	fold.position=jaw.position+skull.basis*Vector3(0,.044,-.015)
-	fold.basis=skull.basis.scaled_local(Vector3(1.,.056+sin(gape)*.162,1.))
 func die(d,owner,cause):
 	if d.dead>0:return
 	d.hp=0.
@@ -724,43 +718,9 @@ func _ready():
 		ip.text="127.0.0.1"
 		start(2)
 	elif "solo" in args:start(0,launch_reserve())
-# The folded cheek stretches between the two jaw hinges.
-func cheek(r):
-	var mesh=ArrayMesh.new()
-	var arrays=[]
-	arrays.resize(Mesh.ARRAY_MAX)
-	var pts=PackedVector3Array()
-	var shades=PackedColorArray()
-	var indices=PackedInt32Array()
-	for side in [-1.,1.]:
-		var start=pts.size()
-		for j in 9:
-			for k in 9:
-				var t=k/8.
-				var s=j/8.
-				var depth=.174-.054*s-.022*t+.009*cos(19.*s+3.*t)*sin(PI*s)
-				pts.append(Vector3(side*depth,-s,-t*(.19-.063*s-.028*sin(PI*s))))
-				shades.append(Color("471c16").lerp(Color("a05143"),(.46+.19*cos(21.*s+2.*t))*t))
-				if j and k:
-					var i=start+j*9+k
-					indices.append_array(PackedInt32Array([i-10,i-9,i,i-10,i,i-1]))
-	arrays[Mesh.ARRAY_VERTEX]=pts
-	arrays[Mesh.ARRAY_COLOR]=shades
-	arrays[Mesh.ARRAY_INDEX]=indices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	var skin=StandardMaterial3D.new()
-	skin.cull_mode=BaseMaterial3D.CULL_DISABLED
-	skin.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-	skin.vertex_color_use_as_albedo=true
-	mesh.surface_set_material(0,skin)
-	var fold=MeshInstance3D.new()
-	fold.name="Fold"
-	fold.mesh=mesh
-	r.add_child(fold)
 func raptor(parent:Node3D,live=false):
 	var r=R.instantiate()
 	parent.add_child(r)
-	cheek(r)
 	var rig=preload("res://scripts/raptors/cinder.gd").new()
 	rig.attach(r,valley.reserve)
 	if not live:rig.set_dead()

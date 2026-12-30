@@ -10,6 +10,8 @@ func _process(_dt):
 	for i in pack.size():
 		var rig=models[i].get_node("Cinder")
 		if rig.coat.get_shader_parameter("atlas")!=atlas:errors.append(["coat",i])
+		var jaw=models[i].get_node("Jaw")
+		if rig.find_bone("Jaw")<0 or jaw.visible or rig.mouth.transform!=jaw.transform:errors.append(["jaw",i])
 		if rig.face.transform!=models[i].get_node("Skull").transform:errors.append(["face",i])
 		if rig.get_node("Body").mesh!=models[0].get_node("Cinder/Body").mesh:errors.append("unshared body")
 	var live=models[0].get_node("Cinder")
