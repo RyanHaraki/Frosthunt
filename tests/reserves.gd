@@ -9,6 +9,18 @@ func _process(_dt):
 	var cells=roundi(valley.TILE/valley.CELL)
 	if valley.grid.surface_get_array_len(0)!=(cells+1)*(cells+1) or valley.grid.surface_get_array_index_len(0)!=cells*cells*6:errors.append("terrain grid")
 	if valley.earth.get_shader_parameter("relief")!=valley.relief or trails.multimesh.mesh.material.get_shader_parameter("relief")!=valley.relief:errors.append("terrain texture")
+	var grass=valley.grove.short_grass
+	var mat=grass.surface_get_material(0)
+	if not mat.get_shader_parameter("grounded") or mat.get_shader_parameter("relief")!=valley.relief or mat.get_shader_parameter("cell_size")!=valley.CELL:
+		errors.append("short grass terrain binding")
+	var blades=grass.surface_get_arrays(0)
+	var midpoints=0
+	for i in blades[Mesh.ARRAY_VERTEX].size():
+		var uv=blades[Mesh.ARRAY_TEX_UV][i]
+		if uv.y<.99:continue
+		if blades[Mesh.ARRAY_VERTEX][i].y>-.08:errors.append("exposed grass root")
+		if absf(uv.x-.5)<.01:midpoints+=1
+	if midpoints<3:errors.append("missing grass root subdivisions")
 	if dens.size()!=valley.population or survey.points.size()!=valley.population:errors.append("survey")
 	for i in pack.size():
 		var p=pack[i].home

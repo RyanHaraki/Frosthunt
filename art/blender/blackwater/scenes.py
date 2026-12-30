@@ -66,6 +66,112 @@ def field_glasses(x,base,z):
     rod((x,y,z-.1),(x,y,z+.046),.018,TIN,10)
     rod((x,y+.015,z-.066),(x,y+.015,z-.016),.036,IRON,12)
 
+# Coated glass is record atlas cell 13. Keep the glass behind the metal lip.
+def objective(p,axis,r):
+    axis=axis.normalized()
+    side=axis.cross(Y).normalized()
+    up=side.cross(axis)
+    glass=p-axis*r*.12
+    rod(glass-axis*.002,glass,r*.87,45,12)
+    rod(glass,p,r*.86,IRON,12,caps=False)
+    rod(p-axis*r*.33,p,r,IRON,12,caps=False)
+    def rim(i,radius):
+        angle=i*tau/12
+        return p+radius*(cos(angle)*side+sin(angle)*up)
+    for i in range(12):
+        face([rim(i,.86*r),rim(i,r),rim(i+1,r),rim(i+1,.86*r)],TIN)
+
+def trail_camera():
+    p=V((2.165,1.68,3.54))
+    # Bolted backplate on the log and a joint under the housing.
+    box(2.88,1.45,3.54,.67,.38,.19,IRON)
+    for z in [3.46,3.62]:
+        rod((2.62,1.52,z),(2.175,1.37,z),.036,TIN)
+    rod((p.x,1.32,p.z),(p.x,1.46,p.z),.078,IRON,10)
+    box(p.x,1.436,p.z,.25,.038,.21,TIN)
+    box(*p,.36,.46,.205,GREEN)
+    box(p.x,p.y,p.z+.107,.37,.467,.034,IRON)
+    box(p.x,p.y,p.z+.132,.343,.436,.025,GREEN)
+    # Chamfered rain hood, latch, hinge and a rear battery door.
+    box(p.x,1.922,3.601,.407,.029,.363,TIN)
+    for sign in signs:
+        x=p.x+sign*.184
+        box(x,1.87,3.70,.022,.101,.148,TIN)
+        for y in [1.53,1.79]:
+            box(x,y,3.635,.034,.088,.077,IRON)
+            rod((x,y-.038,3.667),(x,y+.038,3.667),.014,TIN)
+        for y in [1.49,1.87]:
+            a=p+X*sign*.147+Y*(y-p.y)
+            rod(a+Z*.142,a+Z*.151,.01,TIN,6)
+    box(p.x,1.669,3.431,.293,.337,.022,IRON)
+    box(p.x,1.669,3.414,.264,.307,.014,GREEN)
+    for y in [1.57,1.79]:box(p.x,y,3.403,.116,.013,.011,TIN)
+    # Glass, shaded infrared window and status light.
+    for z,d,r,t in [(.143,.046,.111,IRON),(.189,.018,.097,TIN),(.207,.058,.091,IRON)]:
+        rod(p+Z*z,p+Z*(z+d),r,t,12)
+    objective(p+Z*.285,Z,.099)
+    box(p.x,1.526,3.694,.178,.054,.023,IRON)
+    for i in range(-2,3):box(p.x+.029*i,1.526,3.71,.019,.033,.01,TIN)
+    rod((2.05,1.811,3.682),(2.05,1.811,3.698),.013,LAMP,8)
+
+def tripod(p,h,t):
+    # Telescoping legs with clamped joints, a spreader and rubber feet.
+    for i in range(3):
+        v=X*cos(i*tau/3)+Z*sin(i*tau/3)
+        a=p+v*.062
+        b=p+v*.55-Y*h
+        rod(a,a.lerp(b,.55),.038,t,6)
+        rod(a.lerp(b,.55),b,.022,TIN)
+        for f in [.01,.525,.96]:rod(a.lerp(b,f),a.lerp(b,f+.04),.042,IRON)
+        rod(a.lerp(b,.41),p-Y*.38,.013,IRON)
+    rod(p-Y*.42,p+Y*.08,.033,TIN)
+    rod(p-Y*.046,p+Y*.065,.104,IRON,10)
+    rod(p+Y*.065,p+Y*.095,.089,t,10)
+
+def spotting_scope():
+    base=V((-1.76,7.19,-1.37))
+    tripod(base,1.19,GREEN)
+    p=base+Y*.264
+    axis=(-Z+.15*Y).normalized()
+    def tube(lo,hi,r,t,end=None):
+        rod(p+axis*lo,p+axis*hi,r,t,12,end)
+    box(base.x,7.32,base.z,.141,.114,.18,IRON)
+    tube(-.33,.16,.093,GREEN,.116)
+    tube(.16,.36,.116,GREEN,.164)
+    tube(.36,.48,.164,IRON)
+    tube(.46,.473,.168,TIN)
+    objective(p+axis*.511,axis,.164)
+    for i in range(5):tube(-.21+i*.021,-.194+i*.021,.111,IRON)
+    tube(-.36,-.325,.101,TIN)
+    tube(-.43,-.36,.061,IRON)
+    tube(-.486,-.43,.069,IRON)
+    objective(p-axis*.499,-axis,.069)
+    rod(p+Y*.084,p+Y*.147,.047,IRON,10)
+    rod(p+Y*.14,p+Y*.167,.051,TIN,10)
+    rod(base,base+Z*.37-Y*.19,.013,TIN)
+    rod(base+Z*.37-Y*.19,base+Z*.51-Y*.26,.025,IRON)
+
+def survey_level():
+    base=V((6,1.29,9))
+    tripod(base,1.29,GOLD)
+    p=base+Y*.249
+    rod(base+Y*.09,base+Y*.139,.119,TIN,12)
+    for side in signs:
+        rod(base+Y*.099+X*side*.092,base+Y*.14+X*side*.092,.028,IRON,8)
+    box(*p,.237,.215,.298,GOLD)
+    box(*p,.243,.061,.302,IRON)
+    box(*p,.245,.044,.296,TIN)
+    rod(p-Z*.142,p-Z*.209,.093,IRON,12)
+    rod(p-Z*.206,p-Z*.248,.101,GOLD,12)
+    objective(p-Z*.268,-Z,.101)
+    rod(p+Z*.14,p+Z*.232,.064,IRON,10)
+    objective(p+Z*.244,Z,.056)
+    for side in signs:
+        rod(p+X*side*.11,p+X*side*.164,.05,IRON,10)
+        rod(p+X*side*.154,p+X*side*.177,.043,TIN,10)
+        box(p.x+side*.095,p.y+.147,p.z,.023,.096,.046,IRON)
+    box(p.x,p.y+.195,p.z,.211,.027,.047,GOLD)
+
 def dress():
     if key=='Station':
         # A snapped restraint, a dropped tray and an open incubator.
@@ -149,8 +255,7 @@ def dress():
         for y in [.24,1.1]:rod((-1.49,y,.72),(-1.49,y+.084,.72),.18,IRON)
         lantern(-2.18,0,2.67)
     elif key=='Grove':
-        for z in [3.24,3.67]:
-            rod((2.57,1.55,z),(3.23,1.55,z),.084,TARP)
+        trail_camera()
         for i in range(19):
             z=9.85-i*.89
             x=-2.4+.22*sin(i*.73)
@@ -212,9 +317,6 @@ def dress():
                 for k in range(4):
                     a=rand(-.43,.2)
                     rod((x+a,.17,z-.48+k*.29),(x+a+.56,.17,z-.4+k*.29),.096,BONE,6,.062)
-        for j in range(3):
-            rod((6,1.44,9),(6+.76*cos(j*tau/3),0,9+.76*sin(j*tau/3)),.047,GOLD)
-        box(6,1.58,9,.43,.33,.38,IRON)
-        rod((6,1.62,8.58),(6,1.62,9.36),.14,GOLD)
+        survey_level()
         for j in range(4):
             rod((15.32+j*.18,.35,2.08),(15.13+j*.18,1.42,2.29),.036,CLAY)

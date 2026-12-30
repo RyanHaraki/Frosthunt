@@ -3,6 +3,7 @@ const UP=Vector3.UP
 var rng=RandomNumberGenerator.new()
 var meshes=[]
 var range_end=[]
+var short_grass
 var uvquad=[Vector2(0,0),Vector2(1,0),Vector2(0,1),Vector2(0,1),Vector2(1,0),Vector2(1,1)]
 # Keep one continuous texture across strips that can follow separate terrain triangles.
 func strip_uvs(count):
@@ -23,12 +24,14 @@ func surface(m):
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(m)
 	return st
-func blade(st,p,axis,len_,width,bend,rise,ribs,tint):
+func blade(st,p,axis,len_,width,bend,rise,ribs,tint,rooted=false):
 	var side=axis.cross(UP)
 	var a=rng.randf_range(-.36,.36)
-	var wing=side.rotated(axis,a)
+	# Grounded blades get their slope from the terrain, never from random roll.
+	var wing=side if rooted else side.rotated(axis,a)
+	var strip=strip_uvs(2) if rooted else uvquad
 	for j in ribs:
-		for uv in uvquad:
+		for uv in strip:
 			var t=(j+1.-uv.y)/ribs
 			var point=p+axis*len_*t+UP*(rise*t+4*t*(1.-t)*bend)
 			var n=(UP*.85+axis*(bend*(t-.2)-rise*.2)).normalized()
@@ -98,7 +101,7 @@ func plant(tex,kind):
 			var f=rng.randf_range(.28,1.)
 			blade(st,Vector3.DOWN*.055,axis,(1.55-f)*(.86 if kind==0 else 1.1),.53 if kind==0 else .84,.37,f*.9,2,rng.randf_range(.79,1.23))
 		else:
-			blade(st,-axis*.07-UP*.067,axis,.14,.96,.0,.56,1,1.05)
+			blade(st,-axis*.07-UP*.09,axis,.14,.96,.0,.58,1,1.05,true)
 	st.index()
 	return st.commit()
 func rock():
@@ -123,7 +126,8 @@ func _init():
 	for k in 3:register(crown(k))
 	register(plant(preload("res://textures/foliage/fern.png"),0),84.)
 	register(plant(preload("res://textures/foliage/fan.png"),1),103.)
-	register(plant(preload("res://textures/foliage/reed.png"),2),64.)
+	short_grass=plant(preload("res://textures/foliage/reed.png"),2)
+	register(short_grass,64.)
 	register(rock(),136.)
 
 	register(outcrop(true),125.)

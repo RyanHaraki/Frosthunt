@@ -448,6 +448,10 @@ func upload_relief():
 	earth.set_shader_parameter("relief",relief)
 	reeds.set_shader_parameter("relief",relief)
 	reeds.set_shader_parameter("cell_size",CELL)
+	var grass=grove.short_grass.surface_get_material(0)
+	grass.set_shader_parameter("grounded",true)
+	grass.set_shader_parameter("cell_size",CELL)
+	grass.set_shader_parameter("relief",relief)
 
 func build_grid():
 	var count=roundi(TILE/CELL)
