@@ -17,6 +17,9 @@ func build(pack,land,reader,feeding):
 			d.goal=d.p
 			d.waypoint=d.p
 			path=route(d,land)
+		# A second isolated site can still have no trail. Keep the bones at
+		# the feeding site instead of indexing an empty route.
+		if path.is_empty():path.append(d.p)
 		points.append(path[-1])
 		prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF,d.id]))
 		# The last point holds the ribs. Alternate feet heading away from them.

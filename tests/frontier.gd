@@ -46,6 +46,11 @@ func _process(_dt):
 		var chosen=landing(point,0.)
 		if not valley.can_land(chosen) or chosen.distance_to(valley.ground(point.x,point.z))>55.:issues.append(["cliff",point,chosen])
 	if valley.can_land(Vector3(460,60,-315)):issues.append("inside falls")
+	debug_panel.flags[5]=true
+	map_click(overlay.uv(Vector3(460,60,-315)))
+	debug_panel.flags[5]=false
+	var instant_site=players[1].p
+	if not valley.can_land(instant_site) or instant_site.distance_to(Vector3(460,60,-315))>55.:issues.append(["instant cliff travel",instant_site])
 	# The exposed ice at Mammoth's Rest must have a walkable hillside behind it.
 	var hillside=valley.ground(-605,150)
 	if hillside.y<=71.:issues.append(["missing hillside",hillside])

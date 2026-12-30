@@ -186,8 +186,10 @@ func _process(_dt):
 	var click=InputEventMouseButton.new()
 	click.pressed=true
 	click.button_index=MOUSE_BUTTON_LEFT
-	click.position=overlay.uv(pack[0].p)
+	# Instant travel ignores nearby animals but must still have a walkable exit.
+	var safe=landing(pack[0].p,0.)
+	click.position=overlay.uv(safe)
 	_input(click)
-	if me.life!=before+1 or me.p.distance_to(pack[0].p)>.1 or me.has("journey") or overlay.opened or debug_panel.opened:errors.append("instant travel")
+	if me.life!=before+1 or me.p.distance_to(safe)>.1 or me.has("journey") or overlay.opened or debug_panel.opened:errors.append("instant travel")
 	print("basin errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

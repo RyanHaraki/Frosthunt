@@ -34,7 +34,7 @@ func _process(_dt):
 	if territories.roll_dens(valley)==dens:errors.append("fixed dens")
 	for point in [Vector3.ZERO,Vector3(900,0,1100),Vector3(-800,0,-600)]:
 		var p=landing(point,65.)
-		if not valley.accessible(p) or p.y<20.2:errors.append(["landing",p])
+		if not valley.can_land(p) or p.y<20.2:errors.append(["landing",p])
 		for d in pack:
 			if p.distance_to(d.p)<65.:errors.append("unsafe landing")
 	toggle_map(true)
@@ -57,5 +57,36 @@ func _process(_dt):
 	pause_menu.get_node("Resume").pressed.emit()
 	if get_tree().paused or pause_menu.visible:errors.append("resume")
 	if not projectiles.is_empty():errors.append("unexpected shot")
+	# Build a 56-degree face between two benches, then a submerged region.
+	# Use the live height sampler, collision solver and both tablet paths.
+	var saved=valley.heights.duplicate()
+	var cell=valley.CELL
+	for z in range(97,104):
+		for x in range(97,104):
+			valley.heights[z*1025+x]=50.+clampf(x-100,0.,1.)*cell*1.5
+	var foot=valley.ground(-412.05*cell,-411.5*cell)
+	var top=valley.ground(-410.95*cell,foot.z)
+	var face=valley.ground(-411.5*cell,foot.z)
+	if valley.accessible(face) or valley.can_land(face):errors.append("cliff landing")
+	for start in [foot,top]:
+		var stop=valley.hunter_move(start,face,{lift=.8})
+		if absf(stop.y-start.y)>.01:errors.append(["cliff movement",start,stop])
+	for z in range(97,104):
+		for x in range(97,104):
+			valley.heights[z*1025+x]=50.+(x-100)*cell
+	if valley.can_land(face):errors.append("travel onto a walkable but steep slope")
+	if valley.slope_pace(face,Vector3.RIGHT)>.7 or valley.slope_pace(face,Vector3.LEFT)>.7 or valley.slope_pace(face,Vector3.BACK)!=1.:errors.append("slope pace")
+	valley.heights.fill(10.)
+	var hunter=players[1]
+	var life=hunter.life
+	var origin=hunter.p
+	debug_panel.flags[5]=true
+	map_click(overlay.uv(face))
+	debug_panel.flags[5]=false
+	queue_travel(1,Vector2(face.x,face.z))
+	elapsed+=TRAVEL_DELAY+.01
+	update_travel(hunter)
+	if hunter.life!=life or hunter.p!=origin or hunter.has("journey") or overlay.travel_notice_until<=elapsed:errors.append("unsafe fallback")
+	valley.heights=saved
 	print("reserve ",valley.reserve," errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

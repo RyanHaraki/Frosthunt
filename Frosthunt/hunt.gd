@@ -156,9 +156,10 @@ func map_click(point):
 	if overlay.MAP.has_point(point) and valley.in_crater(overlay.world(point)):
 		if overlay.travel_until<=0.:
 			overlay.destination=null
-			overlay.crater_notice_until=elapsed+2.
+			overlay.travel_notice="Crater closed. Select the rim."
+			overlay.travel_notice_until=elapsed+2.
 		return
-	overlay.crater_notice_until=0.
+	overlay.travel_notice_until=0.
 	if debug_panel.flags[5] and overlay.MAP.has_point(point) and multiplayer.is_server() and not practice:
 		var u=players.get(1)
 		if not u or u.hp<=0:return
@@ -166,8 +167,12 @@ func map_click(point):
 		u.erase("journey")
 		overlay.travel_until=0.
 		consumed_click=true
+		var at=landing(Vector3(target.x,0,target.y),0.,true)
+		if at==null:
+			travel_failed()
+			return
 		toggle_map(false)
-		arrive(u,valley.walk(Vector3(target.x,0,target.y)))
+		arrive(u,at)
 		return
 	if overlay.travel_until>0.:return
 	if overlay.MAP.has_point(point):
@@ -183,12 +188,16 @@ func toggle_map(on):
 	if overlay.travel_until<=0.:overlay.destination=null
 	overlay.opened=on
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if on or debug_panel.opened else Input.MOUSE_MODE_CAPTURED
-func landing(point,radius):
+# Keep tablet trips local. Only new hunters can search the entire reserve.
+const TRAVEL_REACH=96.
+func landing(point,radius,local_only=false):
 	# Search outward from the requested spot. High plateaus need a wider
 	# search than the live-animal buffer. Never fall back to a blocked cell.
 	for i in 620:
 		var offset=Vector3.ZERO if i==0 else Vector3.FORWARD.rotated(UP,i*2.399963)*(4.+i*1.7)
+		if local_only and offset.length()>TRAVEL_REACH:return null
 		var p=valley.walk(point+offset)
+		if local_only and Vector2(p.x-point.x,p.z-point.z).length()>TRAVEL_REACH:continue
 		if p.y<20.25 or not valley.accessible(p):continue
 		var safe=true
 		for d in pack:
@@ -202,7 +211,9 @@ func landing(point,radius):
 			var site=valley.walk(Vector3(x,0,z))
 			if site.y<20.85 or not valley.accessible(site):continue
 			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius) and valley.can_land(site):return site
-	return valley.walk(Vector3.ZERO)
+	# A crowded spawn can relax animal spacing, never terrain safety.
+	if radius>0.:return landing(point,0.)
+	return null
 func spawn_point():
 	for i in 200:
 		var p=valley.walk(Vector3(randf_range(40-valley.extent,valley.extent-40),0,randf_range(40-valley.extent,valley.extent-40)))
@@ -223,7 +234,7 @@ func queue_travel(id,w):
 	if u.hp<=0 or u.has("journey"):return
 	u.journey={destination=w,until=elapsed+TRAVEL_DELAY,life=u.life}
 
-func update_travel(u):
+func update_travel(u,id=1):
 	if not u.has("journey"):return
 	var trip=u.journey
 	if u.life!=trip.life or u.hp<=0:
@@ -232,7 +243,17 @@ func update_travel(u):
 	if elapsed<trip.until:return
 	u.erase("journey")
 	var w=trip.destination
-	arrive(u,landing(Vector3(w.x,0,w.y),65.))
+	var at=landing(Vector3(w.x,0,w.y),65.,true)
+	if at!=null:arrive(u,at)
+	elif id==1:travel_failed()
+	else:travel_failed.rpc_id(id)
+
+@rpc("authority","reliable")
+func travel_failed():
+	overlay.travel_until=0.
+	overlay.destination=null
+	overlay.travel_notice="No safe ground nearby."
+	overlay.travel_notice_until=elapsed+2.
 
 func arrive(u,at):
 	reset_jump(u)
@@ -2748,7 +2769,7 @@ func server(dt):
 	else:propagate(dt)
 	for hunter_id in players:
 		var u=players[hunter_id]
-		update_travel(u)
+		update_travel(u,hunter_id)
 		if hunter_id!=1 and jump_tick(u,u.p,dt):
 			record_contact(u,u.p,1,[0.,18.,0.])
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
@@ -3012,6 +3033,7 @@ func _physics_process(dt):
 		if multiplayer.is_server():record_contact(u,pos,1,[0.,18.,0.])
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
+		pace*=valley.slope_pace(pos,v)
 		var before=pos
 		pos=valley.hunter_move(pos,pos+v*dt*pace,jumping)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)

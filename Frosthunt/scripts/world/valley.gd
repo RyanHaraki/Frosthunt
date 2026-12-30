@@ -781,7 +781,7 @@ func in_crater(point:Vector2)->bool:
 	var offset=point-CRATER
 	return offset.length_squared()<204.*204. and offset.length()<crater_radius(offset.angle())
 
-const MAX_GRADE=2.14450692 # tan(65 degrees)
+const MAX_GRADE=1.28 # 52 degrees
 # Same two triangles as h() and make_tile(). A diagonal approach cannot
 # defeat a face limit by reducing just the rise along the walking direction.
 func gradient(p:Vector3)->Vector2:
@@ -796,6 +796,12 @@ func gradient(p:Vector3)->Vector2:
 		return Vector2(b-a,c-a)/CELL
 	var e=sample_at(i+1,j+1)
 	return Vector2(e-c,e-b)/CELL
+# Slow climbs and descents symmetrically. Leave contour travel and stairs alone.
+func slope_pace(p:Vector3,direction:Vector3)->float:
+	var grade=absf(gradient(p).dot(Vector2(direction.x,direction.z)))
+	if grade<=.5 or (district and district.on_deck(p)):return 1.
+	return lerpf(1.,.34,smoothstep(.5,MAX_GRADE,grade))
+
 func accessible(p:Vector3)->bool:
 	if reserve==ASHLANDS:
 		var point=Vector2(p.x,p.z)
@@ -806,14 +812,15 @@ func accessible(p:Vector3)->bool:
 # Test the same collision and step rules used by a walking hunter.
 # A single flat triangle can sit inside a steep or impassable cliff.
 func can_land(p:Vector3)->bool:
+	# Leave a margin below the walking limit for arrivals on exposed ridges.
+	if gradient(p).length_squared()>.49 and not (district and district.on_deck(p)):return false
 	if not accessible(p):return false
-	if reserve!=FRONTIER:return true
 	# The heightfield inside the mountain is only exposed in the three passages.
 	var vault=(Vector2(p.x,p.z)-Vector2(-550,-280))
-	if absf(vault.x)<25. and absf(vault.y)<33.:
+	if reserve==FRONTIER and absf(vault.x)<25. and absf(vault.y)<33.:
 		if absf(vault.x)>8. and (vault.x<0. or absf(vault.y)>4.):return false
 	if walk(p,true).distance_to(p)>.03:return false
-	if district.blocked(p+Vector3.UP*.12,p+Vector3.UP*1.81):return false
+	if district and district.blocked(p+Vector3.UP*.12,p+Vector3.UP*1.81):return false
 	for dir in [Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT,Vector3.BACK]:
 		var edge=p+dir*.48
 		var q=hunter_move(p,edge)

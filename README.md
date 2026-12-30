@@ -65,6 +65,12 @@ Cross the river at Observation Post 3. Head northeast to the Nursery or southeas
 
 Skimmers, frogs, fish, small runners and gliders react to hunters and gunfire. Only Utahraptors count toward your score.
 
+## Slopes and map travel
+
+Hunters slow down on steep climbs and descents. Terrain steeper than 52° blocks movement in both directions. Walk across the slope to find a gentler route.
+
+Both travel modes check footing, headroom and a walking route out and back. Travel accepts terrain up to 35° and checks decks separately. If the game finds no safe spot within 96 m of your selection, you stay in place.
+
 **Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 
 ## Start a hunt
