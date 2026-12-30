@@ -786,6 +786,7 @@ func herd_clock(seconds:float):
 		valley.district.herd_time=seconds
 
 var wildlife
+var snow_tracks
 @rpc("authority","call_remote","unreliable_ordered",2)
 func fauna_frame(data:PackedFloat32Array):
 	if wildlife:wildlife.receive(data)
@@ -827,7 +828,13 @@ func set_reserve(index,anchors):
 		if DisplayServer.get_name()!="headless":
 			wind.play()
 			birds.play()
-	if wildlife and not valley.district:
+	if snow_tracks:
+		snow_tracks.queue_free()
+		snow_tracks=null
+	if index==valley.FRONTIER:
+		snow_tracks=preload("res://scripts/world/snow_tracks.gd").new()
+		add_child(snow_tracks)
+	if wildlife:
 		wildlife.queue_free()
 		wildlife=null
 	if valley.district and not wildlife:
@@ -2947,6 +2954,7 @@ func _physics_process(dt):
 				for peer in players:
 					if peer!=1:fauna_frame.rpc_id(peer,wildlife.snapshot(players[peer].p))
 		else:wildlife.interpolate(dt)
+		if snow_tracks:snow_tracks.advance(wildlife,pos,dt)
 	handling.arms.select(u.outfit)
 	if elapsed>=overlay.inventory_until:preview=-1
 	if not Input.is_mouse_button_pressed(1):consumed_click=false

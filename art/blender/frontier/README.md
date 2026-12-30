@@ -24,3 +24,13 @@ Keep the mammoth coat on the continuous hide mesh. The material samples the coat
 Frontier travel checks foot clearance and headroom. It also tests a short walk in both directions along at least one axis. Use the same movement rules for travel and walking when editing cliffs and decks.
 
 Keep the north, south and east entrances of the Blue Cathedral open. The Blender crest overlaps the slopes in `art/maps/frontier.py`. Rebuild both assets after changing the ridge. Check all three approaches and the rear slope at Mammoth’s Rest. The ice mask excludes loose twigs and stones from Mirror Lake.
+
+## Passive wildlife
+
+Run Blender 5 with `--background --python art/blender/tundra/build.py` for the three mammals. Run it with `--background --python art/blender/raven/build.py` for the raven. Import both sets in Godot before testing. Keep the bone names consistent with `fauna.gd` and `wildlife_fall.gd`. The raven uses a separate flight cycle in `models/raven/pose.gd`.
+
+Frozen Frontier uses the existing host simulation and eight-value wildlife snapshot. Keep the species IDs in order. Hares and foxes roam the snow, saiga graze on the steppe, and ravens circle overhead. Shorebirds still appear near Mirror Lake. The mammoth herd remains a separate landmark animation.
+
+The game plays short mono effects generated with Sound. The hare uses soft bounds in snow. The fox, raven and saiga have distinct calls. Each client draws up to 192 local snow impressions for 35 seconds. These marks do not enter the scanner history or network stream.
+
+Run `tests/run.py` to check spawns, the three-metre startle distance, shot reactions, snapshots, sound selection, impacts, ragdoll creation and tracks. Inspect feet at rest and while feeding from both sides.

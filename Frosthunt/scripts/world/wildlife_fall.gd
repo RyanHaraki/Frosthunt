@@ -5,7 +5,8 @@ const UP=Vector3.UP
 const Z=Vector3.BACK
 const FISH=2
 const CORE=[Vector3(.024,.063,.023),Vector3(.079,.051,.09),Vector3(.057,.122,.16),
-	Vector3(.138,.079,1.),Vector3(.078,.069,.32),Vector3(.061,.091,.36),Vector3(.105,.095,.56)] # radius, half shaft, mass
+	Vector3(.138,.079,1.),Vector3(.078,.069,.32),Vector3(.061,.091,.36),Vector3(.105,.095,.56),
+	Vector3(.086,.096,.65),Vector3(.109,.153,1.1),Vector3(.08,.12,.52),Vector3(.187,.253,5.4)] # radius, half shaft, mass
 var model
 var rig
 var parts=[]
@@ -89,6 +90,9 @@ func segment(label,axis,r,mass,limit):
 	joint.node_a=joint.get_path_to(parts[parent])
 	joint.node_b=joint.get_path_to(body)
 
+func to_joint(label):
+	return rig.get_bone_rest(rig.find_bone(label)).origin
+
 func setup(a,land,motion,shot,offset,slot):
 	# Isolate each temporary terrain patch, especially above and below the cave.
 	floor_layer=1 << (slot+3)
@@ -133,6 +137,32 @@ func setup(a,land,motion,shot,offset,slot):
 			for s in [-1,1]:
 				segment("Leg"+str(s),Vector3(.014*s,-.244,-.012),.017,.059,1.29)
 				segment("Wing"+str(s),Z*.34,.04,.085,1.44)
+		7,8,10:
+			var hare=kind==7
+			var fox=kind==8
+			var r=size.x
+			var m=size.z
+			# Use each rig's offsets to preserve different foreleg and hock proportions.
+			segment("Neck",to_joint("Head"),r*.58,m*.2,.9)
+			segment("Head",Vector3(0,-.2,-1.)*(.10 if hare else .15 if fox else .23),r*.48,m*.16,.76)
+			var tail=Vector3(0,-.14,.39) if fox else Z*(.05 if hare else .14)
+			segment("Tail",tail,r*(.58 if fox else .29),m*.065,.99)
+			for s in ["-1","1"]:
+				segment("Ear"+s,UP*(.13 if hare else .07),r*.12,m*.021,.66)
+				segment("Arm"+s,to_joint("Wrist"+s),r*.29,m*.14,1.19)
+				segment("Wrist"+s,Vector3(0,-1.,-.25)*(.058 if hare else .123 if fox else .29),r*.18,m*.064,1.11)
+				segment("Hip"+s,to_joint("Knee"+s),r*.4,m*.16,1.2)
+				segment("Knee"+s,to_joint("Foot"+s),r*.24,m*.09,1.02)
+				var foot=Vector3(0,-.014,-.128) if hare else Vector3(0,-1.,-.32)*(.08 if fox else .25)
+				segment("Foot"+s,foot,r*.16,m*.055,.85)
+		9:
+			segment("Head",-Z*.12,.048,.11,.87)
+			segment("Tail",Z*.17,.032,.061,.79)
+			for side in [-1,1]:
+				var s=str(side)
+				segment("Leg"+s,Vector3(0,-.046,.09),.014,.044,.92)
+				segment("Wing"+s,to_joint("Wrist"+s),.033,.12,1.43)
+				segment("Wrist"+s,Vector3.RIGHT*side*.31,.022,.069,1.13)
 	var impulse=shot.normalized()
 	var local_hit=model.basis.inverse()*impulse
 	var spin=model.basis*Vector3(local_hit.z*2.,0.,-signf(local_hit.x+.001)*5.)
