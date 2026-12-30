@@ -23,6 +23,7 @@ const ROOMS=[
 ]
 const CAVERN=AABB(Vector3(10,18,-609),Vector3(18,7,15))
 var frozen=false
+const WINTER_OUTDOOR_DB=8.
 const WINTER_CALLS=[
 	preload("res://audio/ambient/chickadee0.wav"),
 	preload("res://audio/ambient/chickadee1.wav"),
@@ -140,7 +141,7 @@ func accent(game,p):
 		if last_call<0:last_call=rng.randi_range(0,WINTER_CALLS.size()-1)
 		else:last_call=(last_call+rng.randi_range(1,WINTER_CALLS.size()-1))%WINTER_CALLS.size()
 		at.y=game.valley.h(at.x,at.z)+6.
-		game.sample_sound(WINTER_CALLS[last_call],at,false,-14.,pitch,46.)
+		game.sample_sound(WINTER_CALLS[last_call],at,false,-14.+WINTER_OUTDOOR_DB,pitch,46.)
 		return
 	if inside>.65:
 		if rng.randf()<.45:
@@ -189,6 +190,8 @@ func advance(game,p,dt,dip):
 	for key in loops:
 		var stream=loops[key]
 		var target=targets[key]*gain
+		if frozen and key in ["gust","spruce","ice"]:
+			target*=db_to_linear(WINTER_OUTDOOR_DB)
 		if frozen and key in ["gust","spruce"]:
 			target*=breeze*(.32 if quiet>0. else 1.)
 		if quiet>0. and key in ["jungle","marsh","frogs"]:target*=.045
