@@ -22,6 +22,14 @@ func _process(_dt):
 	var corpse=dead.get_node("Cinder")
 	if corpse.is_processing() or corpse.coat.get_shader_parameter("atlas")!=atlas:errors.append("dead raptor")
 	dead.free()
+	var basin=valley.reserve==valley.BASIN
+	var cover_materials=[valley.reeds,valley.fronds,valley.grove.meshes[5].surface_get_material(0)]
+	var leaves=["basin_reeds","basin_fern","basin_fern"] if basin else ["reed","fan","fern"]
+	for i in cover_materials.size():
+		var material=cover_materials[i]
+		if material.get_shader_parameter("leaf")!=load("res://textures/foliage/"+leaves[i]+".png"):
+			errors.append(["wrong cover texture",i])
+		if bool(material.get_shader_parameter("open_blades"))!=basin:errors.append(["cover cutout",i])
 	# Old bones and fresh remains each share one textured surface.
 	for fresh in [false,true]:
 		var remains=territories.ribs(fresh)

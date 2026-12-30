@@ -3,6 +3,7 @@ render_mode world_vertex_coords, cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
 #include "res://shaders/terrain_height.gdshaderinc"
 uniform bool frozen;
+uniform bool open_blades;
 uniform float root_depth=0.;
 uniform vec4 wake[6];
 uniform sampler2D imprint : filter_linear, repeat_disable;
@@ -36,7 +37,13 @@ void vertex(){
 }
 void fragment(){
  vec4 t=texture(leaf,UV);
- if(t.a*smoothstep(0.,.12,min(UV.x,1.-UV.x))< mix(.43,.29,smoothstep(15.,80.,distance_m)))discard;
+ float cutoff=mix(.43,.29,smoothstep(15.,80.,distance_m));
+ // Thin each blade toward its vein at eye distance. Root distance alone
+ // would change the whole clump together, including leaves behind it.
+ if(open_blades && distance_m<6.){
+  cutoff=mix(.875,cutoff,smoothstep(.35,2.55,length(VERTEX)));
+ }
+ if(t.a*smoothstep(0.,.12,min(UV.x,1.-UV.x))<cutoff)discard;
  ALBEDO=t.rgb*COLOR.rgb;
  if(frozen) ALBEDO=vec3(.93,.54,.18)*(.28+t.g)*COLOR.rgb;
  EMISSION=ALBEDO*.15;

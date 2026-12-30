@@ -57,6 +57,15 @@ func load_ground(index):
 	CELL=extent/512.
 	# 32 complete heightfield cells per volcanic tile. No fractional seams.
 	TILE=32.*CELL if index==ASHLANDS else 125.
+	# Tall grass also has a layer of smaller ferns at its base.
+	var understory=grove.meshes[5].surface_get_material(0)
+	var basin_fern=preload("res://textures/foliage/basin_fern.png")
+	var basin_reeds=preload("res://textures/foliage/basin_reeds.png")
+	reeds.set_shader_parameter("leaf",basin_reeds if index==BASIN else preload("res://textures/foliage/reed.png"))
+	fronds.set_shader_parameter("leaf",basin_fern if index==BASIN else preload("res://textures/foliage/fan.png"))
+	understory.set_shader_parameter("leaf",basin_fern if index==BASIN else preload("res://textures/foliage/fern.png"))
+	for material in [reeds,fronds,understory]:
+		material.set_shader_parameter("open_blades",index==BASIN)
 	earth.set_shader_parameter("volcanic",index==ASHLANDS)
 	earth.set_shader_parameter("frozen",index==FRONTIER)
 	reeds.set_shader_parameter("frozen",index==FRONTIER)
@@ -252,7 +261,6 @@ func grove_weight(x,z):
 
 func fern_mesh():
 	fronds.shader=preload("res://shaders/thicket.gdshader")
-	fronds.set_shader_parameter("leaf",preload("res://textures/foliage/fan.png"))
 	var st=grove.surface(fronds)
 	for i in 11:
 		var axis=Vector3.FORWARD.rotated(Vector3.UP,i*2.4)
@@ -279,7 +287,6 @@ func setup():
 	broadleaf=fern_mesh()
 	reeds.shader=preload("res://shaders/thicket.gdshader")
 	reeds.set_shader_parameter("root_depth",.38)
-	reeds.set_shader_parameter("leaf",preload("res://textures/foliage/reed.png"))
 	var st=grove.surface(reeds)
 	var strips=grove.strip_uvs(2)
 	# Layered fans with staggered tips and a dark, buried base.

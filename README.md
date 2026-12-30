@@ -61,6 +61,8 @@ Open **Hunt solo** or **Host hunt** and select **The Ashlands**. Press **M** to 
 
 ## Blackwater Basin
 
+Crouch among ferns or tall grass to hide. Nearby leaves narrow to give you a better view. Raptors still use the same cover and sight rules.
+
 Take the outside stairs at Research Station 01 for a view from the upper floor. Follow the ramp inside to the basement. Head north through the Ancients to find the falls at the Hollow. Look east of the pool for a rock shelter.
 
 Cross the river at Observation Post 3. Head northeast to the Nursery or southeast to the marsh. A fallen tree spans a narrow channel east of the post. Look for the helicopter wreck in the southwest jungle.

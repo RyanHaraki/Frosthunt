@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_lambert_wrap;
 uniform sampler2D leaf : source_color, filter_linear_mipmap, repeat_disable;
 #include "res://shaders/terrain_height.gdshaderinc"
 uniform bool grounded;
+uniform bool open_blades;
 uniform bool straw;
 uniform bool frost;
 uniform float wind=0.07;
@@ -19,7 +20,8 @@ void vertex(){
 void fragment(){
  vec4 t=texture(leaf,UV);
  float side=min(UV.x,1.-UV.x);
- if(t.a*smoothstep(.0,.052,side)*smoothstep(.0,.065,UV.y)<.41){discard;}
+ float cutoff=open_blades ? mix(.84,.41,smoothstep(.35,1.95,length(VERTEX))) : .41;
+ if(t.a*smoothstep(.0,.052,side)*smoothstep(.0,.065,UV.y)<cutoff){discard;}
  ALBEDO=t.rgb*COLOR.rgb;
  if(straw) ALBEDO=vec3(.82,.51,.22)*(.21+t.g)*COLOR.rgb;
  if(frost){
