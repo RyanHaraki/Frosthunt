@@ -16,7 +16,13 @@ func _process(_dt):
 		var node=sites.get_node(title)
 		if not node.mesh or node.mesh.get_faces().is_empty():issues.append(title)
 		var safe=landing(node.position,0.)
-		if not valley.accessible(safe) or safe.distance_to(node.position)>30.:issues.append(["travel",title,safe])
+		if not valley.can_land(safe) or safe.distance_to(node.position)>30.:issues.append(["travel",title,safe])
+	for point in [Vector3(460,0,-316),Vector3(476,0,-323),Vector3(451,0,-309),Vector3(461,0,-296),Vector3(-150,0,-655)]:
+		var chosen=landing(point,0.)
+		if not valley.can_land(chosen) or chosen.distance_to(valley.ground(point.x,point.z))>55.:issues.append(["cliff",point,chosen])
+	if valley.can_land(Vector3(460,60,-315)):issues.append("inside falls")
+	for emitter in ["Flames","Sparks"]:
+		if not sites.get_node(emitter).emitting:issues.append(emitter)
 	# Traverse both directions. Short steps expose gaps hidden by long strides.
 	for route in [[0,197,0,186,36.046],[-550,-245,-550,-315,88.],[555,-648,555,-661,133.],
 			[-550,-280,-528,-280,88.],[438,-294,482,-294,80.],[0,234,0,422,34.],[-140,-650,-140,-660,120.]]:

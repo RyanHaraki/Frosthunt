@@ -12,7 +12,7 @@ func build(world):
 	land=world
 	rng.seed=604
 	var finishes={}
-	for name_ in ["glacier","drift","pelt","canvas","ember","cliff","crust","window"]:
+	for name_ in ["glacier","drift","pelt","canvas","ember","cliff","crust","window","masonry","enamel","rubber","optic","brass"]:
 		var material=ShaderMaterial.new()
 		material.shader=preload("res://shaders/frontier.gdshader")
 		material.set_shader_parameter("kind",finishes.size())
@@ -72,6 +72,7 @@ func build(world):
 			st.add_vertex(axis*(uv.x-.5)*2.74+UP*(.69-.8*uv.y))
 	st.index()
 	straw=st.commit()
+	build_fire()
 	build_weather()
 	var ridges=MeshInstance3D.new()
 	ridges.name="DistantRidges"
@@ -153,3 +154,48 @@ func resolve(p,hunter):
 			else:v.z=bounds.position.z if v.z<bounds.get_center().z else bounds.end.z
 		q=m.mesh.transform*v
 	return q
+
+var hearth_light:OmniLight3D
+func build_fire():
+	var hearth=get_node("Last Light Lodge").position+Vector3(4.23,.32,1.4)
+	hearth_light=OmniLight3D.new()
+	hearth_light.position=hearth+Vector3(-.46,.41,0)
+	hearth_light.light_color=Color("ff852b")
+	hearth_light.omni_range=5.
+	hearth_light.distance_fade_enabled=true
+	hearth_light.distance_fade_begin=21.
+	add_child(hearth_light)
+	for sparks in [false,true]:
+		var particles=CPUParticles3D.new()
+		particles.name="Sparks" if sparks else "Flames"
+		particles.position=hearth
+		particles.amount=14 if sparks else 72
+		particles.lifetime=1.04 if sparks else .69
+		particles.preprocess=particles.lifetime
+		particles.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX
+		particles.emission_box_extents=Vector3(.115,.04,.62)
+		particles.direction=UP
+		particles.spread=14.
+		particles.gravity=Vector3(0,.39,0)
+		particles.initial_velocity_min=.67 if sparks else .36
+		particles.initial_velocity_max=1.08 if sparks else .86
+		particles.scale_amount_min=.52
+		particles.scale_amount_max=1.22
+		particles.color_ramp=Gradient.new()
+		particles.color_ramp.colors=PackedColorArray([Color(1,1,1,0),Color.WHITE])
+		var quad=QuadMesh.new()
+		quad.size=Vector2(.022,.046) if sparks else Vector2(.32,.64)
+		var flame=ShaderMaterial.new()
+		flame.shader=preload("res://shaders/hearth.gdshader")
+		flame.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
+		flame.set_shader_parameter("spark",sparks)
+		quad.material=flame
+		particles.mesh=quad
+		particles.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		particles.visibility_range_end=34.
+		add_child(particles)
+
+func _process(_delta):
+	if not hearth_light:return
+	var t=Time.get_ticks_msec()*.001
+	hearth_light.light_energy=2.95+.42*sin(t*12.)+.23*sin(t*23.)+.16*sin(t*37.)

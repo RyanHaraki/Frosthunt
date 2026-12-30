@@ -790,6 +790,30 @@ func accessible(p:Vector3)->bool:
 		if p.y>HUNTER_CEILING and point.distance_squared_to(CRATER)>400.*400.:return false
 	elif p.y>HUNTER_CEILING:return false
 	return gradient(p).length_squared()<=MAX_GRADE*MAX_GRADE or (district!=null and district.on_deck(p))
+# Test the same collision and step rules used by a walking hunter.
+# A single flat triangle can sit inside a steep or impassable cliff.
+func can_land(p:Vector3)->bool:
+	if not accessible(p):return false
+	if reserve!=FRONTIER:return true
+	if walk(p,true).distance_to(p)>.03:return false
+	if district.blocked(p+Vector3.UP*.12,p+Vector3.UP*1.81):return false
+	for dir in [Vector3.RIGHT,Vector3.FORWARD,Vector3.LEFT,Vector3.BACK]:
+		var edge=p+dir*.48
+		var q=hunter_move(p,edge)
+		if absf(q.y-p.y)>.45 or Vector2(q.x-edge.x,q.z-edge.z).length()>.06:return false
+	# Require a way out and back. Preserve narrow bridge and trail crossings.
+	for i in 4:
+		var axis=Vector3.RIGHT.rotated(Vector3.UP,i*PI/4.)
+		var clear=true
+		for sign_ in [-1.,1.]:
+			var end=p+axis*(sign_*4.)
+			var q=hunter_move(p,end)
+			if Vector2(q.x-end.x,q.z-end.z).length()>.12 or hunter_move(q,p).distance_to(p)>.12:
+				clear=false
+				break
+		if clear:return true
+	return false
+
 func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var delta=destination-origin
 	delta.y=0.

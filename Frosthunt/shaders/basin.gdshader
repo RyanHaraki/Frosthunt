@@ -135,10 +135,10 @@ void fragment(){
   vec3 reflection=reflect(ray,normalize(vec3(.012*(k.r-.5),1.,.013*(k.b-.5))));
   float sheen=pow(1.-abs(ray.y),3.);
   vec3 detail=texture(field,p*.091+.13*n.xy).rgb*vec3(.22,.62,.87);
-  sheet=sheet*.51+detail*.19;
+  sheet=sheet*.66+floor(detail*8.)*.018;
   float dust=smoothstep(.56,.72,k.r+.16*(n.g-.51));
   sheet=mix(sheet,drift,dust);
-  EMISSION=glaze*(1.-dust)*(.17+.63*sheen)*alpine_view(reflection);
+  EMISSION=glaze*(1.-dust)*(.07+.26*sheen)*alpine_view(reflection);
   float vault=1.-smoothstep(20.,31.,max(abs(p.y+280.),abs(p.x+550.)*1.8));
   ground=mix(ground,bedrock*.6+detail*.22,vault);
   float stream=vault*(1.-smoothstep(1.2,2.3,abs(p.x+550.+sin(p.y*.24)*2.5+k.r)));

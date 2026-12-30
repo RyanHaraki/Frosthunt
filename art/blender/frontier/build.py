@@ -5,7 +5,8 @@ out=out.parent/'frontier'
 out.mkdir(exist_ok=True)
 rng.seed(816)
 ICE,SNOW,FUR,CANVAS,EMBER,CLIFF=48,64,80,96,112,128
-for name,rgb in [('glacier',(.19,.54,.82)),('drift',(.92,.95,1)),('pelt',(.27,.12,.05)),('canvas',(.92,.29,.06)),('ember',(1,.48,.08)),('cliff',(.35,.31,.28)),('crust',(.45,.76,.92)),('window',(.06,.13,.21))]:
+MASONRY,ENAMEL,RUBBER,OPTIC,BRASS=176,192,208,224,240
+for name,rgb in [('glacier',(.19,.54,.82)),('drift',(.92,.95,1)),('pelt',(.27,.12,.05)),('canvas',(.92,.29,.06)),('ember',(1,.48,.08)),('cliff',(.35,.31,.28)),('crust',(.45,.76,.92)),('window',(.06,.13,.21)),('masonry',(.34,.31,.28)),('enamel',(.7,.31,.08)),('rubber',(.04,.04,.04)),('optic',(.06,.15,.19)),('brass',(.54,.42,.25))]:
     mat=bpy.data.materials.new(name)
     mat.diffuse_color=(*rgb,1)
     materials.append(mat)
@@ -88,18 +89,28 @@ def lodge():
     lamp(-3.95,1.056,1.5)
     box(-1.86,1.27,1.58,.65,.43,.37,GREEN,front=RADIO,angle=pi)
     hearth=len(verts)
-    for j in range(9):
-        for i in range(5):
-            if j<4 and 0<i<4:continue
-            lump((2.8+(i-2)*.53,.19+j*.36,-3.51),(.39,.29,.47),ROCK)
+    # Broken courses of fieldstone over a sooty firebox.
+    box(2.8,1.68,-3.83,2.85,3.36,.12,RUBBER)
+    for j in range(10):
+        for lo,hi in ([(1.35,1.97),(3.63,4.25)] if j<4 else [(1.35,4.25)]):
+            while lo<hi-.01:
+                w=rand(.38,.85)
+                if hi-lo-w<.29:w=hi-lo
+                x=lo+w/2
+                rings=[]
+                for y,r in [(-.17,.85),(-.11,1),(.09,1),(.17,.81)]:
+                    rings.append([V((x+a*w*r*.51,.17+j*.335+y+rand(-.022,.022),-3.43+b*r*.43+rand(-.043,.043)))
+                                  for a,b in [(-1,-.75),(-.76,-1),(.71,-1),(1,-.69),(1,.7),(.74,1),(-.7,1),(-1,.75)]])
+                skin(rings,MASONRY)
+                for row in [rings[0],rings[-1]]:face(row,MASONRY,[(0,0)]*8)
+                lo+=w
     solid((2.8,1.6,-3.49),(2.9,3.4,1.05))
     box(2.8,1.64,-3.1,3,.17,.59,WOOD)
     for i in range(6):rod((2,.13,-3.6+i*.11),(3.55,.16,-3.6+i*.11),.088,BARK)
-    for i in range(25):
-        a=V((rand(2.22,3.36),.21,rand(-3.54,-3.15)))
-        rod(a,a+V((rand(-.12,.12),rand(.06,.34),0)),.064,EMBER,5,.004)
-    for i in range(5):rod((2.12,.28,-3.17+i*.062),(3.48,.33,-3.2+i*.062),.046,BARK)
-    light(2.8,.53,-2.93,5,2.2)
+    for i in range(3):
+        rod((2.08,.23,-3.58+i*.17),(3.52,.31,-3.55+i*.17),.086,RUBBER)
+    for i in range(14):
+        lump((rand(2.18,3.42),.28,rand(-3.54,-3.16)),(.081,.046,.07),EMBER,5)
     lump((2.8,2.31,-3),(.27,.45,.25),BONE)
     for s in signs:
         p=V((2.8,2.46,-2.95))
@@ -114,7 +125,6 @@ def lodge():
     for b in info['boxes']:
         if b[0]>0 and b[2]<-3 and b[3]<3:
             b[0],b[2],b[3],b[5]=.9-b[2],b[0]-1.4,b[5],b[3]
-    info['lights'][-1]=[3.78,.58,1.4,5,2.62]
     for s in signs:
         box(s*3,1.07,4,4.12,.11,.36,WOOD)
         box(s*3,2.2,4,4.12,.07,.18,WOOD)
@@ -124,8 +134,6 @@ def lodge():
         box(-2.77+side*.27,.2,2.46,.064,.41,.065,WOOD)
     for h in [.61,.83,.98]:box(-2.77,h,3,.58,.094,.064,WOOD)
     solid((-2.77,.5,2.72),(.62,.98,.6))
-    for i in range(10):
-        lump((.27*(-1)**i,.05,3.76-i*.37),(.093,.004,.165),MUD,9)
     finish()
 def drift(x,z,w,d,h):
     # Taper a rolling snow lip into the ground, with the crest on the lee side.
@@ -234,7 +242,7 @@ def cathedral():
         old=x
     lamp(-4,0,17)
     finish()
-def sweep(points,t,n=12):
+def sweep(points,t,n=8):
     # Parallel sections along a tapered curved limb or tusk.
     rings=[]
     for j,(p,r) in enumerate(points):
@@ -261,22 +269,12 @@ def mammoth(x,z,k,heading=1,buried=False):
               (2.52,3.73,2.21,.59),(2.68,3.31,2.39,.44),(2.71,2.97,2.7,.16)]
     rings=[]
     for a,top,foot,w in sections:
-        rings.append([p(a,foot+(top-foot)*(.5+.5*cos(j*tau/24)),w*sin(j*tau/24)) for j in range(24)])
+        rings.append([p(a,foot+(top-foot)*(.5+.5*cos(j*tau/12)),w*sin(j*tau/12)) for j in range(12)])
     skin(rings,FUR,12)
-    for idx,(lo,hi) in enumerate(zip(rings,rings[1:])):
-        for j in range(24):
-            if j in (0,11,12,23):continue
-            for _ in range(4):
-                u=rand(.04,.96)
-                a=lo[j].lerp(hi[j],u)
-                b=lo[j+1].lerp(hi[j+1],u)
-                tip=rand(.15,.53)*k*(.64 if idx>8 else 1)
-                off=V((-.25*tip*heading,-tip,.082*k*(1 if j<12 else -1)))
-                face([a,b,b.lerp(a,.53)+off,a.lerp(b,.25)+off*.88],FUR)
     if not buried:
         tube([(-2,2.9,0,.13),(-2.34,2.22,0,.095),(-2.49,1.4,.11,.05),(-2.52,1.1,.12,.12),(-2.55,.88,.14,.01)],FUR)
     for s in signs:
-        lump(p(1.63,3.05,s*.71),(.46*k,.64*k,.19*k),FUR,12,.028)
+        lump(p(1.63,3.05,s*.71),(.46*k,.64*k,.19*k),FUR,7,.028)
         lump(p(2.4,3.12,s*.676),(.092*k,.045*k,.046*k),IRON)
         tube([(2.18,3.21,s*.71,.095),(2.42,3.24,s*.686,.067),(2.56,3.16,s*.58,.026)],FUR)
         if not buried:
@@ -349,9 +347,38 @@ def rest():
         if abs(x)<5:continue
         lump((x,0,z),(.91,rand(.24,.84),1.31),CLIFF)
         solid((x,.12,z),(1.4,.6,1.86))
-    for i in range(3):rod((-4,1.48,5),(-4+.63*cos(i*tau/3),0,5+.63*sin(i*tau/3)),.043,WOOD)
-    box(-4,1.66,5,.54,.41,.4,GREEN)
-    rod((-4,1.67,5),(-4,1.67,4.58),.15,IRON)
+    # Folding survey tripod and a weather-sealed film camera facing the dig.
+    for i in range(3):
+        v=V((cos(i*tau/3),0,sin(i*tau/3)))
+        a=V((-4,1.33,5))+v*.07
+        b=V((-4,0,5))+v*.57
+        rod(a,a.lerp(b,.6),.031,TIN)
+        rod(a.lerp(b,.6),b,.021,IRON)
+        for t in [.05,.56,.97]:rod(a.lerp(b,t),a.lerp(b,t+.04),.04,RUBBER)
+        rod(a.lerp(b,.35),(-4,.74,5),.01,IRON)
+    rod((-4,.64,5),(-4,1.42,5),.034,IRON)
+    rod((-4,1.3,5),(-4,1.4,5),.094,RUBBER,10)
+    rod((-4,1.37,5),(-3.86,1.22,5.31),.012,TIN)
+    rod((-3.86,1.22,5.31),(-3.81,1.17,5.42),.024,RUBBER)
+    box(-4,1.42,5,.23,.05,.18,TIN)
+    box(-4,1.56,5,.39,.24,.15,RUBBER)
+    for y in [1.46,1.675]:box(-4,y,5,.401,.032,.157,TIN)
+    for x in [-4.16,-3.85]:
+        rod((x,1.45,5),(x,1.68,5),.067,RUBBER,10)
+        rod((x,1.69,5),(x,1.72,5),.04,IRON,10)
+    rod((-4.16,1.72,5),(-4.16,1.734,5),.021,BRASS)
+    box(-4,1.711,5,.145,.067,.14,IRON)
+    box(-4,1.755,5,.089,.023,.13,RUBBER)
+    box(-4,1.706,5.078,.087,.06,.034,RUBBER,front=OPTIC)
+    box(-4,1.56,5.081,.22,.13,.012,IRON)
+    box(-4.12,1.628,4.921,.048,.026,.013,BRASS)
+    for j in range(3):
+        rod((-3.86,1.54+j*.034,4.95),(-3.86,1.54+j*.034,4.92),.009,TIN)
+    for side in signs:
+        path([(-4+side*.21,1.62,5),(-4+side*.24,1.62,5.02),(-4+side*.21,1.58,5)],.007,BRASS)
+    for z,r,d,t in [(4.93,.109,.038,TIN),(4.89,.092,.077,RUBBER),(4.822,.099,.022,BRASS),
+                    (4.80,.104,.077,RUBBER),(4.723,.109,.014,TIN),(4.71,.106,.026,RUBBER),(4.683,.088,.006,OPTIC)]:
+        rod((-4,1.56,z),(-4,1.56,z-d),r,t,16)
     solid((-4,.85,5),(.72,1.7,.72))
     for s in signs:
         for i in range(5):
@@ -489,6 +516,77 @@ def falls():
     for x in [-20,20]:
         for s in signs:rod((x,-.52,s*1.22),(x,1.73,s*1.22),.15,BARK)
     finish()
+def excavator():
+    # Extruded side profiles keep the tracks and articulated boom readable.
+    def profile(x,width,outline,t):
+        rings=[[V((x+s*width/2,h,z)) for z,h in outline] for s in signs]
+        skin(rings,t)
+        for row in rings:face(row,t,[(0,0)]*len(row))
+    def hub(x,h,z,w,r,t):
+        rod((x-w/2,h,z),(x+w/2,h,z),r,t,12)
+    for s in signs:
+        x=-7+s*1.12
+        profile(x,.68,[(7.71,.48),(7.89,.87),(8.23,1.03),(11.79,1.03),(12.17,.83),(12.3,.46),(12.04,.09),(11.72,0),(8.14,0)],RUBBER)
+        solid((x,.5,10),(.7,1,4.5))
+        for j in range(6):
+            z=8.24+j*.7
+            hub(x+s*.36,.49,z,.11,.34,IRON)
+            hub(x+s*.43,.49,z,.07,.22,ENAMEL)
+            hub(x+s*.47,.49,z,.05,.093,TIN)
+        for j in range(17):box(x,1.04,8.16+j*.224,.73,.059,.11,IRON)
+    rod((-7,.87,10),(-7,1.32,10),1.08,RUBBER,14)
+    profile(-7,2.83,[(7.82,1.42),(8.18,1.13),(11.72,1.13),(11.99,1.52),(11.7,1.69),(7.9,1.69)],ENAMEL)
+    solid((-7,1.41,10),(2.8,.64,4.1))
+    profile(-7,2.72,[(7.85,1.53),(7.94,2.06),(8.28,2.28),(9.5,2.28),(9.73,1.55)],ENAMEL)
+    solid((-7,1.98,8.77),(2.7,.62,1.74))
+    for s in signs:
+        box(-7+s*1.37,1.96,8.88,.036,.42,.91,RUBBER)
+        for j in range(6):box(-7+s*1.4,1.8+j*.06,8.88,.046,.018,.87,TIN)
+    path([(-7.94,2.24,8.52),(-7.94,2.96,8.52),(-7.94,3.08,8.31)],.071,IRON)
+    # Access steps and recessed fuel cap on the service side.
+    for s in signs:
+        path([(-7+s*1.43,1.21,9.95),(-7+s*1.66,.84,9.95),(-7+s*1.66,.84,10.91),(-7+s*1.43,1.21,10.91)],.034,TIN)
+        box(-7+s*1.61,.86,10.43,.22,.063,.93,PLATE)
+        box(-7+s*1.425,1.45,9.11,.032,.14,1.33,RUBBER)
+    rod((-7.44,2.27,8.7),(-7.44,2.36,8.7),.13,IRON,10)
+    # Offset cab with raked windscreen, black rubber seals and roof overhang.
+    frame=[(9.39,1.66),(9.51,3.32),(9.79,3.55),(11.19,3.55),(11.67,2.46),(11.67,1.66)]
+    profile(-6.32,1.29,frame,160)
+    solid((-6.32,2.55,10.54),(1.32,1.83,2.19))
+    for s in signs:
+        x=-6.32+s*.655
+        path([(x,h,z) for z,h in frame],.055,ENAMEL)
+        rod((x,1.75,10.12),(x,3.51,10.12),.039,RUBBER)
+        box(x,2,10.52,.08,.63,2.23,ENAMEL)
+        box(x+s*.05,2.11,10.38,.05,.046,.24,IRON)
+        path([(x,2.24,11.5),(x+s*.18,2.26,11.5),(x+s*.18,2.96,11.28),(x,2.99,11.28)],.025,TIN)
+        box(x,3.5,11.37,.22,.15,.17,IRON,front=LAMP)
+    box(-6.32,3.58,10.43,1.51,.12,1.98,ENAMEL,top=SNOW)
+    box(-6.32,2,11.68,1.32,.62,.075,ENAMEL)
+    rod((-6.91,2.37,11.74),(-6.24,3.12,11.45),.019,RUBBER)
+    # Parked stick, two hydraulic cylinders, knuckles and a toothed bucket.
+    x=-7.76
+    profile(x,.57,[(10,1.61),(10.57,1.59),(12.64,3.66),(14.21,3.98),(14.22,4.33),(12.43,4.29)],ENAMEL)
+    profile(x,.41,[(13.86,4.47),(14.27,4.54),(15.14,1.11),(14.84,.85)],ENAMEL)
+    for z,h in [(10.5,1.86),(12.55,3.96),(14.05,4.13),(14.92,1.03)]:
+        hub(x,h,z,.73,.167,RUBBER)
+        hub(x,h,z,.79,.095,TIN)
+    hub(x,4.45,12.44,.82,.126,IRON)
+    rod((x,4.16,12.47),(x,4.47,12.44),.11,ENAMEL)
+    hub(x,1.07,15.23,.84,.12,IRON)
+    for s in signs:
+        a=x+s*.34
+        for start,end in [((a,1.57,11.54),(a,3.95,12.58)),((a,4.5,12.42),(a,4.36,14.12)),((a,3.62,14.28),(a,1.07,15.23))]:
+            rod(start,end,.048,TIN)
+            rod(start,V(start).lerp(V(end),.61),.087,IRON)
+        path([(a,1.75,10.26),(a,4.46,12.36),(a,4.5,13.4),(a,4.3,14.1)],.024,RUBBER)
+    profile(x,1.42,[(13.69,.06),(14.93,.07),(15.37,.37),(15.37,.85),(14.89,1.23),(14.48,.51)],IRON)
+    for j in range(5):box(x-.61+j*.3,.07,13.63,.13,.11,.41,TIN)
+    solid((x,2.28,11.64),(1,2.46,1.98))
+    solid((x,3.96,13.19),(.83,.8,1.93))
+    solid((x,2.3,14.58),(.86,3.12,.93))
+    solid((x,.56,14.48),(1.48,1.13,1.94))
+
 def station():
     start('Polaris','Station Polaris',555,131,-660)
     box(0,1.91,0,23,.18,9,IRON,True,top=PLATE)
@@ -544,20 +642,7 @@ def station():
     for s in signs:
         box(1.13*s,3.32,3.14,.16,2.68,.3,IRON)
         box(s*9,2.92,-1.5,1.4,1.83,.88,GREEN,True,LOCKER)
-    # Snowcat parked beside the stair.
-    for s in signs:
-        box(-7+s*1.18,.58,10,.7,1.16,4.5,IRON,True)
-        for j in range(18):box(-7+s*1.18,1.15,8+j*.232,.74,.12,.16,PLATE)
-    box(-7,1.32,10,2.71,.62,4.1,CANVAS,True)
-    box(-7,2.25,10.63,2.52,1.24,2.28,CANVAS,True,160)
-    box(-7,2.95,10.63,2.72,.19,2.49,SNOW)
-    for i in range(6):
-        for side in signs:
-            x=-7+side*1.54
-            rod((x,.56,8.3+i*.68),(x+side*.09,.56,8.3+i*.68),.31,TIN,12)
-    box(-7,2.22,11.84,.1,1.19,.15,IRON)
-    for x in [-7.89,-6.11]:box(x,1.41,12.06,.34,.26,.17,LAMP)
-    path([(-8.19,2.99,10.1),(-8.19,3.9,10.1),(-8.19,4.21,10.52)],.09,IRON)
+    excavator()
     box(0,.94,2.8,22.7,1.96,.35,IRON,True)
     for s in signs:
         drift(s*7.5,4.61,6.02,4.23,2.52)
@@ -566,9 +651,6 @@ def station():
         solid((s*7,1,4.42),(8.7,2,4.27))
     drift(-7.8,12.86,3.35,2.32,1.38)
     drift(-5.37,12.16,1.9,2.36,.72)
-    for j in range(21):
-        lump((.24*(-1)**j+.31*sin(j*.32),.0,9.71+j*.44),(.098,.013,.17),CLIFF)
-    box(-7,.54,12.66,3.82,1.07,.29,RUST,True,top=SNOW)
     finish()
 for make in (lodge,lake,cathedral,rest,passage,plain,falls,station):make()
 exec((src/'export.py').read_text())

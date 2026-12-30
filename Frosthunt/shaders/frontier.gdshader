@@ -33,15 +33,13 @@ void fragment(){
   vec2 glacier=vec2(p.x*.83+p.z,p.y+.23*p.x);
   vec2 flow=vec2(p.x+.41*p.z,p.y*.35+.14*p.z);
   vec2 coord=cascade?flow:glacier;
-  vec3 detail=texture(rime,coord*.083+.042*grain.rg).rgb;
-  vec3 veins=texture(rime,coord.yx*.21+.028*grain.gb).rgb;
-  base=detail*.58+veins*.41;
-  float coating=smoothstep(.42,.84,axis.y*.5+grain.g*.64+.15*veins.g);
-  if(cascade){
-   base=mix(base*vec3(.9,.97,1.13),frost,.32+.54*coating);
-  }else{
-   base=mix(base*vec3(.54,.84,1.),frost,.34*coating);
-  }
+  // Broad painted bands and a limited palette on the glacier faces.
+  vec2 ice_uv=coord*.058+.025*grain.rg;
+  float value=textureLod(rime,ice_uv,3.).g;
+  float band=floor(clamp(value+.09*grain.r,0.,.99)*6.)/5.;
+  base=mix(vec3(.065,.136,.208),vec3(.46,.66,.72),band);
+  float snowline=smoothstep(.55,.98,axis.y*.72+grain.g*.44);
+  base=mix(base,vec3(.68,.76,.80),snowline*.65+(cascade?.13:0.));
   EMISSION=base*.13;
   if(abs(p.x+550.)<32.){
    float light=exp(-.014*pow(abs(p.z+278.),2.));
@@ -49,15 +47,48 @@ void fragment(){
    base*=.56+.44*beam;
    EMISSION+=base*light*(.12+1.34*beam);
   }
-  ROUGHNESS=.41;
-  SPECULAR=.28;
+  ROUGHNESS=.78;
+  SPECULAR=.09;
  }else if(kind==2){
-  vec3 fur=texture(noise_tex,uv*vec2(5.,.58)).rgb;
-  base=mix(vec3(.046,.017,.012),vec3(.39,.164,.058),fur.r*.54+grain.b*.36);
+  // Sample in bind space so the coat follows the stride and swinging trunk.
+  vec2 coat=vec2(p.x+.61*p.z,p.y);
+  coat.x+=.11*sin(2.1*coat.y+coat.x)+.07*grain.r;
+  float locks=texture(noise_tex,coat*vec2(1.54,.39)).r;
+  float hair=texture(noise_tex,coat*vec2(6.14,.72)).g;
+  float nap=texture(rock,coat*vec2(.93,.21)).r;
+  float tone=clamp(.46+.44*(locks-.5)+.43*(hair-.5)+.22*(grain.g-.5)+.58*(nap-.23),0.,1.);
+  base=mix(vec3(.046,.022,.017),vec3(.48,.246,.103),tone);
+  base*=.62+.53*smoothstep(.25,3.5,p.y);
+  EMISSION=base*.15;
+  SPECULAR=.055;
   if(p.x < -550.){
    base=mix(base,vec3(.31,.54,.67),.07+.41*grain.r);
    EMISSION=base*.14;
   }
+ }else if(kind==8){
+  vec2 wall=vec2(p.z+.35*p.x,p.y);
+  vec3 stone=texture(rock,wall*.59+.094*grain.rg).rgb;
+  float tint=texture(noise_tex,wall*.072).r;
+  base=stone*mix(vec3(.58,.61,.68),vec3(1.47,1.19,.91),tint);
+  base*=.55+.45*smoothstep(.62,1.99,p.y-36.);
+  SPECULAR=.06;
+ }else if(kind==9){
+  vec3 paint=vec3(.82,.34,.043)*(.59+.64*grain.g);
+  float wear=texture(noise_tex,uv*1.63).g;
+  base=mix(paint,vec3(.094,.071,.056),smoothstep(.72,.85,.61*wear+.39*grain.r));
+  base*=.48+.52*smoothstep(.2,2.3,p.y-131.);
+ }else if(kind==10){
+  base=vec3(.024,.024,.026)*(.57+.91*grain.r);
+  SPECULAR=.14;
+ }else if(kind==11){
+  vec2 disk=(UV-vec2(.125,.125))*8.9;
+  float radius=length(disk);
+  base=mix(vec3(.008,.019,.03),vec3(.065,.28,.32),smoothstep(.12,.86,radius));
+  base*=.75+.25*cos(radius*41.);
+  EMISSION=vec3(.51,.82,.97)*(1.-smoothstep(.03,.19,length(disk-vec2(.32,.41))));
+  ROUGHNESS=.16;
+ }else if(kind==12){
+  base=vec3(.58,.37,.155)*(.62+.58*grain.r);
  }else if(kind==3){
   vec3 dye=p.x<0.?vec3(.56,.31,.087):vec3(.49,.115,.044);
   base=dye*(.43+.52*grain.r+.47*texture(noise_tex,uv*3.).g);

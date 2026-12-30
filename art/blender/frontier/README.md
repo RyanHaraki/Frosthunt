@@ -18,3 +18,7 @@ The packed Blender file contains eight editable sites. The exporter writes the m
 The winter sky and lake reflection share the alpine panorama. The glacier and frozen crust use the rime texture. The steppe uses the tussock cutout. These three generated source images live in `Frosthunt/textures/maps/frontier`. Rebuilding the terrain leaves them in place.
 
 The mountain panorama belongs to the sky and lake reflection. Keep the fog independent of that image. Its shading and the distant ridge mesh use the same heightfield and world span as the playable terrain.
+
+Keep the mammoth coat on the continuous hide mesh. The material samples the coat before the gait animation. The lodge uses two Godot particle emitters for the hearth. Keep the emitter origin aligned with the rotated log bed when editing the lodge. The camera at the dig faces north. The excavator at Station Polaris parks with its bucket down.
+
+Frontier travel checks foot clearance and headroom. It also tests a short walk in both directions along at least one axis. Use the same movement rules for travel and walking when editing cliffs and decks.

@@ -195,13 +195,13 @@ func landing(point,radius):
 			if d.hp>0 and d.p.distance_to(p)<radius:
 				safe=false
 				break
-		if safe:return p
+		if safe and valley.can_land(p):return p
 	# A large body of water can cover the entire search radius.
 	for x in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
 		for z in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
 			var site=valley.walk(Vector3(x,0,z))
 			if site.y<20.85 or not valley.accessible(site):continue
-			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius):return site
+			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius) and valley.can_land(site):return site
 	return valley.walk(Vector3.ZERO)
 func spawn_point():
 	for i in 200:
@@ -213,7 +213,7 @@ func spawn_point():
 			var ok=true
 			for n in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
 				if abs(valley.floor_at(p+n*3.).y-p.y)>1.32:ok=false
-			if ok and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.):return p
+			if ok and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.) and valley.can_land(p):return p
 	return landing(Vector3.ZERO,205)
 func queue_travel(id,w):
 	if practice:return
