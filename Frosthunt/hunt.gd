@@ -853,6 +853,9 @@ func set_reserve(index,anchors):
 		snow_tracks.queue_free()
 		snow_tracks=null
 	if index==valley.FRONTIER:
+		# Do not carry the menu forest ambience into the winter clearing.
+		wind.stop()
+		birds.stop()
 		snow_tracks=preload("res://scripts/world/snow_tracks.gd").new()
 		add_child(snow_tracks)
 	if wildlife:

@@ -7,7 +7,6 @@ from scipy.signal import butter, sosfiltfilt
 here = Path(__file__).resolve().parent
 out = here.parents[1] / "Frosthunt/audio/ambient"
 rate, source = read(here / "winter_breeze.wav")
-rng = np.random.default_rng(713)
 
 
 def band(signal, low, high):
@@ -22,16 +21,19 @@ def save(name, signal, rms_db):
     write(out / (name + ".wav"), rate, np.int16(y * 32767))
 
 
-# Keep the distant pine rustle and soften the whistle with broader, slow air.
+# Leave the clearing still between two passing breezes. Keep only the soft
+# upper rustle from the recording, without a continuous synthetic wind bed.
 t = np.arange(len(source)) / rate
-air = band(rng.normal(size=len(t)), 110, 540)
-breeze = .56 * band(source, 140, 3500) + .21 * band(source, 1200, 3700)
-breeze += air * (.67 + .095 * np.sin(t * .51) + .12 * np.cos(t * .84))
-# Equal-power overlap. Cut the loop inside the original continuous signal.
-n = 4 * rate
-angle = np.linspace(0, np.pi / 2, n)
-join = breeze[-n:] * np.cos(angle) + breeze[:n] * np.sin(angle)
-save("spindrift", np.r_[breeze[n:-n], join], -23)
+rustle = band(source, 850, 3150)
+breeze = np.zeros_like(t)
+for start, duration, strength in [(4.2, 5.6, .76), (21.7, 7.2, 1.)]:
+    phase = np.clip((t - start) / duration, 0, 1)
+    breeze += strength * rustle * np.sin(np.pi * phase)**2
+save("spindrift", breeze, -39)
+
+# Preserve the independent ice recording when changing the wind.
+rng = np.random.default_rng(713)
+rng.standard_normal(len(source))
 
 # Short, distant flexes of lake ice. No continuous bass under the wind.
 t = np.arange(rate * 41) / rate
