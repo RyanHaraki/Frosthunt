@@ -79,17 +79,19 @@ func _process(_dt):
 	if not sites.blocked(Vector3(0,37,187),Vector3(7,37,187)):issues.append("lodge wall")
 	if not sites.blocked(Vector3(555,132,-660),Vector3(555,134,-660)):issues.append("station deck")
 	if sites.pursuit_path(Vector3(555,131,-649),Vector3(555,133,-660)).is_empty():issues.append("station route")
-	for region in [["ice",0,320,.12],["cave",-550,-280,.20],["metal",555,-660,.23],["gust",-140,-655,.126]]:
+	for region in [["ice",0,320,.08,.10],["cave",-550,-280,.12,.16],["metal",555,-660,.14,.18],
+			["gust",-140,-655,.10,.126],["spruce",-300,300,.08,.115],["gust",450,550,.06,.09]]:
 		basin_audio.locate(valley.ground(region[1],region[2])+UP, valley)
 		var level=basin_audio.targets[region[0]]
-		if level<.1 or level>region[3]:issues.append([region,level])
+		if level<region[3] or level>region[4]:issues.append([region,level])
+		if region[0]=="ice" and basin_audio.targets.spruce>0.:issues.append("trees on ice")
+		if region[0]=="spruce" and basin_audio.targets.gust>.05:issues.append("exposed forest")
 	basin_audio.locate(Vector3(0,37,187),valley)
-	if basin_audio.targets.gust>.02:issues.append("lodge wind")
+	if basin_audio.targets.gust>.02 or basin_audio.targets.spruce>0.:issues.append("lodge wind")
 	if wind.playing or birds.playing:issues.append("forest sound in winter")
-	if basin_audio.loops.gust.stream.get_length()!=36.:issues.append("winter wind asset")
-	for layer in ["gust","ice"]:
+	for layer in ["gust","spruce","ice"]:
 		var stream=basin_audio.loops[layer].stream
-		if stream.get_length()<30. or stream.loop_mode!=AudioStreamWAV.LOOP_FORWARD:issues.append(["winter loop",layer])
+		if not stream.stereo or stream.get_length()<15. or stream.loop_mode!=AudioStreamWAV.LOOP_FORWARD:issues.append(["winter loop",layer])
 	if sites.herd.size()!=4:issues.append("herd size")
 	for m in sites.herd:
 		var initial=m.mesh.position

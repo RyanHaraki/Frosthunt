@@ -23,7 +23,17 @@ const ROOMS=[
 ]
 const CAVERN=AABB(Vector3(10,18,-609),Vector3(18,7,15))
 var frozen=false
+const WINTER_CALLS=[
+	preload("res://audio/ambient/chickadee0.wav"),
+	preload("res://audio/ambient/chickadee1.wav"),
+	preload("res://audio/ambient/chickadee2.wav")
+]
+var last_call=-1
+var breeze=.38
+var breeze_goal=.38
+var breeze_time=0.
 const WINTER={
+	"spruce":preload("res://audio/ambient/spruce.wav"),
 	"gust":preload("res://audio/ambient/spindrift.wav"),
 	"ice":preload("res://audio/ambient/icefield.wav"),
 	"metal":BEDS.metal,"cave":BEDS.cave
@@ -56,7 +66,7 @@ func _ready():
 	for key in beds:
 		var player=AudioStreamPlayer.new()
 		player.stream=beds[key]
-		if key in ["gust","ice","vent","caldera","wind","surf"]:
+		if key in ["gust","spruce","ice","vent","caldera","wind","surf"]:
 			player.stream=player.stream.duplicate()
 			player.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 			player.stream.loop_end=roundi(player.stream.get_length()*player.stream.mix_rate)
@@ -77,8 +87,14 @@ func locate(p,land):
 		cave=coverage(p,AABB(Vector3(-561,87,-310),Vector3(22,17,60)))
 		var frost=maxf(land.moisture(p.x,p.z),cave)
 		frost=maxf(frost,1.-smoothstep(14.,48.,pt.distance_to(Vector2(-605,166))))
-		var exposure=.10+.025*smoothstep(42.,136.,p.y)
-		targets={gust=exposure*(1.-.86*maxf(cave,maxf(inside,shelter))),ice=.11*frost,cave=.19*cave,metal=.22*inside}
+		# Match the tree mask, including clearings on the frozen lake.
+		var region=land.zone(p.x,p.z)
+		var trees=region.r*(1.-smoothstep(.05,.36,region.a))*(1.-frost)
+		var outside=1.-maxf(cave,maxf(inside,shelter))
+		var exposure=lerpf(.083,.123,smoothstep(42.,136.,p.y))
+		targets={gust=exposure*(1.-.68*trees)*lerpf(.11,1.,outside),
+			spruce=.112*trees*outside,ice=.094*frost*(1.-maxf(inside,shelter)),
+			cave=.14*cave,metal=.16*inside}
 		return
 	if volcanic:
 		var pt=Vector2(p.x,p.z)
@@ -114,7 +130,18 @@ func accent(game,p):
 	var heading=Vector3.FORWARD.rotated(Vector3.UP,rng.randf()*TAU)
 	var pitch=rng.randf_range(.88,1.08)
 	# No random movement or electrical cues in the volcanic reserve.
-	if volcanic or frozen:return
+	if volcanic:return
+	if frozen:
+		# Calls come from the treeline. Keep them away from open ice and interiors.
+		if targets.spruce<.025:return
+		var at=p+heading*16.
+		var region=game.valley.zone(at.x,at.z)
+		if region.r<.32 or region.a>.36 or game.valley.moisture(at.x,at.z)>.1:return
+		if last_call<0:last_call=rng.randi_range(0,WINTER_CALLS.size()-1)
+		else:last_call=(last_call+rng.randi_range(1,WINTER_CALLS.size()-1))%WINTER_CALLS.size()
+		at.y=game.valley.h(at.x,at.z)+6.
+		game.sample_sound(WINTER_CALLS[last_call],at,false,-14.,pitch,46.)
+		return
 	if inside>.65:
 		if rng.randf()<.45:
 			game.sample_sound(BUZZ,p+heading*2.,false,-2.,pitch,10.)
@@ -148,12 +175,22 @@ func advance(game,p,dt,dip):
 	if next_event<=0. and quiet<=0. and dip<.5:
 		accent(game,p)
 		next_event=rng.randf_range(13.,36.)
+	# Wind changes independently of the loop points. Crossfade sheltered and
+	# exposed terrain separately so a sudden move indoors still sounds local.
+	if frozen:
+		breeze_time-=dt
+		if breeze_time<=0.:
+			breeze_time=rng.randf_range(5.,16.)
+			breeze_goal=rng.randf_range(.18,.39) if breeze_goal>.45 else rng.randf_range(.56,1.)
+		breeze=lerpf(breeze,breeze_goal,1.-exp(-dt*.38))
 	# Fade in linear amplitude. Stop decoding inaudible layers.
 	var alpha=1.-exp(-dt*2.)
 	var gain=db_to_linear(-dip)
 	for key in loops:
 		var stream=loops[key]
 		var target=targets[key]*gain
+		if frozen and key in ["gust","spruce"]:
+			target*=breeze*(.32 if quiet>0. else 1.)
 		if quiet>0. and key in ["jungle","marsh","frogs"]:target*=.045
 		var level=lerpf(db_to_linear(stream.volume_db),target,alpha)
 		if level<.001 and target<.001:
