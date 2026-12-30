@@ -41,6 +41,59 @@ def basalt(x,z,h,r=1.4,y=-.6):
     shade=geo.uniform(.68,1.13)
     tint(first,(shade,shade*geo.uniform(.89,1.),shade*geo.uniform(.84,1.03)))
     solid((x,y+h*.5,z),(r*1.65,h,r*1.58))
+def oil_drum(x,z,index):
+    # A single wrap keeps the shaded rolling hoops aligned with the silhouette.
+    angle=(.46,2.4,3.67,1.32)[index]
+    axes=[V((cos(angle+i*tau/12),0,-sin(angle+i*tau/12))) for i in range(12)]
+    def circle(y,r):
+        return [V((x,y,z))+r*a for a in axes]
+    # The vertical coordinates are pixels on the painted side strip.
+    profile=[(490,.48),(474,.48),(469,.455),(349,.455),(334,.48),(323,.455),
+             (189,.455),(174,.48),(163,.455),(44,.455),(37,.48),(22,.48)]
+    rings=[circle(.16+(490-v)*1.4/468,r) for v,r in profile]
+    first=len(faces)
+    for j,(low,high) in enumerate(zip(rings,rings[1:])):
+        a,b=[(p[0]-22)/468 for p in profile[j:j+2]]
+        for i in range(12):
+            k=(i+1)%12
+            face([low[i],low[k],high[k],high[i]],43+index%2,
+                 [(i/12,a),((i+1)/12,a),((i+1)/12,b),(i/12,b)])
+    if index>1:tint(first,(.78,.73,.63))
+    lid=circle(1.536,.441)
+    skin([rings[-1],circle(1.56,.441),lid],IRON,12)
+    face(lid,46,[(.5+.5*cos(i*tau/12),.5+.5*sin(i*tau/12)) for i in range(12)])
+
+def travelling_block():
+    # Two guard plates flank the open cable channel. The pulley runs on a
+    # through axle. Both ropes enter tangentially at the 36 cm groove radius.
+    rim=[(-.35,.50),(-.50,.30),(-.50,-.18),(-.21,-.76),
+         (.21,-.76),(.50,-.18),(.50,.30),(.35,.50)]
+    for s in signs:
+        front=[V((s*x,7+y,.26*s)) for x,y in rim]
+        back=[v-Z*.11*s for v in front]
+        face(front,47,[(x+.5,(.5-y)/1.26) for x,y in rim])
+        face(back[::-1],GOLD,[(x+.5,(.5-y)/1.26) for x,y in reversed(rim)])
+        for j in range(len(rim)):face([front[j-1],back[j-1],back[j],front[j]],GOLD)
+        rod((0,7,.26*s),(0,7,.33*s),.128,IRON,6)
+        rod((0,7,.33*s),(0,7,.355*s),.109,TIN,6)
+        rod((0,7,.064*s),(0,7,.13*s),.414,IRON,12)
+    rod((0,7,-.15),(0,7,.15),.316,TIN,12)
+    rod((0,6.22,0),(0,6.62,0),.18,IRON,8)
+    rod((0,6.13,0),(0,6.27,0),.239,GOLD,8)
+    rod((0,5.94,0),(0,6.13,0),.136,TIN,8)
+    # Sweep a forged hook from the swivel to a tapered return point.
+    spine=[(0,5.96,.145),(0,5.68,.15),(-.225,5.39,.157),(-.24,5.15,.167),
+           (-.11,4.94,.174),(.125,4.88,.167),(.34,4.98,.122),(.463,5.22,.072),
+           (.435,5.39,.021)]
+    points=[V((x,y,0)) for x,y,r in spine]
+    rings=[]
+    for i,p in enumerate(points):
+        direction=points[min(i+1,len(points)-1)]-points[max(0,i-1)]
+        side=direction.cross(Z).normalized()
+        rings.append([p+spine[i][2]*(Z*cos(j*tau/7)+side*sin(j*tau/7)) for j in range(7)])
+    skin(rings,IRON,7)
+    face(rings[-1],IRON,[(.5+.4*cos(j*tau/7),.5+.4*sin(j*tau/7)) for j in range(7)])
+
 def wreck():
     # Twin hull ribs, open bow, folded loading ramp and wheelhouse.
     start('Landing','Blackglass Landing',-340,20.38,1090)
@@ -94,7 +147,7 @@ def wreck():
         a=-3.4+i*.23
         top=crate(a,.16,-4+i*1.36,1.25)
         if i in (0,1,4):crate(a,top,-4+i*1.36,.82)
-    for i in range(4):rod((2.7,.17,-4+1.1*i),(2.7,1.58,-4+1.1*i),.48,RUST,12)
+    for i in range(4):oil_drum(2.7,-4+1.1*i,i)
     solid((2.7,.86,-2.35),(1,1.44,4.32))
     lantern(3,.16,10)
     crate(-8,-.51,16,1.5)
@@ -134,6 +187,8 @@ def petrified():
     for i in range(9):basalt(-5-i,-8+i*1.7,rand(1,5),.76)
     finish()
 
+exec(Path(__file__).with_name("skull.py").read_text())
+
 def grave():
     start('Ossuary','The Ossuary',-662,34,639)
     for i in range(15):
@@ -146,14 +201,9 @@ def grave():
             for j in range(8):
                 rod(pts[j],pts[j+1],.47-j*.032,BONE,8,.438-j*.032)
                 if j>=5:solid(pts[j].lerp(pts[j+1],.5),(.66,abs(pts[j].y-pts[j+1].y)+.3,.58))
-    lump((1,1.32,-22),(3,2.31,3.52),BONE)
-    solid((1,1.5,-22),(5,3,6))
-    for s in signs:
-        lump((1+s*2.51,1.78,-21),(.31,.69,1.13),IRON)
-        rod((1+s*2,.42,-21),(1+s*.94,.36,-28),.49,BONE)
-        for j in range(10):
-            p=V((1+s*(1.77-j*.09),.6,-23-j*.51))
-            rod(p,p+Y*rand(.48,.92),.14,BONE,6,.015)
+    skull()
+    # Preserve the seed sequence of the original three eight-sided rocks and teeth.
+    for _ in range(3*8*5+20):rng.random()
     tent(12,0,4)
     for j in range(17):
         z=rand(-19,16)
@@ -254,8 +304,7 @@ def bore():
     for s in signs:
         rod((.36*s,24,0),(.36*s,7,0),.046,IRON)
         rail((s*2,24,-2),(s*2,24,2),4)
-    box(0,7,0,1.26,1.67,.78,GOLD)
-    path([(0,6.4,0),(0,5.4,0),(.42,5,0),(.81,5.32,0)],.14,IRON)
+    travelling_block()
     for j in range(3):
         x=-11-j*4
         rod((x,0,-7),(x,7,-7),1.79,TIN,14)

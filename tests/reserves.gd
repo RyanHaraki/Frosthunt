@@ -5,6 +5,14 @@ func _process(_dt):
 	checked_reserve=true
 	var errors=[]
 	if valley.reserve!=launch_reserve() or valley.atlas==null:errors.append("map")
+	# Old bones and fresh remains each share one textured surface.
+	for fresh in [false,true]:
+		var remains=territories.ribs(fresh)
+		if remains.get_surface_count()!=1 or remains.surface_get_material(0).albedo_texture!=preload("res://textures/terrain/remains.png"):
+			errors.append(["remains material",fresh])
+		var arrays=remains.surface_get_arrays(0)
+		if arrays[Mesh.ARRAY_TEX_UV].size()!=arrays[Mesh.ARRAY_VERTEX].size() or remains.get_faces().size()>6000:
+			errors.append(["remains UVs or triangle count",fresh])
 	# Shared terrain must match the collision grid for both map scales.
 	var cells=roundi(valley.TILE/valley.CELL)
 	if valley.grid.surface_get_array_len(0)!=(cells+1)*(cells+1) or valley.grid.surface_get_array_index_len(0)!=cells*cells*6:errors.append("terrain grid")

@@ -1,8 +1,8 @@
 # Field prop review
 
-These are recommendations from close views in the game. The order reflects how much the silhouette or material hides the purpose of each object.
+All seven groups have been rebuilt. Use the original observations and art direction below to check future exports.
 
-| Priority | Site | Observation | Suggested change |
+| Priority | Site | Observation | Art direction |
 | --- | --- | --- | --- |
 | 1 | The Ossuary, Ashlands | The skull has a solid face and two straight jaw bars. | Open the eye sockets. Shape the snout, cheek arches and jaw hinge. Paint the bone seams and stains. |
 | 2 | Pump Station, Blackwater Basin and Meridian Borefield, Ashlands | Both desks have the same pair of dial boxes. A lamp obscures one gauge. | Build a shared angled panel with gauge rims and a lever. Paint the scales and panel seams. Move the lamp clear of the controls. |

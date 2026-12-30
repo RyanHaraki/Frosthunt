@@ -87,7 +87,7 @@ def lodge():
     light(-3.34,1.69,1.34,5,2.8)
     light(3.0,1.27,1.26,6,2.8)
     lamp(-3.95,1.056,1.5)
-    box(-1.86,1.27,1.58,.65,.43,.37,GREEN,front=RADIO,angle=pi)
+    radio(-1.86,1.056,1.58,pi)
     hearth=len(verts)
     # Broken courses of fieldstone over a sooty firebox.
     box(2.8,1.68,-3.83,2.85,3.36,.12,RUBBER)

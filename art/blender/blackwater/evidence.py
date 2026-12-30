@@ -41,4 +41,10 @@ d.ellipse((209,251,289,304),outline='#8d3921',width=4)
 d.line((242,299,187,389,81,389),fill='#8d3921',width=3)
 for j in range(10):d.rectangle((315+j*13,411,327+j*13,425),fill='#413c2b' if j%2 else '#dfd5aa')
 save(8)
+from instrument_paint import instruments
+instruments(atlas)
+from skull_paint import skull_tiles
+skull_tiles(atlas)
+from industry_tiles import industry_tiles
+industry_tiles(atlas)
 atlas.save(out/'records.png')

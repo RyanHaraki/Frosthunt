@@ -117,6 +117,8 @@ def crate(x,y,z,s=1,angle=None):
     for i in signs:box(x+i*.42*s*cos(a),y+.75*s,z-i*.42*s*sin(a),.058*s,.04*s,.77*s,TIN,angle=a)
     return y+.77*s
 
+exec((src/"instruments.py").read_text())
+
 def desk(x,y,z,w=3,kit="samples"):
     box(x,y+.91,z,w,.12,.85,PLATE)
     solid((x,y+.45,z),(w,.9,.8))
@@ -124,17 +126,16 @@ def desk(x,y,z,w=3,kit="samples"):
     surface=y+.97
     if kit=="computer":
         terminal(x+.45,surface,z-.1,0)
-        box(x+.45,surface+.03,z+.31,.69,.06,.21,IRON,top=RADIO)
+        keyboard(x+.45,surface,z+.317)
     elif kit=="dispatch":
         panel((x-.4,surface+.004,z),X*1.21+Z*.09,X*.05-Z*.72,MAP)
         if key=="Station":
             for i in range(2):rod((x+.54+i*.16,surface+.068,z-.29),(x+.61+i*.16,surface+.068,z+.29),.07,WALL)
     elif kit=="pump":
-        for i in range(2):box(x-.45+i*.74,surface+.29,z-.11,.73,.58,.48,GREEN,front=DIAL)
-        rod((x+1,surface+.09,z),(x+1.58,surface+.09,z),.09,RUST)
+        console(x-.08,surface,z)
     elif kit=="logs":
         for i in range(3):box(x-.42,surface+.034+i*.068,z,.61,.068,.44,TARP,angle=i*.12,top=TARP)
-        box(x+.65,surface+.19,z,.62,.38,.39,GREEN,front=RADIO)
+        radio(x+.65,surface,z)
     elif kit=="cores":
         for i in range(4):rod((x-.93,surface+.078,z-.27+i*.18),(x+.14,surface+.078,z-.27+i*.18),.08,ROCK,8)
     else:

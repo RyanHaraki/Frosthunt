@@ -57,8 +57,8 @@ for j in range(5):
     box(-9.21,.48,z,.99,.94,1.3,GREEN,True)
     panel((-8.704,.47,z),-Z*1.24,Y*.85,DRAWER)
     box(-9.18,1.02,z,1.28,.13,1.32,PLATE)
-    if j in (0,4):
-        box(-9.29,1.535,z,1.12,.9,.69,GREEN,front=DIAL if j==0 else RADIO,angle=pi/2)
+    if j==0:console(-9.29,1.085,z,pi/2,.79)
+    elif j==4:radio(-9.29,1.085,z,pi/2)
     elif j==2:
         panel((-9.845,2.12,z),-Z*1.27,Y*1.51,CHART)
         box(-9.13,1.16,z,.72,.15,.96,TARP,top=CASE)
@@ -191,7 +191,12 @@ for x in [-5.22,6]:
         q=p+V((.66*cos(a),.66*sin(a),0))
         rod(q,p+V((.66*cos(b),.66*sin(b),0)),.072,RUST)
         if j%3==0:rod(p,q,.049,RUST)
-    for i in [-1,0,1]:box(x+i*.52,2.64,-.44,.52,.55,.33,IRON,False,DIAL)
+    # A pressure tap on each pump feeds a single round gauge.
+    rod((x,2.26,-.44),(x,2.64,-.44),.063,TIN,6)
+    rod((x,2.73,-.54),(x,2.73,-.36),.255,IRON,12)
+    dial=[(cos(i*tau/12),sin(i*tau/12)) for i in range(12)]
+    face([(x+.224*u,2.73+.224*v,-.355) for u,v in dial],DIAL,
+         [(.5+.409*u,.5-.409*v) for u,v in dial])
 for z in [-4,-1.45]:
     path([(6,2,z),(9,2,z),(10,1.67,z),(10.7,.88,z),(10.8,-1,z)],.85,GREEN,10)
     rod((8,2,z),(8.28,2,z),.92,RUST,10)
@@ -266,9 +271,7 @@ for x in [-1.32,-.61]:
     box(x,1.02,-1.13,.63,.87,.13,TARP)
     for s in signs:box(x+s*.23,1.13,-1.04,.06,1.12,.06,IRON)
 box(-.2,.013,0,3.7,.023,2.61,PLATE)
-box(2.86,.745,0,.41,1.49,2.4,IRON)
-panel((2.64,1.17,0),Z*1.8,Y*.62,RADIO)
-for s in signs:box(2,.49,s*.67,.69,.93,.7,IRON)
+cockpit()
 light(0,2.53,.33,4,2.5)
 # Animal crate cut open on the near side.
 box(1.11,.1245,-.46,1.24,.2,1.32,WOOD,True)

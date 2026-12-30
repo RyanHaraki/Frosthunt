@@ -57,45 +57,82 @@ func setup(valley,dens):
 		remains.transform=Transform3D(Basis(Quaternion(Vector3.UP,normal))*Basis(Vector3.UP,i*2.4),site)
 		land.add_child(remains)
 
-func bone(st,a,b,r):
-	var axis=(b-a).normalized()
-	var side=axis.cross(Vector3.UP if absf(axis.y)<.97 else Vector3.RIGHT).normalized()
-	var tangent=axis.cross(side)
-	for j in 6:
-		var v=side*cos(j*PI/3.)+tangent*sin(j*PI/3.)
-		var w=side*cos((j+1)*PI/3.)+tangent*sin((j+1)*PI/3.)
-		for p in [a+v*r,b+v*r,b+w*r*.9,a+v*r,b+w*r*.9,a+w*r]:
-			st.add_vertex(p)
-func ribs():
+# Each bone follows a continuous strip of the atlas. W is the radius at
+# each cross section. Use one mesh and one material for the entire carcass.
+func bone(st,path,strip=0,guide=Vector3.BACK,aspect=1.,sides=5):
+	var previous=[]
+	for k in path.size():
+		var a=path[maxi(0,k-1)]
+		var b=path[mini(k+1,path.size()-1)]
+		var axis=Vector3(b.x-a.x,b.y-a.y,b.z-a.z).normalized()
+		var cross=axis.cross(guide).normalized()
+		var along=cross.cross(axis)
+		var p=path[k]
+		var center=Vector3(p.x,p.y,p.z)
+		var ring=[]
+		for j in sides+1:
+			var angle=TAU*(j%sides)/sides-(PI*.5 if strip==2 else 0.)
+			ring.append([center+(along*cos(angle)*aspect+cross*sin(angle))*p.w,
+				Vector2((strip+.04+.92*j/sides)*.25,.02+.96*k/(path.size()-1))])
+		for j in sides:
+			if k>0:
+				for v in [previous[j],ring[j],ring[j+1],previous[j],ring[j+1],previous[j+1]]:
+					st.set_uv(v[1])
+					st.add_vertex(v[0])
+			if k==0 or k==path.size()-1:
+				st.set_uv(Vector2((strip+.5)*.25,.02))
+				st.add_vertex(center)
+				for v in ([ring[j],ring[j+1]] if k==0 else [ring[j+1],ring[j]]):
+					st.set_uv(v[1])
+					st.add_vertex(v[0])
+		previous=ring
+
+func ribs(fresh=false):
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mat=StandardMaterial3D.new()
-	mat.albedo_color=Color("b4a17c")
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture=preload("res://textures/terrain/remains.png")
 	mat.roughness=1.
 	st.set_material(mat)
-	bone(st,Vector3(-.95,.04,0),Vector3(.78,.08,0),.065)
-	for j in 8:
-		var base=Vector3(j*.145-.54,.06,0.)
-		var radius=.19+.11*sin(j*.48)
+	bone(st,[Vector4(-.93,.05,0,.055),Vector4(-.5,.075,0,.082),Vector4(.3,.07,0,.07),Vector4(.79,.075,.03,.056)],1)
+	for j in 9:
+		var x=.49-.126*j
+		var size=.16+.13*sin(.39*j+.28)
 		for side in [-1,1]:
-			var a=base
-			for k in range(1,4 if (j+side)%4 else 3):
-				var b=base+Vector3(k*.036,radius*(1.-cos(.86*k)),side*radius*sin(.86*k))
-				bone(st,a,b,.03-.003*k)
-				a=b
-	bone(st,Vector3(.12,.05,-.42),Vector3(.95,.04,-.68),.042)
-	bone(st,Vector3(-.17,.04,.51),Vector3(-.84,.04,.42),.036)
-	# Knuckles along the spine, a broken pelvis and a tapered jaw.
-	for i in 12:
-		var x=-.84+.13*i
-		bone(st,Vector3(x,.08,0),Vector3(x-.04,.17,0),.045)
-	for side in [-1,1]:
-		bone(st,Vector3(-.79,.08,0),Vector3(-.97,.13,.2*side),.072)
-		bone(st,Vector3(.74,.1,0),Vector3(.9,.21,.13*side),.086)
-		bone(st,Vector3(.9,.21,.13*side),Vector3(1.26,.085,.055*side),.064)
-		bone(st,Vector3(.83,.045,.1*side),Vector3(1.27,.04,.055*side),.036)
+			var arc=[]
+			var broken=(j+side)%5==0
+			for k in (4 if broken else 6):
+				var angle=k*(.54+.02*sin(j))+side*.045
+				arc.append(Vector4(x-(.012+j*.002)*k,.086+size*(1.-cos(angle))*.83,
+					side*size*sin(angle),.034-.0045*k))
+			bone(st,arc,(j+side+3)%2,Vector3.RIGHT,1.25)
+	# Vertebral processes, pelvis, and two disarticulated long bones.
+	for j in 12:
+		var x=-.74+.121*j
+		bone(st,[Vector4(x,.065,0,.05),Vector4(x-.02,.125,0,.042),Vector4(x-.045,.176+.022*sin(j),0,.018)],j%2,Vector3.BACK,.75,4)
+	for s in [-1,1]:
+		bone(st,[Vector4(-.73,.065,0,.052),Vector4(-.84,.074,s*.11,.083),
+			Vector4(-1.03,.112,s*.2,.048)],1,Vector3.UP,1.3)
+		var root=.1*s
+		bone(st,[Vector4(root,.041,-s*.43,.068),Vector4(root+.11*s,.047,-s*.45,.037),
+			Vector4(root+.43*s,.048,-s*.5,.03),Vector4(root+.68*s,.054,-s*.59,.059),
+			Vector4(root+.73*s,.049,-s*.61,.039)],1)
+	# The cheek arches frame open eye sockets above a broken lower jaw.
+	bone(st,[Vector4(.69,.083,.03,.067),Vector4(.79,.14,.03,.131),
+		Vector4(.9,.188,.04,.086),Vector4(1.03,.129,.065,.074),Vector4(1.24,.075,.12,.045)],2,Vector3.BACK,1.15,7)
+	for s in [-1,1]:
+		bone(st,[Vector4(.76,.12,.03+s*.084,.056),Vector4(.88,.084,.04+s*.144,.035),
+			Vector4(1.02,.116,.065+s*.069,.034)],0)
+		bone(st,[Vector4(.825,.081,.03+s*.118,.043),Vector4(.945,.037,.04+s*.1,.032),
+			Vector4(1.12,.024,.09+s*.071,.021),Vector4(1.24,.027,.12+s*.032,.026)])
+	if fresh:
+		for j in 4:
+			var x=-.66+.397*j
+			var z=.078*sin(j*4.)
+			bone(st,[Vector4(x-.21,.02,z,.044),Vector4(x-.09,.051,z+.025,.126),
+				Vector4(x+.075,.046,z-.03,.1),Vector4(x+.184,.012,z,.028)],3,Vector3.BACK,1.47,6)
 	st.generate_normals()
+	st.index()
 	return st.commit()
 
 func build(d):
@@ -212,13 +249,7 @@ func waypoint(d,site,distance):
 
 # Leftovers at the start of a survey trail are scenery, not hunter kills.
 func place_remains(points):
-	var skeleton=ribs()
-	var scraps=SphereMesh.new()
-	scraps.radial_segments=8
-	scraps.rings=4
-	scraps.material=StandardMaterial3D.new()
-	scraps.material.albedo_color=Color("622f24")
-	scraps.material.roughness=.87
+	var skeleton=ribs(true)
 	for i in points.size():
 		var p=points[i]
 		var remains=MeshInstance3D.new()
@@ -228,11 +259,3 @@ func place_remains(points):
 		var normal=Vector3(-g.x,1.,-g.y).normalized()
 		remains.transform=Transform3D(Basis(Quaternion(Vector3.UP,normal))*Basis(Vector3.UP,i*2.4),p)
 		land.add_child(remains)
-		for j in 4:
-			var meat=MeshInstance3D.new()
-			meat.mesh=scraps
-			meat.visibility_range_end=45.
-			meat.scale=Vector3(.48-.068*j,.24-.035*j,.42-.042*j)
-			meat.position=Vector3(-.64+j*.41,.055,.12*sin(j*4.+i))
-			meat.rotation.y=.43*j
-			remains.add_child(meat)

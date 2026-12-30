@@ -206,7 +206,7 @@ def dress():
         terminal(1.57,6.97,-2.69,3)
         field_glasses(.31,6.975,-2.47)
         # Radio chassis, side cradle and an insulated lead with both ends attached.
-        box(2.51,7.19,-2.59,.62,.44,.51,GREEN,front=RADIO)
+        radio(2.51,6.97,-2.53)
         box(2.14,7.17,-2.47,.14,.13,.21,IRON)
         box(2.125,7.18,-2.37,.105,.26,.096,TARP)
         for y in [7.08,7.29]:
@@ -237,7 +237,7 @@ def dress():
         for j in range(3):
             box(-5.51+j*.88,2.73,4.55,.77,1.24,.15,IRON)
             for k in range(6):box(-5.51+j*.88,2.23+k*.2,4.66,.73,.061,.16,TIN)
-        lantern(-3.98,.97,-5.47)
+        lantern(-3.16,.97,-5.66)
     elif key=='Wreck':
         # Seat harnesses, oxygen bottle, exposed control runs and a torn cargo net.
         for x in [-1.32,-.61]:
