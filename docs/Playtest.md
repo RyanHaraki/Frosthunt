@@ -1,10 +1,10 @@
-# Frosthunt 77 · The Hollow
+# Frosthunt 78 · Cinder
 
-Use this build on all four computers. Open Frosthunt-77.app on Mac or Frosthunt-77.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-78.app on Mac or Frosthunt-78.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
-## Three hunting reserves
+## Four hunting reserves
 
 Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
 
@@ -13,6 +13,18 @@ Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separat
 | Frostpine Valley | Cretaceous | Follow the central river from the lake islands into the northern highlands. |
 | Blackwater Basin | Meridian Biosystems, Reserve 01 | Follow the service road from Research Station 01 to the pumping station. Look for three tanks beside the pump house. Follow the orange poles east to the Boneyard. |
 | The Ashlands | Late Cretaceous | Follow the coastal trail from Blackglass Landing through the rib cage at the Ossuary. |
+| The Frozen Frontier | Pleistocene | Cross Mirror Lake to Last Light Lodge. Follow the eastern trail to the bridge at Frostfall. |
+
+## The Frozen Frontier
+
+Select **The Frozen Frontier** in **Hunt solo** or **Host hunt**. Press **M** to see the eight pins. The reserve covers 2 × 2 km. Each hunt starts with 14 independent Utahraptors.
+
+- Cross **Mirror Lake** on foot. Look for the upturned canoe on the southwest shore.
+- Enter **Last Light Lodge** from the lakeside deck.
+- Follow the western trail past the excavation at **Mammoth’s Rest**. Enter **The Blue Cathedral** from either end or through the east passage.
+- Follow the flags at **Deadman’s Pass**. Take the stairs into **Station Polaris**.
+- Cross the suspension bridge at **Frostfall**. Follow the river north to the top of the frozen falls.
+- Look for the herd on **The Golden Steppe** in the southeast. Four mammoths walk short loops through the grass. They are scenery and do not count as hunting targets.
 
 ## The Ashlands
 
