@@ -49,6 +49,7 @@ func attach(r: Node3D, reserve: int) -> void:
 			body_skin.add_bind(i, rest.affine_inverse())
 
 	coat.shader = preload("res://scripts/raptors/cinder.gdshader")
+	coat.set_shader_parameter(&"scales", preload("res://models/raptor/cinder/scales.res"))
 	coat.set_shader_parameter(&"joint_delta", joint_texture)
 	var body := MeshInstance3D.new()
 	body.name = "Body"

@@ -1,4 +1,5 @@
 shader_type spatial;
+uniform sampler2D scales : filter_linear_mipmap, repeat_enable;
 uniform sampler2D atlas:source_color,filter_linear_mipmap;
 vec3 read_hide(vec2 pt,vec4 rect,vec4 bounds) {
 	vec2 f=(pt-bounds.xy)/(bounds.zw-bounds.xy);
@@ -22,7 +23,7 @@ void vertex(){
 	VERTEX += (pose5 * texelFetch(joint_delta,ivec2(5,VERTEX_ID),0)).xyz;
 }
 void fragment(){
-	float x=UV2.x;
+	float x=abs(UV2.x);
 	float z=UV.y;
 	float y=-UV.x;
 	vec3 core,leg,shin,tail;
@@ -35,7 +36,7 @@ void fragment(){
 	core=mix(core,tail,smoothstep(.41,.75,-y));
 	float haunch=UV2.y*(1.-smoothstep(1.19,1.64,z));
 	ALBEDO=mix(core,mix(leg,shin,1.-smoothstep(.84,1.04,z)),haunch);
-	ALBEDO=mix(ALBEDO,texture(atlas,head_uv.xy,2.7*(1.-smoothstep(.02,.145,x))).rgb,smoothstep(0.,1.,head_uv.z));
+	ALBEDO=mix(ALBEDO,texture(atlas,head_uv.xy,4.7*(1.-smoothstep(.012,.119,x))).rgb,smoothstep(0.,1.,head_uv.z));
 	vec2 skinUV=vec2(.14+.47*x+.085*y,.14+.19*(z-y*.57));
 	vec3 detail=texture(atlas,skinUV).rgb;
 	vec3 base=textureLod(atlas,skinUV,3.5).rgb;
@@ -48,6 +49,19 @@ void fragment(){
 		jaw.y=1.96+(jaw.y-1.96)/1.13-max(0.,.12-x)*.34;
 		vec3 chin=read_hide(jaw,vec4(0,320,512,160),vec4(1.32,2.04,2.36,1.73));
 		ALBEDO=mix(ALBEDO,chin,head_uv.w);
+	}
+	// Wrap the grain over the crown and around the snout in the bind pose.
+	vec2 hide_uv=vec2(y-.73*x,z-.42*x+.13*y);
+	float relief=texture(scales,hide_uv*vec2(2.15,2.82)).r*1.82;
+	float crown=texture(scales,vec2(UV2.x*2.5,(y-z)*2.3)).r*1.82;
+	relief=mix(relief,crown,head_uv.z*(1.-smoothstep(.048,.106,x)));
+	ALBEDO*=mix(1.,relief,.29+.43*head_uv.z);
+	if(y>1.2 && z>1.94){
+		vec2 socket=(vec2(y,z)-vec2(1.67,2.17))/vec2(.139,.096);
+		float lid=exp(-dot(socket,socket));
+		vec2 hollow=(vec2(y,z)-vec2(1.873,2.102))/vec2(.107,.064);
+		float side=smoothstep(.055,.152,x);
+		ALBEDO*=1.-side*(.46*lid+.34*exp(-dot(hollow,hollow)));
 	}
 	// Rest-space coordinates keep the folds attached as the cheek stretches.
 	if(y>1.51 && z<2.04){

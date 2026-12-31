@@ -9,6 +9,7 @@ func _process(_dt):
 	var atlas=load("res://models/raptor/cinder/"+expected+".png")
 	for i in pack.size():
 		var rig=models[i].get_node("Cinder")
+		if rig.coat.get_shader_parameter("scales")!=preload("res://models/raptor/cinder/scales.res"):errors.append(["scales",i])
 		if rig.coat.get_shader_parameter("atlas")!=atlas:errors.append(["coat",i])
 		var jaw=models[i].get_node("Jaw")
 		if rig.find_bone("Jaw")<0 or jaw.visible or rig.mouth.transform!=jaw.transform:errors.append(["jaw",i])
