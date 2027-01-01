@@ -80,7 +80,8 @@ var bird_level=-3.
 var basin_audio
 var cue_rng=RandomNumberGenerator.new()
 var epoch=-1
-var last_hp=100
+var last_hp=100.
+var next_damage_flash=0.
 var args=OS.get_cmdline_user_args()
 var clips={"roar":preload("res://audio/raptors/roar.wav")}
 func label(parent,txt,x,y,size,color=Color.WHITE):
@@ -693,6 +694,15 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 		if at.origin.distance_to(pos)<35:play_clip("foot",at.origin,false,-1,.57)
 func bleed(d,dt):
 	if d.wounds.is_empty():return
+	var killer=blood_loss(d,dt)
+	if d.hp<=0:die(d,killer,"Blood loss")
+
+func bleed_hunter(u,dt):
+	if u.hp<=0 or u.wounds.is_empty():return
+	blood_loss(u,dt)
+	if u.hp<=0:down_hunter(u,Vector3.BACK.rotated(UP,u.a))
+
+func blood_loss(d,dt):
 	var worst=0.
 	var flow=0.
 	var weighted_side=0.
@@ -718,7 +728,7 @@ func bleed(d,dt):
 			killer=w.owner
 	d.bleeding=flow>.001*dt
 	if flow>0.:trails.bleed_mark(d,flow/dt,weighted_side/flow,dt,elapsed)
-	if d.hp<=0:die(d,killer,"Blood loss")
+	return killer
 func _ready():
 	get_tree().auto_accept_quit=true
 	# Retain the scene across exits, including a local build replacement.
@@ -1066,7 +1076,7 @@ func connected(id):
 		if players.has(id):return
 		var outfit=free_outfit()
 		if outfit<0:return
-		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,fall_yaw=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
+		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100.,wounds=[],mobility=1.,drip=.16,since_drop=1.,last_drop=Vector3.INF,drop_gap=0.,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,fall_yaw=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
 			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
@@ -1898,36 +1908,17 @@ func finish_projectile(i,wound=null):
 	if practice:practice.resolved(projectiles[i].volley,wound)
 	projectiles.remove_at(i)
 
-# Use the authoritative pose, even when the shooter or victim is outside
-# the host camera. Scale the ray into each body region's unit sphere.
+var hunter_anatomy=preload("res://scripts/hunters/anatomy.gd").new()
 func hunter_trace(u,src,dir,limit):
-	var feet=u.p+UP*u.get("lift",0.)
-	if feet.distance_squared_to(src)>pow(limit+2.,2.):return null
-	var local=(src-feet).rotated(UP,-u.a)
-	var ray=dir.rotated(UP,-u.a)
-	var best=null
-	for zone in hunter_zones(u.low):
-		var offset=(local-zone[0])/zone[1]
-		var v=ray/zone[1]
-		var a=v.length_squared()
-		var b=offset.dot(v)
-		var disc=b*b-a*(offset.length_squared()-1.)
-		if disc<0.:continue
-		var root=sqrt(disc)
-		if -b+root<0.:continue
-		var entry=maxf(0.,(-b-root)/a)
-		if entry<=limit:
-			limit=entry
-			best=[entry,zone[2]]
-	return best
+	return hunter_anatomy.trace(u,src,dir,limit)
 
-func hunter_zones(low):
-	var zones=[
-		[Vector3(0,1.04,-.24) if low else Vector3(0,1.66,-.05),Vector3(.15,.18,.17),2.],
-		[Vector3(0,.73,-.04) if low else Vector3(0,1.19,0),Vector3(.29,.33 if low else .43,.235),1.]]
-	for side in [-1,1]:
-		zones.append([Vector3(.12*side,.28,-.08) if low else Vector3(.12*side,.46,0),Vector3(.115,.30 if low else .47,.22 if low else .15),.6])
-	return zones
+func apply_injury(hit,w):
+	hit.wounds.append(w)
+	hit.hp-=w.damage
+	if "Spine" in w.organs:hit.mobility=minf(hit.mobility,.49)
+	elif "Left lung" in w.organs or "Right lung" in w.organs:hit.mobility=minf(hit.mobility,.78)
+	elif w.parts.any(func(region):return region.begins_with("Thigh") or region.begins_with("Shin")):
+		hit.mobility=minf(hit.mobility,.85)
 
 func down_hunter(u,incoming):
 	u.hp=0
@@ -1969,15 +1960,14 @@ func ballistics(dt):
 		var animal=wildlife.trace(b.p,dir,dist) if wildlife else null
 		if animal:dist=animal[1]
 		var victim=null
-		var multiplier=1.
 		if friendly_fire:
 			for peer in players:
 				if peer==b.owner or players[peer].hp<=0:continue
 				var contact=hunter_trace(players[peer],b.p,dir,dist)
 				if contact:
 					victim=players[peer]
-					dist=contact[0]
-					multiplier=contact[1]
+					dist=contact.start
+					trace=contact
 		var endpoint=b.p+dir*dist
 		if not valley.clear_line(b.p,endpoint) or endpoint.y<valley.h(endpoint.x,endpoint.z):
 			var near=0.
@@ -1993,11 +1983,11 @@ func ballistics(dt):
 			finish_projectile(i)
 		elif victim!=null:
 			passing_shot(b,endpoint)
-			var loss=roundi(60.*b.profile.wound_power()*multiplier)
-			victim.hp-=loss
+			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
+			apply_injury(victim,w)
 			if victim.hp<=0:down_hunter(victim,dir)
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
-			hunt_event(blood_spray,endpoint,dir,minf(1.,loss/100.))
+			hunt_event(blood_spray,endpoint,dir,minf(1.,w.damage/100.))
 			finish_projectile(i)
 		elif animal:
 			var a=wildlife.animals[animal[0]]
@@ -2028,14 +2018,9 @@ func ballistics(dt):
 			w.weapon=b.profile.title
 			w.group=b.volley
 			w.pellet=b.pellet+1 if b.profile.projectiles>1 else 0
-			hit.wounds.append(w)
-			if "Spine" in w.organs:hit.mobility=minf(hit.mobility,.49)
-			elif "Left lung" in w.organs or "Right lung" in w.organs:hit.mobility=minf(hit.mobility,.78)
-			elif w.parts.any(func(region):return region.begins_with("Thigh") or region.begins_with("Shin")):
-				hit.mobility=minf(hit.mobility,.85)
 			if not struck.has(hit.id) or hit.hp>0:
 				struck[hit.id]=w
-			hit.hp-=w.damage
+			apply_injury(hit,w)
 			finish_projectile(i,w)
 		else:
 			passing_shot(b,end)
@@ -2306,7 +2291,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	var now=Time.get_ticks_msec()
 	var before=u.p
 	var flat=Vector3(p.x,before.y,p.z)
-	u.p=move_hunter(id,before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)),u)
+	u.p=move_hunter(id,before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)*u.mobility),u)
 	u.stamp=now
 	u.a=a
 	u.aiming=aiming
@@ -2321,7 +2306,7 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 	players={}
 	var j=0
 	for id in ids:
-		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],fall_yaw=data[j+8],life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
+		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=data[j+4],score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],fall_yaw=data[j+8] if data[j+4]<=0 else 0.,mobility=data[j+8] if data[j+4]>0 and data[j+8]>0 else 1.,life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
 		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
 	for d in pack:
@@ -3184,6 +3169,7 @@ func server(dt):
 	else:propagate(dt)
 	for hunter_id in players:
 		var u=players[hunter_id]
+		if friendly_fire:bleed_hunter(u,dt)
 		update_travel(u,hunter_id)
 		if u.has("scan_wave"):scan_animals(hunter_id,u)
 		if hunter_id!=1 and jump_tick(u,u.p,dt):
@@ -3221,8 +3207,9 @@ func server(dt):
 	if tick%3==0 and not route_clients.is_empty():send_routes()
 	if tick%3==0 and players.size()>1:
 		var data=PackedFloat32Array()
+		# Slot 8 carries mobility while alive and the fall direction after death.
 		for u in players.values():
-			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.fall_yaw,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.fall_yaw if u.hp<=0 else u.mobility,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
 		for d in pack:
 			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
@@ -3496,7 +3483,7 @@ func _physics_process(dt):
 		if multiplayer.is_server():record_contact(u,pos,1,[0.,18.,0.])
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
-		pace*=valley.slope_pace(pos,v)
+		pace*=valley.slope_pace(pos,v)*u.mobility
 		var before=pos
 		pos=move_hunter(id,pos,pos+v*dt*pace,jumping)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
@@ -3526,7 +3513,10 @@ func _physics_process(dt):
 	update_bodies(dt)
 	if u.hp<=0 and exam.visible:close_exam()
 	if last_hp>u.hp:
-		damage.color.a=.39
+		# Let the flash fade between hits even while blood loss continues.
+		if u.hp<=0 or last_hp-u.hp>=4. or elapsed>=next_damage_flash:
+			damage.color.a=.39 if u.hp<=0 or last_hp-u.hp>=4. else .12
+			next_damage_flash=elapsed+1.2
 		if u.hp<=0:
 			pause_menu.hide()
 			if overlay.opened:toggle_map(false)

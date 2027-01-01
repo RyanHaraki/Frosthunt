@@ -86,7 +86,7 @@ func wound(t,metres,owner,profile):
 	var hits=[]
 	var damage=clampi(roundi(4+44*tissue*profile.tissue_damage_scale),4,39)
 	var rate=minf(tissue*1.6,.84)
-	for part in ORGANS:
+	for part in t.get("organs",ORGANS):
 		if profile.soft_round and part[1]=="Skull":continue
 		var cross=organ_crossing(part,t.pose,t.p,t.ray)
 		var first=maxf(cross.x,t.start)
