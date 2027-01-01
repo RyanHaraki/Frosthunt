@@ -632,6 +632,22 @@ const TACTICS=preload("res://scripts/raptors/tactics.gd")
 var nearest
 # Snapshots replace the player dictionary. Keep final reports separately.
 var hunter_reports={}
+const IMPACT=preload("res://scripts/impact.gd")
+# Reliable hit updates are independent of the replaceable position snapshots.
+var hunter_marks={}
+
+@rpc("authority","call_local","reliable")
+func surface_hits(id,human,hits):
+	if closing or replay_offered:return
+	if human:
+		if practice:
+			if practice.actor:practice.actor.set_hits(hits)
+			return
+		hunter_marks[id]=hits
+		if others.has(id):others[id].set_hits(hits)
+	else:
+		models[id].get_node("Cinder").set_hits(hits)
+
 
 @rpc("authority","reliable")
 func hunter_report(id,report):
@@ -694,7 +710,7 @@ func die(d,owner,cause):
 	fall_serial+=1
 	hunt_event(fallen,d.id,r.transform,pose,vel,fall_serial,d.wounds,cause,180.,d.get("vapor",0))
 @rpc("authority","call_local","reliable")
-func fallen(index,at,pose,vel,serial,wounds,cause,ttl,vapor=0):
+func fallen(index,at,pose,vel,serial,wounds,cause,ttl,vapor=0,marks=null):
 	var r=models[index] if vapor else raptor(self)
 	r.transform=at
 	for n in r.get_children():
@@ -707,11 +723,14 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl,vapor=0):
 		trails.retire(index)
 		pack[index].hp=0.
 		models[index].hide()
+		models[index].get_node("Cinder").set_hits([])
 		if vapor:
 			plasma_fx.disintegrate(r,vapor==2)
 			return
 		if at.origin.distance_to(pos)<35:play_clip("foot",at.origin,false,-1,.57)
 	fold_jaw(r)
+	if marks==null:marks=IMPACT.recent(wounds)
+	r.get_node("Cinder").set_hits(marks)
 	var rag=preload("res://scripts/raptors/fall.gd").new()
 	add_child(rag)
 	if vel!=null:
@@ -727,7 +746,7 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl,vapor=0):
 			rag.strike(c[0],c[1],impact)
 		if cause!="Blood loss":rag.shove(momentum)
 	else:rag.set_physics_process(false)
-	remains.append({serial=serial,model=r,rag=rag,wounds=wounds,cause=cause,ttl=ttl,index=index})
+	remains.append({serial=serial,marks=marks,model=r,rag=rag,wounds=wounds,cause=cause,ttl=ttl,index=index})
 func bleed(d,dt):
 	if d.wounds.is_empty():return
 	var killer=blood_loss(d,dt)
@@ -1134,17 +1153,22 @@ func connected(id):
 		var outfit=free_outfit()
 		if outfit<0:return
 		hunter_reports.erase(id)
+		hunter_marks.erase(id)
 		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100.,wounds=[],mobility=1.,drip=.16,since_drop=1.,last_drop=Vector3.INF,drop_gap=0.,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,death_impulse=Vector3.ZERO,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
 			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
 			send_history(id)
+			for d in pack:
+				if d.hp>0 and d.wounds:surface_hits.rpc_id(id,d.id,false,IMPACT.recent(d.wounds))
+			for peer in hunter_marks:
+				if players.has(peer):surface_hits.rpc_id(id,peer,true,hunter_marks[peer])
 			for peer in hunter_reports:
 				if players.has(peer):hunter_report.rpc_id(id,peer,hunter_reports[peer])
 			for body in remains:
 				var pose={}
 				for part in body.model.get_children():pose[str(part.name)]=part.transform
-				fallen.rpc_id(id,body.index,body.model.transform,pose,null,body.serial,body.wounds,body.cause,body.ttl)
+				fallen.rpc_id(id,body.index,body.model.transform,pose,null,body.serial,body.wounds,body.cause,body.ttl,0,body.marks)
 func begin():
 	rim.hide()
 	cam.rotation=Vector3.ZERO
@@ -1967,6 +1991,10 @@ func disturb(serial,impacts):
 		for contact in impacts:
 			momentum+=contact[2]
 			body.rag.strike(contact[0],contact[1],contact[2])
+			if contact.size()>3:
+				body.marks.append(contact[3])
+				if body.marks.size()>IMPACT.LIMIT:body.marks.pop_front()
+		body.model.get_node("Cinder").set_hits(body.marks)
 		body.rag.shove(momentum)
 		return
 
@@ -2005,6 +2033,7 @@ func unpack_push(bits:int):
 
 func hit_hunter(u,b,trace,dist,dir):
 	var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
+	w.mark=IMPACT.capture(trace,w,b.profile)
 	w.weapon=b.profile.title
 	w.group=b.volley
 	w.pellet=b.pellet+1 if b.profile.projectiles>1 else 0
@@ -2112,13 +2141,16 @@ func ballistics(dt):
 			passing_shot(b,endpoint)
 			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
 			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
-			moved[fallen_hit.serial].append(impact_data(b,trace,w))
+			var contact=impact_data(b,trace,w)
+			contact.append(IMPACT.capture(trace,w,b.profile))
+			moved[fallen_hit.serial].append(contact)
 			finish_projectile(i)
 		elif hit!=null:
 			passing_shot(b,endpoint)
 			var metres=b.limit-b.left+dist
 			var id=b.owner
 			var w=anatomy.wound(trace,metres,id,b.profile)
+			w.mark=IMPACT.capture(trace,w,b.profile)
 			w.stagger=b.profile.stagger_seconds
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,hit.id)
 			w.contact=impact_data(b,trace,w)
@@ -2140,6 +2172,7 @@ func ballistics(dt):
 	for target in hunters:
 		var u=target[1]
 		if not u.has("push"):continue
+		if not u.has("vapor"):hunt_event(surface_hits,target[0],true,IMPACT.recent(u.wounds))
 		if u.hp<=0:
 			var kick=WeaponProfile.knockback(u.push,80.).limit_length(9.)
 			down_hunter(u,kick,"Brain injury" if u.get("brain_hit",false) else "Impact trauma")
@@ -2169,6 +2202,7 @@ func ballistics(dt):
 				hit.drop_gap=trails.rng.randf_range(2.1,3.6)
 		if hit.hp<=0:die(hit,id,"Brain injury" if "Brain" in w.organs else "Impact trauma")
 		elif players.has(id):
+			hunt_event(surface_hits,index,false,IMPACT.recent(hit.wounds))
 			hunt_event(recoil_pose,index,impulses[index])
 			startled(hit,id,w.contact[2],w.group,true)
 			if w.stagger>0.:
@@ -3446,6 +3480,7 @@ func animate(dt):
 			n.position=u.p
 			n.setup(u.outfit)
 			others[id]=n
+			if hunter_marks.has(id):n.set_hits(hunter_marks[id])
 		var other=others[id]
 		var feet=u.p+UP*u.get("lift",0.)
 		if u.hp<=0:

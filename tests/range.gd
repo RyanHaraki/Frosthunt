@@ -106,6 +106,9 @@ func _process(_dt):
 		if practice.hits==0 or target.wounds.is_empty() or target.hp>=100 or target.p!=start:
 			errors.append("weapon %d"%i)
 			continue
+		if not weapons[i].energy_bolt:
+			var rig=models[0] if target.hp>0 else remains.back().model
+			if rig.get_node("Cinder").skin_hits.size()!=target.wounds.size():errors.append("raptor marks %d"%i)
 		var g=practice.groups[practice.last]
 		if g.pending or g.damage<=0 or (i==2 and (g.strikes<2 or practice.hits!=1)):errors.append("group %d"%i)
 		if i==0:
@@ -171,6 +174,7 @@ func _process(_dt):
 		server(1./60.)
 		var push=human.get("death_impulse",Vector3.ZERO)
 		if human.hp>0 or not practice.actor.rag:errors.append("missing impact death %d"%index)
+		if practice.actor.skin_hits.size()!=weapons[index].projectiles:errors.append("hunter marks %d"%index)
 		if human.wounds.size()!=weapons[index].projectiles or practice.groups[practice.last].pending:
 			errors.append("incomplete volley %d"%index)
 		if index==3:
@@ -186,6 +190,7 @@ func _process(_dt):
 		if slot==3:practice.hunter.hp=1.
 		fire(1,(practice.hunter.p+UP*1.3-u.p-UP*1.67).normalized(),false)
 		for frame in 15:server(1./60.)
+		if slot==5 and (not practice.actor.skin_hits or practice.actor.skin_hits[0][3]>=0.):errors.append("missing scorch")
 		if slot==5 and (practice.hunter.hp<=0 or practice.hunter.hp>=100):errors.append("nonlethal plasma hit")
 	if not practice.actor.rag or practice.hunter.wounds.size()!=2:errors.append("mixed ragdoll")
 	practice.handle(jump_key)
@@ -215,6 +220,7 @@ func _process(_dt):
 	jump_key.keycode=KEY_G
 	practice.handle(jump_key)
 	if not practice.actor.visible:errors.append("hunter still hidden")
+	if practice.actor.skin_hits or practice.actor.sk.get_node("Outfit").material_overlay:errors.append("stale hunter marks")
 	if practice.hunter.hp!=100 or practice.hunter.wounds or practice.actor.rag or practice.hits:errors.append("hunter reset")
 	jump_key.keycode=KEY_UP
 	practice.handle(jump_key)

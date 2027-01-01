@@ -129,6 +129,7 @@ func sync() -> void:
 			coat.set_shader_parameter(POSES[i], pose * body_skin.get_bind_pose(i))
 	face.transform = parts[6].transform
 	mouth.transform = parts[7].transform
+	if not skin_hits.is_empty():IMPACT.upload(coat,skin_hits,self)
 
 func set_dead() -> void:
 	set_process(false)
@@ -170,3 +171,15 @@ static func weight_digits(source: Mesh) -> ArrayMesh:
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		result.surface_set_material(j, source.surface_get_material(j))
 	return result
+
+const IMPACT=preload("res://scripts/impact.gd")
+var skin_hits=[]
+func set_hits(hits):
+	skin_hits.clear()
+	var rigid={"ArmL":[],"ArmR":[],"FootL":[],"FootR":[]}
+	for hit in hits:
+		if rigid.has(hit[0]):rigid[hit[0]].append(hit)
+		else:skin_hits.append(hit)
+	for label in rigid:
+		IMPACT.overlay(get_parent().get_node(label),rigid[label])
+	IMPACT.upload(coat,skin_hits,self)

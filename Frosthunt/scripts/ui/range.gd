@@ -95,6 +95,8 @@ func spawn():
 	game.projectiles.clear()
 	game.reports.clear()
 	game.plasma_fx.clear_range()
+	game.models[0].get_node("Cinder").set_hits([])
+	if actor:actor.set_hits([])
 	for body in game.remains:
 		body.model.queue_free()
 		body.rag.queue_free()

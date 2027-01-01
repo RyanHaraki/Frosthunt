@@ -261,3 +261,17 @@ func animate_pose(dt,u,w,land,blocked):
 		var amount=maxf(gun_pose,maxf(bino_pose,scan_pose))
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)
+
+const IMPACT=preload("res://scripts/impact.gd")
+var skin_hits=[]
+func set_hits(hits):
+	skin_hits=hits
+	var outfit=sk.get_node("Outfit")
+	IMPACT.overlay(outfit,hits,sk)
+	if hits.is_empty():
+		if sk.skeleton_updated.is_connected(update_hits):sk.skeleton_updated.disconnect(update_hits)
+	else:
+		if not sk.skeleton_updated.is_connected(update_hits):sk.skeleton_updated.connect(update_hits)
+
+func update_hits():
+	IMPACT.upload(sk.get_node("Outfit").material_overlay,skin_hits,sk)

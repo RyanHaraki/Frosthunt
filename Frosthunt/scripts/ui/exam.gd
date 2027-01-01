@@ -86,6 +86,11 @@ func full_distance():
 	return 2.32 if wounds[selected].pose.Core.origin.y<.8 else 3.12
 
 func specimen_for(w):
+	var show_marks=not ghost and w.has("mark") and not w.has("burn_radius")
+	var hits=[]
+	if show_marks:
+		for other in wounds:
+			if other.group==w.group and other.has("mark"):hits.append(other.mark)
 	if outfit>=0:
 		# The wound uses the hunter's local frame at impact, before ragdoll.
 		var hunter=game.HUNTER.new()
@@ -99,12 +104,14 @@ func specimen_for(w):
 		hunter.sk.set_bone_pose_position(hunter.bones.Hips,core.origin-Vector3.UP*.085)
 		hunter.sk.set_bone_pose_rotation(hunter.bones.Spine,core.basis.get_rotation_quaternion())
 		hunter.sk.set_bone_pose_rotation(hunter.bones.Head,(core.basis.inverse()*w.pose.Skull.basis).get_rotation_quaternion())
+		if show_marks:hunter.set_hits(hits)
 		return hunter.model
 	var specimen=game.raptor(stage)
 	for n in specimen.get_children():
 		if not w.pose.has(str(n.name)):continue
 		n.transform=w.pose[str(n.name)]
 	game.fold_jaw(specimen)
+	if show_marks:specimen.get_node("Cinder").set_hits(hits)
 	return specimen
 
 func rebuild():

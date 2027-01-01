@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://scripts/impact.gdshaderinc"
 uniform sampler2D scales : filter_linear_mipmap, repeat_enable;
 uniform sampler2D atlas:source_color,filter_linear_mipmap;
 vec3 read_hide(vec2 pt,vec4 rect,vec4 bounds) {
@@ -21,6 +22,7 @@ void vertex(){
 	VERTEX += (pose3 * texelFetch(joint_delta,ivec2(3,VERTEX_ID),0)).xyz;
 	VERTEX += (pose4 * texelFetch(joint_delta,ivec2(4,VERTEX_ID),0)).xyz;
 	VERTEX += (pose5 * texelFetch(joint_delta,ivec2(5,VERTEX_ID),0)).xyz;
+	surface_point = VERTEX;
 }
 void fragment(){
 	float x=abs(UV2.x);
@@ -78,6 +80,10 @@ void fragment(){
 		vec3 mucosa=mix(vec3(.12,.035,.028),vec3(.43,.218,.183),smoothstep(.0,.38,min(t,1.-t)));
 		mucosa*=mix(.84+.16*palate,1.+.16*folds,cheek)*mix(1.,grain,.44);
 		ALBEDO=mix(ALBEDO,mucosa,rim*max(cheek,interior)*smoothstep(1.52,1.59,y));
+	}
+	if (mark_count > 0) {
+		vec4 stain = impact_color();
+		ALBEDO = mix(ALBEDO,stain.rgb,stain.a);
 	}
 	ROUGHNESS=.89;
 }

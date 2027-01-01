@@ -63,3 +63,9 @@ Energy bolts deposit heat at first contact on the struck target. Set Burn Radius
 The host records the shot that reduces health to zero. A lethal plasma hit replaces the physical body with a brief green silhouette and particles. Charged shots emit more sparks. A later kill with a conventional weapon still creates a ragdoll.
 
 Hunter snapshots use negative death values for plasma kills. The values are -1 for standard shots and -2 for charged shots. Each client plays the effect once per hunter. Raptor and wildlife deaths use reliable events. Range resets clear the effect and restore the target.
+
+## Impact marks
+
+The host stores each mark relative to the struck joint. Clients use the current pose to draw the latest 12 marks per target. A positive radius draws a puncture and blood. A negative radius draws a plasma scorch. The limit applies only to the visible marks. The inspector keeps the complete wound history.
+
+In the shooting range, check the raptor and hunter with the pistol, DB shotgun and plasma gun. Rotate each target. Check the marks after a fall. Press G to confirm the fresh target has clean skin.

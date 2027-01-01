@@ -19,6 +19,7 @@ func collider(parent,shape,at,axis=Vector3.UP):
 # A single shoulder-to-wrist capsule leaves the bent elbow and claws exposed.
 # Split across the bend and keep complete triangles on either side so the
 # shapes overlap at the joint. All coats use the same rigid limb geometry.
+static var torso_shape:ConvexPolygonShape3D
 static var limb_shapes={}
 func limb_colliders(body,part,centre):
 	var label=String(part.name)
@@ -28,7 +29,11 @@ func limb_colliders(body,part,centre):
 		for i in range(0,vertices.size(),3):
 			var mid=(vertices[i]+vertices[i+1]+vertices[i+2])/3.
 			var distal=(label.begins_with("Arm") and mid.y<-.31) or (label.begins_with("Foot") and mid.z<-.21)
-			for j in 3:sections[int(distal)].append(vertices[i+j])
+			for j in 3:
+				# The shoulder pivot is inside the rib cage. Leave the embedded
+				# joint clear so contact at the elbow can oppose inward motion.
+				if label.begins_with("Arm") and vertices[i+j].y>-.22:continue
+				sections[int(distal)].append(vertices[i+j])
 		var shapes=[]
 		for points in sections:
 			if points.is_empty():continue
@@ -51,7 +56,12 @@ func bone(label,parent,start,end,radius,mass,angle):
 	body.angular_damp=3.3
 	body.linear_damp=1.35
 	body.continuous_cd=true
-	if radius==0.:
+	if label=="Core":
+		# Use the actual chest and belly profile. A narrow capsule leaves
+		# room for the elbow to sink into the visible skin.
+		if not torso_shape:torso_shape=part.mesh.create_convex_shape(true,true)
+		collider(body,torso_shape,-centre)
+	elif radius==0.:
 		limb_colliders(body,part,centre)
 	else:
 		var capsule=CapsuleShape3D.new()
@@ -67,7 +77,7 @@ func bone(label,parent,start,end,radius,mass,angle):
 	joint.global_transform=part.global_transform
 	joint.swing_span=angle
 	joint.twist_span=angle*.52
-	joint.exclude_nodes_from_collision=true
+	joint.exclude_nodes_from_collision=not label.begins_with("Arm")
 	joint.node_a=joint.get_path_to(bodies[parent])
 	joint.node_b=joint.get_path_to(body)
 func setup(r,valley,motion):
@@ -92,9 +102,7 @@ func setup(r,valley,motion):
 	collider(ground_body,surface,Vector3.ZERO)
 	velocity=motion.limit_length(8.)
 	roll=Vector3.ZERO
-	bone("Core","",Vector3(0,0,.35),Vector3(0,0,-.89),.329,44.,0.)
-	collider(bodies.Core,SphereShape3D.new(),Vector3(0,.31,-.9))
-	bodies.Core.get_child(1).shape.radius=.19
+	bone("Core","",Vector3(0,0,.35),Vector3(0,0,-.89),0.,44.,0.)
 	bone("Skull","Core",Vector3(0,.03,-.12),Vector3(0,0,-.73),.16,8.,.65)
 	bone("Jaw","Skull",Vector3(0,-.05,-.04),Vector3(0,-.05,-.59),.063,2.6,.18)
 	bone("Tail","Core",Vector3(0,0,.04),Vector3(0,.16,2.93),.119,14.,.52)
