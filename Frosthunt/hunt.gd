@@ -715,6 +715,7 @@ func _ready():
 	valley.setup()
 	add_child(trails)
 	trails.setup(valley)
+	add_child(foot_spray)
 	add_child(debris)
 	debris.setup(valley)
 	add_child(cam)
@@ -2017,7 +2018,7 @@ const DEEP_STEPS=[preload("res://audio/movement/wade0.wav"),preload("res://audio
 
 # Use resolved foot height. Terrain can be underwater beneath a dry deck.
 func water_level(feet):
-	if valley.reserve==valley.ASHLANDS:return valley.district.water_level(feet)
+	if valley.reserve in [valley.BASIN,valley.ASHLANDS]:return valley.district.water_level(feet)
 	return 20.
 
 func water_steps(feet,low=false):
@@ -2034,19 +2035,30 @@ func water_take(bank,local):
 		last_water_take=index
 	return bank[index]
 
-func splash(feet,local,vol,rate,reach=42.,linear=false,low=false):
+var foot_spray=preload("res://scripts/world/foot_spray.gd").new()
+func boot_contact(feet,motion,heading,side,fast):
+	if feet.y>=water_level(feet):return feet
+	var boot=feet+Vector3.RIGHT.rotated(UP,heading)*side*.14+motion.slide(UP).normalized()*(.46 if fast else .32)
+	boot.y=maxf(feet.y,valley.h(boot.x,boot.z))
+	return boot
+
+func splash(feet,local,vol,rate,reach=42.,linear=false,low=false,motion=Vector3.ZERO,power=1.):
 	var bank=water_steps(feet,low)
 	if not bank:return false
 	var surface=Vector3(feet.x,water_level(feet),feet.z)
+	if power>0. and DisplayServer.get_name()!="headless" and surface.distance_squared_to(cam.global_position)<foot_spray.RANGE*foot_spray.RANGE:
+		var depth=surface.y-feet.y
+		var strength=(.39 if low else power)*lerpf(.62,1.,smoothstep(.0,.13,depth))
+		foot_spray.burst(surface,motion,strength)
 	sample_sound(water_take(bank,local),surface,local,vol,rate,reach,true,linear)
 	return true
 
 func runner_step(feet,fast):
 	if feet.distance_squared_to(pos)<25.*25.:
-		splash(feet,false,-16. if fast else -21.,cue_rng.randf_range(1.28,1.45),25.)
+		splash(feet,false,-16. if fast else -21.,cue_rng.randf_range(1.28,1.45),25.,false,false,Vector3.ZERO,.68 if fast else .47)
 
-func play_clip(key,p,local,vol,rate,low=false):
-	if key=="foot" and splash(p,local,vol,rate,42.,false,low):return
+func play_clip(key,p,local,vol,rate,low=false,motion=Vector3.ZERO,power=0.):
+	if key=="foot" and splash(p,local,vol,rate,42.,false,low,motion,power):return
 	sample_sound(sounds.pick_random() if key=="foot" else clips[key],p,local,vol,rate,110.,key=="foot")
 func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false):
 	if not stream or DisplayServer.get_name()=="headless":return
@@ -3049,16 +3061,16 @@ func animate(dt):
 			r.set_meta("stride",contact)
 			if distance<(RUN_REACH if d.speed>=6. else 42.) and d.lunge<=0:
 				var plant=r.get_node("FootL" if contact%2 else "FootR").global_position
-				plant.y=d.p.y
+				plant.y=maxf(d.p.y,valley.h(plant.x,plant.z))
 				if d.speed>=6.:
 					var gain=run_gain(distance)
-					if not splash(plant,false,gain,cue_rng.randf_range(.78,.9),RUN_REACH,true):
+					if not splash(plant,false,gain,cue_rng.randf_range(.78,.9),RUN_REACH,true,false,slope,1.5):
 						sample_sound(RUN_STEPS[contact%3],plant,false,gain,cue_rng.randf_range(.94,1.06),RUN_REACH,true,true)
 				else:
 					# Bring close footfalls forward without extending their reach.
 					var gain=-11. if d.hunt.mode=="stalk" else (-1. if d.speed<3 else 1.)
 					var rate=cue_rng.randf_range(.72,.91)
-					if not splash(plant,false,gain,rate):
+					if not splash(plant,false,gain,rate,42.,false,false,slope,1.14):
 						sample_sound(sounds.pick_random(),plant,false,gain,rate,42.,true)
 		var skull=r.get_node("Skull")
 		if playing:
@@ -3124,18 +3136,11 @@ func animate(dt):
 		if u.hp>0 and feet.y<water_level(feet) and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
 			var speed=other.velocity.length()
 			if speed>.1 and signf(swing)!=signf(cos(other.cycle)):
-				splash(feet,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14),42.,false,u.low)
+				var boot=boot_contact(feet,other.velocity,u.a,signf(swing),speed>5.)
+				splash(boot,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14),42.,false,u.low,other.velocity,1.32 if speed>5. else 1.)
 		if peer_profile.energy_bolt and peer_profile.world_model:
 			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
 			other.get_node("Held/Flux").advance(dt,level)
-	if playing and tick%3==0:
-		var tracks=PackedVector2Array()
-		for u in players.values():
-			if u.hp>0 and u.p.distance_to(pos)<205:tracks.append(Vector2(u.p.x,u.p.z))
-		for d in pack:
-			if d.hp>0 and d.speed>.2 and d.p.y<=20.18 and d.p.distance_to(pos)<205 and tracks.size()<8:tracks.append(Vector2(d.p.x,d.p.z))
-		while tracks.size()<8:tracks.append(Vector2(9999.,9999.))
-		valley.water.set_shader_parameter("tracks",tracks)
 # Godot on macOS maps Control + primary mouse to secondary mouse.
 func key(k):return float(Input.is_key_pressed(k))
 func _physics_process(dt):
@@ -3230,7 +3235,7 @@ func _physics_process(dt):
 	if u.hp<=0:reset_jump(u)
 	if jump_tick(jumping,pos,dt):
 		landing_dip=.075
-		play_clip("foot",pos,true,-6.,.88)
+		play_clip("foot",pos,true,-6.,.88,false,v,1.45)
 		if multiplayer.is_server():record_contact(u,pos,1,[0.,18.,0.])
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
@@ -3244,7 +3249,8 @@ func _physics_process(dt):
 		if not jumping.has("rise"):step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
 		if floor(old/PI)!=floor(step/PI):
 			var step_db=-7.+linear_to_db(RUN_VOLUME) if run else -11.+linear_to_db(WALK_VOLUME)
-			play_clip("foot",pos,true,-20. if low else step_db,randf_range(1.04,1.24),low)
+			var boot=boot_contact(pos,v,yaw,1 if int(step/PI)%2 else -1,run)
+			play_clip("foot",boot,true,-20. if low else step_db,randf_range(1.04,1.24),low,v,1.32 if run else 1.)
 	if multiplayer.is_server():
 		var from_p=u.p
 		u.p=pos

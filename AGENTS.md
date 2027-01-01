@@ -4,6 +4,8 @@ For each completed update, commit the source, required assets, tests and documen
 
 Keep generated builds out of Git. Create a release tag and publish a GitHub release only when the user requests a release. Attach release downloads to the matching version on GitHub Releases.
 
+Include a clickable **▶ Play latest build** link to the absolute path of `builds/local/Latest.app` in each chat reply. Point this local symlink at the latest verified Mac game after each build. Check that the target exists.
+
 ## Design with purpose
 
 - Give each feature, visual detail, sound and line of text a clear purpose. Keep changes within the requested scope.

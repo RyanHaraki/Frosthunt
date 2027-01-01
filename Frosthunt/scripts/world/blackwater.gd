@@ -288,6 +288,12 @@ func build(world):
 	build_routes()
 
 
+const UPPER_POOL=Vector3(-464,77.91,-525)
+const POOL_SIZE=Vector2(12,14)
+func water_level(p):
+	var offset=Vector2(p.x-UPPER_POOL.x,p.z-UPPER_POOL.z).abs()
+	return UPPER_POOL.y if offset.x<POOL_SIZE.x*.5 and offset.y<POOL_SIZE.y*.5 else 20.
+
 func wilderness():
 	for z in [-380,80,300]:
 		site("River Crossing",0,20.47,z)
@@ -320,9 +326,9 @@ func wilderness():
 	land.scatter(self,land.grove.meshes[3],crowns,0.)
 	var pool=MeshInstance3D.new()
 	pool.mesh=PlaneMesh.new()
-	pool.mesh.size=Vector2(12,14)
+	pool.mesh.size=POOL_SIZE
 	pool.material_override=land.water
-	pool.position=Vector3(-464,77.91,-525)
+	pool.position=UPPER_POOL
 	pool.visibility_range_end=land.SIGHT+pool.get_aabb().size.length()*.5+5.
 	add_child(pool)
 	cascade()

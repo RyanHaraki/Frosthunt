@@ -442,10 +442,6 @@ func setup():
 	water=ShaderMaterial.new()
 	water.shader=preload("res://shaders/lagoon.gdshader")
 	water.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
-	var empty=PackedVector2Array()
-	empty.resize(8)
-	empty.fill(Vector2(9999.,9999.))
-	water.set_shader_parameter("tracks",empty)
 	var plane=PlaneMesh.new()
 	plane.size=Vector2(4150,4150)
 	plane.material=water

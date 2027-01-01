@@ -7,7 +7,6 @@ uniform sampler2D zbuffer : hint_depth_texture,repeat_disable,filter_nearest;
 uniform bool blackwater;
 uniform float reach=192.;
 uniform vec3 mist : source_color;
-uniform vec2 tracks[8];
 varying vec3 w;
 void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 vec3 view_at(vec2 uv,mat4 inv){
@@ -22,17 +21,6 @@ void fragment(){
  vec2 ripples=texture(field,p*.38+TIME*vec2(.044,.027)).rg;
  vec3 wave=vec3(.19*(a.r+b.g-1.),1.,.18*(b.r+a.g-1.));
  wave.xz+=.073*(ripples-.5);
- float crest=0.;
- for(int j=0;j<8;j++){
-  vec2 delta=p-tracks[j];
-  float d=length(delta);
-  if(d<2.35){
-   float weight=1.-smoothstep(.14,2.35,d);
-   float ripple=sin(18.*d-9.*TIME+.86*b.r);
-   wave.xz+=delta/max(.01,d)*.164*ripple*weight;
-   crest+=smoothstep(.57,1.,ripple)*weight;
-  }
- }
  wave=normalize(wave);
  vec3 eye=normalize(w-CAMERA_POSITION_WORLD);
  vec3 r=reflect(eye,wave);
@@ -73,7 +61,7 @@ void fragment(){
  vec3 sun_dir=normalize(vec3(-.53,.46,-.88));
  float sparkle=pow(max(0.,dot(r,sun_dir)),318.);
  float shore=(1.-smoothstep(.0,.23,thickness))*(.28+.8*ripples.r);
- ALBEDO=mix(col,reflection,fresnel)+vec3(.2)*crest+vec3(1.,.82,.54)*sparkle+vec3(.12,.14,.12)*shore;
+ ALBEDO=mix(col,reflection,fresnel)+vec3(1.,.82,.54)*sparkle+vec3(.12,.14,.12)*shore;
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
  if(blackwater) ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
