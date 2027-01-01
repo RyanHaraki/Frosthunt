@@ -157,9 +157,9 @@ func resize_weapon_view():
 	weapon_view.size=Vector2i(get_viewport().get_visible_rect().size*get_viewport().get_final_transform().get_scale()).max(Vector2i(2,2))
 
 func sync_weapon_visibility():
-	weapon_image.visible=gun.visible
+	weapon_image.visible=gun.visible or device.visible
 	flash.visible=gun.visible
-	weapon_view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if gun.visible else SubViewport.UPDATE_DISABLED
+	weapon_view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if weapon_image.visible else SubViewport.UPDATE_DISABLED
 
 func prepare_weapons():
 	add_child(plasma_fx)
@@ -182,6 +182,9 @@ func prepare_weapons():
 	weapon_camera.far=6.
 	weapon_view.add_child(weapon_camera)
 	weapon_view.add_child(gun)
+	device.hide()
+	weapon_view.add_child(device)
+	device.visibility_changed.connect(sync_weapon_visibility)
 	add_child(weapon_image)
 	weapon_image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	weapon_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -541,7 +544,7 @@ func lobby():
 	frame.add_theme_stylebox_override("panel",panel)
 	page.add_child(guide)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Dino caller","V / 1"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
+	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Caller / select / call","V / Wheel / Left click"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -1272,22 +1275,29 @@ func _input(event):
 		exam.handle(event)
 		return
 	if debug_panel.handle(event):
-		if debug_panel.opened:caller_open=false
+		if debug_panel.opened and caller_open:stow_caller()
 		return
-	if caller_open and event.is_action_pressed("ui_cancel"):
-		caller_open=false
-		return
-	if caller_open and event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode in [KEY_1,KEY_ENTER,KEY_KP_ENTER]:
-			if elapsed>=caller_ready_at and me and me.hp>0:
-				caller_open=false
-				caller_ready_at=elapsed+caller.COOLDOWN
-				if multiplayer.is_server():use_caller(1,me.life)
-				else:request_call.rpc_id(1,epoch)
+	if caller_open:
+		if event.is_action_pressed("ui_cancel"):
+			stow_caller()
 			return
-		if event.keycode not in [KEY_V,KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT,KEY_SPACE,KEY_C,KEY_CTRL]:
-			caller_open=false
-	if caller_open and event is InputEventMouseButton and event.pressed:caller_open=false
+		if event is InputEventMouseButton:
+			if event.pressed:
+				match event.button_index:
+					MOUSE_BUTTON_WHEEL_UP:device.cycle(-1)
+					MOUSE_BUTTON_WHEEL_DOWN:device.cycle(1)
+					MOUSE_BUTTON_LEFT:
+						consumed_click=true
+						sound_caller(me)
+			return
+		if event is InputEventKey and event.pressed and not event.echo:
+			if event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
+				sound_caller(me)
+				return
+			if event.keycode in [KEY_M,KEY_T,KEY_E]:
+				stow_caller()
+			elif event.keycode==KEY_B or (event.keycode>=KEY_0 and event.keycode<=KEY_9):
+				stow_caller(false)
 	if practice:
 		if event is InputEventKey and event.keycode==KEY_M:return
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and practice.handle(event):return
@@ -1377,7 +1387,20 @@ func hunt_input(event):
 			tracking.reading=tracking.candidate
 			return
 		if event.keycode==KEY_V and not practice:
-			caller_open=not caller_open
+			if caller_open:
+				stow_caller()
+				return
+			hold_charge(false)
+			scanner.dismiss()
+			tracking.reading=null
+			pending_gear=-1
+			caller_previous=gear
+			draw_gear(0,slot)
+			device.lift=0.
+			device.press_time=0.
+			device.scroll_time=0.
+			caller_open=true
+			sample_sound(preload("res://audio/equip.wav"),pos,true,-10.,1.)
 			preview=-1
 			overlay.inventory_until=0.
 			return
@@ -2627,8 +2650,25 @@ func choose_attack(d):
 	d.commit=[8.8,5.15,6.8][d.attack]+randf_range(-.55,.55)
 	d.charge=1.48
 var caller=preload("res://scripts/raptors/caller.gd").new()
+var device=preload("res://scripts/ui/field_caller.gd").new()
+var caller_previous=0
 var caller_open=false
 var caller_ready_at=0.
+
+func stow_caller(restore=true):
+	caller_open=false
+	device.hide()
+	if restore and caller_previous:
+		var saved=previous_gear
+		draw_gear(caller_previous,slot)
+		previous_gear=saved
+
+func sound_caller(me):
+	if elapsed<caller_ready_at or not me or me.hp<=0:return
+	device.press_time=.34
+	caller_ready_at=elapsed+caller.COOLDOWN
+	if multiplayer.is_server():use_caller(1,me.life)
+	else:request_call.rpc_id(1,epoch)
 
 @rpc("any_peer","reliable")
 func request_call(life:int):
@@ -3404,7 +3444,9 @@ func _physics_process(dt):
 	gun.position.y-=.54*scanner.lift+.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
-	weapon_camera.fov=cam.fov
+	device.visible=caller_open and u.hp>0 and not overlay.opened
+	if device.visible:device.advance(dt,elapsed,step,moving,(caller_ready_at-elapsed)/caller.COOLDOWN)
+	weapon_camera.fov=74. if device.visible else cam.fov
 	flash.position=gun.transform*blink.position
 	glass.visible=gear==2 and not overlay.opened
 	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0

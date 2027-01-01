@@ -10,7 +10,25 @@ func _process(_dt):
 	r.look=0.
 	use_caller(1,u.life+1)
 	if u.has("call_ready"):errors.append("stale life")
-	use_caller(1,u.life)
+	draw_gear(1,0)
+	var ammo=u.ammo
+	var toggle=InputEventKey.new()
+	toggle.keycode=KEY_V
+	toggle.pressed=true
+	hunt_input(toggle)
+	if not caller_open or gear!=0 or u.gear!=0:errors.append("raise caller")
+	var click=InputEventMouseButton.new()
+	click.pressed=true
+	click.button_index=MOUSE_BUTTON_WHEEL_UP
+	_input(click)
+	if device.direction!=-1 or device.selected!=0 or preview!=-1:errors.append("selector")
+	click.button_index=MOUSE_BUTTON_LEFT
+	_input(click)
+	var ready=caller_ready_at
+	_input(click)
+	if not caller_open or ready<=elapsed or caller_ready_at!=ready or not consumed_click:errors.append("call input")
+	hunt_input(toggle)
+	if caller_open or gear!=1 or u.ammo!=ammo or not projectiles.is_empty():errors.append("restore weapon")
 	use_caller(1,u.life)
 	if r.get("calls_heard",[]).size()!=1:errors.append("cooldown")
 	var start=valley.walk(Vector3(-940,0,-385))
