@@ -153,9 +153,10 @@ def heavy():
 def double():
     lathe([(-.38,-.062,.043,.087),(-.14,-.059,.05,.083),(.036,-.048,.036,.055),(.143,-.019,.035,.043),(.197,-.011,.052,.053),(.266,.004,.057,.049)],1)
     slab(.196,.401,.005,.117,.09,11,11,14,cut=.014)
+    # Solid standing breech with a steel shoulder over the walnut wrist.
+    slab(.181,.344,.031,.118,.062,11,0,12,cut=.012)
     for s in [-1,1]:
-        tube(.189,.344,.031,.023,0,8,.028*s,16)
-        slab(.174,.234,.058,.013,.022,12,13,12,.025*s)
+        slab(.178,.228,.062,.013,.013,12,13,12,.025*s,cut=.003)
     slab(.146,.286,.051,.015,.014,14,10,12)
     guard()
     body('Lock')
@@ -314,7 +315,7 @@ for title,key,generate,scale in [
         b.ops.export_scene.gltf(filepath=str(models/key/(key+suffix+'.glb')),export_apply=True,export_materials='EXPORT',export_yup=True,export_image_format='NONE')
     export('')
     for o in objs:
-        if finish not in o.data.materials.values():
+        if finish not in o.data.materials.values() or o.name in ("HullL","HullR"):
             b.data.objects.remove(o,do_unlink=True)
         else:
             o.location=o.location*scale+V((.108,.064,1.289))

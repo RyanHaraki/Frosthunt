@@ -67,5 +67,25 @@ func _process(_dt):
 	if u.reload<=0.:errors.append("cell swap")
 	server(u.reload+.01)
 	if u.ammo!=100:errors.append("refill")
+	# Empty each weapon. The host must start exactly one reload, without
+	# another click, after the shot or burst finishes cycling.
+	for index in weapons.size():
+		draw_gear(1,index)
+		var profile=weapons[index]
+		u.cd=0.
+		u.ammo=profile.ammo_cost
+		fire(1,Vector3.FORWARD,false)
+		if u.ammo!=0:errors.append(["last shot",index])
+		server(u.cd*.5)
+		if u.reload>0.:errors.append(["reload during recoil",index])
+		server(u.cd+.001)
+		if u.reload!=profile.reload_first:errors.append(["no automatic reload",index])
+		server(.05)
+		fire(1,Vector3.FORWARD,true)
+		if not is_equal_approx(u.reload,profile.reload_first-.05):errors.append(["restarted reload",index])
+		for i in profile.capacity:
+			if u.reload<=0.:break
+			server(u.reload+.001)
+		if u.ammo!=profile.capacity or u.reload>0.:errors.append(["automatic refill",index])
 	print("trigger errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

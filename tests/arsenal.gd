@@ -11,6 +11,10 @@ func _process(_dt):
 			var path="res://models/%s/%s%s.glb"%[gun,gun,suffix]
 			var model=load(path).instantiate()
 			var required=parts[gun].duplicate()
+			if gun=="double" and suffix=="_held":
+				for hull in ["HullL","HullR"]:
+					required.erase(hull)
+					if model.has_node(hull):errors.append(["exposed remote shell",hull])
 			if suffix=="":
 				required.append_array(["Grip","Hand","LeftArm","RightArm"])
 				if gun=="carbine":required.append("Round")
@@ -27,6 +31,14 @@ func _process(_dt):
 					if not mat or mat.resource_name!=("Manta56" if gun=="plasma" else "Field46"):errors.append([path,part,"finish"])
 			if triangles<=0 or triangles>900:errors.append([path,triangles])
 			model.free()
+	for index in weapons.size():
+		if not weapons[index].break_action:continue
+		draw_gear(1,index)
+		for t in [0.,.2,.31,.55,.96,1.]:
+			handling.hinge(t,1.,0)
+			for hull in ["HullL","HullR"]:
+				if handling.model.get_node(hull).visible!=(t==.2 or t==.55):
+					errors.append(["shell visibility",hull,t])
 	draw_gear(1,3)
 	handling.start_ammo=0
 	for frame in 121:

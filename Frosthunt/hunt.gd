@@ -2995,6 +2995,10 @@ func server(dt):
 				if u.ammo<profile.capacity:
 					u.reload=profile.reload_next
 					hunt_event(cue,"bolt",u.p,hunter_id,u.slot,-u.ammo-1)
+		elif u.gear==1 and u.hp>0 and u.cd<=0. and u.ammo<weapons[u.slot].ammo_cost:
+			# Start after the last action cycles. The normal reload path also
+			# waits for venting and broadcasts the cue for every hunter.
+			fire(hunter_id,Vector3.FORWARD,true)
 	if practice:
 		if pack[0].hp>0.:bleed(pack[0],dt)
 		trails.pending.clear()
@@ -3365,7 +3369,6 @@ func _physics_process(dt):
 	overlay.queue_redraw()
 	if players.size()>1 and Input.is_key_pressed(KEY_TAB):
 		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [(HUNTER.NAMES[players[pid].outfit]+(" (you)" if pid==id else (" (host)" if pid==1 else ""))),players[pid].score])))
-	if u.reload<=0 and gear==1 and u.ammo==0:hud.text+="      R   RELOAD"
 	hud.visible=not hud.text.is_empty() and not overlay.opened
 	hud_bg.visible=hud.visible
 	hud_bg.size=Vector2(hud.get_minimum_size().x+34,47)

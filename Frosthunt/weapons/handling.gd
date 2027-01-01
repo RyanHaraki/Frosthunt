@@ -209,7 +209,7 @@ func hinge(t,k,ammo):
 		var hull=model.get_node("HullL" if i==0 else "HullR")
 		var spent=i<w.capacity-ammo
 		hull.transform=bolt.transform
-		hull.visible=not spent or t<.25 or t>=.37
+		hull.visible=open>.12 and (not spent or t<.25 or t>=.37)
 		if spent and t>=.37 and feed<1.:hull.position+=path
 	var contact=bolt.transform*Vector3(-.023 if ammo==1 else .0,.055,.067)
 	grip.position=grip.position.lerp(contact+path,reach)
