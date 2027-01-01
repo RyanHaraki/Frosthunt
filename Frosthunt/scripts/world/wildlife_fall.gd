@@ -71,7 +71,8 @@ func segment(label,axis,r,mass,limit):
 	parts[i]=body
 	var center=axis*.5 if parent>=0 else Vector3.ZERO
 	body.global_transform=start.translated_local(center)
-	body.collision_layer=0
+	# Share this carcass's private layer with its floor and other bones.
+	body.collision_layer=floor_layer
 	body.collision_mask=floor_layer
 	body.continuous_cd=true
 	body.mass=mass
@@ -87,6 +88,8 @@ func segment(label,axis,r,mass,limit):
 	joint.global_transform=start*Transform3D(Basis(Quaternion(Vector3.RIGHT,axis.normalized())),Vector3.ZERO)
 	joint.swing_span=limit
 	joint.twist_span=limit*.38
+	# Only the two bones that share this pivot overlap by design.
+	joint.exclude_nodes_from_collision=true
 	joint.node_a=joint.get_path_to(parts[parent])
 	joint.node_b=joint.get_path_to(body)
 

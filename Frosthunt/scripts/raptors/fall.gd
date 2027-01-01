@@ -16,6 +16,28 @@ func collider(parent,shape,at,axis=Vector3.UP):
 	c.position=at
 	c.quaternion=Quaternion(Vector3.UP,axis.normalized())
 	parent.add_child(c)
+# A single shoulder-to-wrist capsule leaves the bent elbow and claws exposed.
+# Split across the bend and keep complete triangles on either side so the
+# shapes overlap at the joint. All coats use the same rigid limb geometry.
+static var limb_shapes={}
+func limb_colliders(body,part,centre):
+	var label=String(part.name)
+	if not limb_shapes.has(label):
+		var sections=[PackedVector3Array(),PackedVector3Array()]
+		var vertices=part.mesh.get_faces()
+		for i in range(0,vertices.size(),3):
+			var mid=(vertices[i]+vertices[i+1]+vertices[i+2])/3.
+			var distal=(label.begins_with("Arm") and mid.y<-.31) or (label.begins_with("Foot") and mid.z<-.21)
+			for j in 3:sections[int(distal)].append(vertices[i+j])
+		var shapes=[]
+		for points in sections:
+			if points.is_empty():continue
+			var hull=ConvexPolygonShape3D.new()
+			hull.points=points
+			shapes.append(hull)
+		limb_shapes[label]=shapes
+	for shape in limb_shapes[label]:collider(body,shape,-centre)
+
 func bone(label,parent,start,end,radius,mass,angle):
 	var part=model.get_node(label)
 	var body=RigidBody3D.new()
@@ -29,10 +51,13 @@ func bone(label,parent,start,end,radius,mass,angle):
 	body.angular_damp=3.3
 	body.linear_damp=1.35
 	body.continuous_cd=true
-	var capsule=CapsuleShape3D.new()
-	capsule.radius=radius
-	capsule.height=start.distance_to(end)+2.*radius
-	collider(body,capsule,Vector3.ZERO,end-start)
+	if radius==0.:
+		limb_colliders(body,part,centre)
+	else:
+		var capsule=CapsuleShape3D.new()
+		capsule.radius=radius
+		capsule.height=start.distance_to(end)+2.*radius
+		collider(body,capsule,Vector3.ZERO,end-start)
 	body.linear_velocity=velocity
 	body.angular_velocity=roll
 	bodies[label]=body
@@ -74,14 +99,18 @@ func setup(r,valley,motion):
 	bone("Jaw","Skull",Vector3(0,-.05,-.04),Vector3(0,-.05,-.59),.063,2.6,.18)
 	bone("Tail","Core",Vector3(0,0,.04),Vector3(0,.16,2.93),.119,14.,.52)
 	for s in ["L","R"]:
-		bone("Thigh"+s,"Core",Vector3.ZERO,Vector3(0,-.46,-.31),.158,11.,1.05)
-		bone("Shin"+s,"Thigh"+s,Vector3.ZERO,Vector3(0,-.47,.54),.08,5.,.91)
-		bone("Foot"+s,"Shin"+s,Vector3.ZERO,Vector3(0,-.4,-.46),.062,2.5,.75)
-		bone("Arm"+s,"Core",Vector3.ZERO,Vector3(0,-.47,-.14),.084,3.,.95)
+		bone("Thigh"+s,"Core",Vector3.ZERO,Vector3(0,-.46,-.31),0.,11.,1.05)
+		bone("Shin"+s,"Thigh"+s,Vector3.ZERO,Vector3(0,-.47,.54),0.,5.,.91)
+		bone("Foot"+s,"Shin"+s,Vector3.ZERO,Vector3(0,-.4,-.46),0.,2.5,.75)
+		bone("Arm"+s,"Core",Vector3.ZERO,Vector3(0,-.47,-.14),0.,3.,.95)
 func strike(label,local_point,impulse):
 	if not bodies.has(label):return
 	var body=bodies[label]
 	var offset=body.global_basis*(offsets[label]*local_point)
+	# A hit at a claw can spin the hand through the opposite arm in one
+	# physics tick. Keep the full linear impulse but limit its lever arm.
+	if String(label).begins_with("Arm"):
+		offset=offset.limit_length(1.4/maxf(.001,impulse.length()))
 	body.sleeping=false
 	body.apply_impulse(impulse,offset)
 	age=0.

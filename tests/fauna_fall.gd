@@ -3,6 +3,8 @@ var fall_frame=0
 var fall_test
 var fall_errors=[]
 var takeoff_y=0.
+var wrists=[]
+var contact_seen=false
 func _process(_dt):
 	if not playing:return
 	fall_frame+=1
@@ -10,9 +12,14 @@ func _process(_dt):
 		fall_test=preload("res://scripts/world/fauna.gd").new()
 		add_child(fall_test)
 		fall_test.setup(valley)
-		for k in 5:
-			var p=Vector3(-637.+k*2.,28.+[1.4,.1,.4,.42,fall_test.cruise_height(k)][k],506.)
-			if k==2:p=Vector3(-4,19.81,-591)
+		for k in fall_test.MODELS.size():
+			var p=valley.ground(-637.+k*2.,506.)
+			p.y+=fall_test.BELLY[k]
+			match k:
+				fall_test.SKIMMER:p.y+=1.4
+				fall_test.FISH:p=Vector3(-4,19.81,-591)
+				fall_test.GLIDER:p.y+=fall_test.cruise_height(k)
+				fall_test.RAVEN,fall_test.SAIGA:p.y+=2.-fall_test.BELLY[k]
 			fall_test.spawn(k,k,p)
 			var a=fall_test.animals[k]
 			if k==fall_test.GLIDER:
@@ -31,7 +38,7 @@ func _process(_dt):
 				a.call=0.
 				fall_test.cue(a,.016)
 				if a.sound.stream!=fall_test.RIBBIT:fall_errors.append("frog call")
-			fall_test.animate(a,.016)
+			if k!=fall_test.SAIGA:fall_test.animate(a,.016)
 			var snapshot=fall_test.snapshot(p)
 			fall_test.strike(k,Vector3.RIGHT,Vector3.UP*.02)
 			fall_test.receive(snapshot)
@@ -39,11 +46,29 @@ func _process(_dt):
 			var rag=fall_test.remains[k]
 			if rag.parts.size()!=rag.rig.get_bone_count():fall_errors.append(["joints",k])
 			if a.sound.playing:fall_errors.append(["sound",k])
+			for body in rag.parts:
+				if not (body.collision_layer & body.collision_mask & rag.floor_layer):fall_errors.append(["self collision",k])
+			# Drive the two lower forelegs together in midair before the floor
+			# can affect the outcome. Without self-contact they swap sides.
+			if k==fall_test.SAIGA:
+				for body in rag.parts:
+					body.linear_velocity=Vector3.ZERO
+					body.angular_velocity=Vector3.ZERO
+				for side in [-1,1]:
+					var wrist=rag.parts[rag.rig.find_bone("Wrist"+str(side))]
+					wrist.contact_monitor=true
+					wrist.max_contacts_reported=8
+					wrist.linear_velocity=Vector3.LEFT*side*2.
+					wrists.append(wrist)
+	if fall_frame<20:
+		if wrists[0].get_colliding_bodies().has(wrists[1]):contact_seen=true
+		if wrists[0].position.x>=wrists[1].position.x:fall_errors.append(["crossed forelegs",fall_frame])
 	if fall_frame==30:
+		if not contact_seen:fall_errors.append("missing foreleg contact")
 		var glider=fall_test.remains[4].model.position
 		if glider.y>=takeoff_y-.3 or glider.y<takeoff_y-5. or glider.x<=-629.:fall_errors.append(["flight",glider])
 	if fall_frame==330:
-		for k in 5:
+		for k in fall_test.MODELS.size():
 			var rag=fall_test.remains[k]
 			var p=rag.model.position
 			var surface=20. if k==2 else valley.h(p.x,p.z)

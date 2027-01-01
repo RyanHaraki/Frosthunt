@@ -32,3 +32,4 @@ with tempfile.TemporaryDirectory() as tmp:
     for test in ("basin.gd", "water_steps.gd", "bamboo.gd", "replay.gd", "structures.gd", "fauna_fall.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/raptor_fall.gd")], check=True, timeout=45)
