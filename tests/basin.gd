@@ -24,12 +24,9 @@ func _process(_dt):
 		if sound.inside<.9:errors.append(["indoor",at])
 	sound.locate(Vector3(42,24,80),valley)
 	if sound.inside!=0.:errors.append("under tower")
-	for j in 180:sound.advance(self,jungle,1./60.,0.)
-	for j in 12:sound.advance(self,swamp,1./60.,0.)
+	for j in 180:sound.advance(self,jungle,1./60.)
+	for j in 12:sound.advance(self,swamp,1./60.)
 	if sound.loops.jungle.volume_db< -15. or sound.loops.marsh.volume_db< -25.:errors.append("crossfade")
-	sound.next_quiet=0.
-	for j in 130:sound.advance(self,swamp,1./60.,0.)
-	if sound.loops.marsh.volume_db> -20.:errors.append("lull")
 	# Each trunk joint shares seven vertices and one UV seam duplicate.
 	for species in range(13,16):
 		var indices=valley.grove.meshes[species].surface_get_arrays(0)[Mesh.ARRAY_INDEX]

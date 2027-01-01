@@ -30,9 +30,8 @@ const WINTER_CALLS=[
 	preload("res://audio/ambient/chickadee2.wav")
 ]
 var last_call=-1
-var breeze=.38
-var breeze_goal=.38
-var breeze_time=0.
+# Fixed wind trim keeps the typical outdoor level across the winter map.
+const WINTER_WIND_TRIM=.53
 const WINTER={
 	"spruce":preload("res://audio/ambient/spruce.wav"),
 	"gust":preload("res://audio/ambient/spindrift.wav"),
@@ -55,14 +54,11 @@ var inside=0.
 var cave=0.
 var falls=0.
 var next_event=0.
-var next_quiet=0.
-var quiet=0.
 var sample_in=0.
 
 func _ready():
 	rng.randomize()
 	next_event=rng.randf_range(6.,16.)
-	next_quiet=rng.randf_range(52.,100.)
 	var beds=WINTER if frozen else ISLAND if volcanic else BEDS
 	for key in beds:
 		var player=AudioStreamPlayer.new()
@@ -178,39 +174,25 @@ func accent(game,p):
 		else:
 			game.sample_sound(CRY,p+heading*26.+Vector3.UP*6.,false,5.,pitch,70.)
 
-func advance(game,p,dt,dip):
+func advance(game,p,dt):
 	sample_in-=dt
 	if sample_in<=0.:
 		locate(p,game.valley)
 		sample_in=.1
 	next_event-=dt
-	next_quiet-=dt
-	quiet=maxf(0.,quiet-dt)
-	if next_quiet<=0.:
-		quiet=rng.randf_range(3.,6.)
-		next_quiet=rng.randf_range(70.,148.)
-	if next_event<=0. and quiet<=0. and dip<.5:
+	# Randomize individual calls without changing the underlying habitat mix.
+	if next_event<=0.:
 		accent(game,p)
 		next_event=rng.randf_range(13.,36.)
-	# Wind changes independently of the loop points. Crossfade sheltered and
-	# exposed terrain separately so a sudden move indoors still sounds local.
-	if frozen:
-		breeze_time-=dt
-		if breeze_time<=0.:
-			breeze_time=rng.randf_range(5.,16.)
-			breeze_goal=rng.randf_range(.18,.39) if breeze_goal>.45 else rng.randf_range(.56,1.)
-		breeze=lerpf(breeze,breeze_goal,1.-exp(-dt*.38))
 	# Fade in linear amplitude. Stop decoding inaudible layers.
 	var alpha=1.-exp(-dt*2.)
-	var gain=db_to_linear(-dip)
 	for key in loops:
 		var stream=loops[key]
-		var target=targets[key]*gain
+		var target=targets[key]
 		if frozen and key in ["gust","spruce","ice"]:
 			target*=db_to_linear(WINTER_OUTDOOR_DB)
 		if frozen and key in ["gust","spruce"]:
-			target*=breeze*(.32 if quiet>0. else 1.)
-		if quiet>0. and key in ["jungle","marsh","frogs"]:target*=.045
+			target*=WINTER_WIND_TRIM
 		var level=lerpf(db_to_linear(stream.volume_db),target,alpha)
 		if level<.001 and target<.001:
 			if stream.playing:stream.stop()

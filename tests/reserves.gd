@@ -6,6 +6,30 @@ func _process(_dt):
 	var errors=[]
 	if valley.reserve!=launch_reserve() or valley.atlas==null:errors.append("map")
 	if valley.sight!=192. or valley.e.fog_depth_end!=192.:errors.append("fog distance")
+	# Stay in one habitat beyond the former random 52–100 second lull.
+	var saved_pos=pos
+	var saved_tick=tick
+	tick=0
+	var saved_time=elapsed
+	var sites={4:Vector3(120,20,516),5:Vector3(740,36,557),6:Vector3(-300,55,300)}
+	pos=sites.get(valley.reserve,pos)
+	var layers=basin_audio.loops.values() if basin_audio else [wind,birds]
+	var levels=[]
+	for i in 1400:
+		tick+=6
+		elapsed+=.1
+		update_ambience(.1)
+		if i==199:
+			for layer in layers:levels.append(layer.volume_db)
+		if i>=200:
+			for j in layers.size():
+				if absf(layers[j].volume_db-levels[j])>.1:
+					errors.append(["ambient drift",j,i])
+					break
+			if not errors.is_empty():break
+	pos=saved_pos
+	tick=saved_tick
+	elapsed=saved_time
 	var lead=players[1].p
 	for peer in range(2,5):
 		var at=spawn_point()

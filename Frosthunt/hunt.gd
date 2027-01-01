@@ -76,7 +76,6 @@ var birds=AudioStreamPlayer.new()
 var wind=AudioStreamPlayer.new()
 var bird_level=-3.
 var basin_audio
-var hush=0.
 var cue_rng=RandomNumberGenerator.new()
 var epoch=-1
 var last_hp=100
@@ -1656,7 +1655,6 @@ func twig(p,index,tone):
 	if DisplayServer.get_name()=="headless":return
 	var dist=cam.global_position.distance_to(p)
 	if dist>=76.:return
-	if dist<53.:hush=maxf(hush,1.08*(1.-smoothstep(38.,53.,dist)))
 	# Retain positional panning but use one gain curve. Inverse distance
 	# and the old short range fade used to attenuate the same snap twice.
 	var sound=AudioStreamPlayer3D.new()
@@ -3163,15 +3161,9 @@ func animate(dt):
 			other.get_node("Held/Flux").advance(dt,level)
 # Godot on macOS maps Control + primary mouse to secondary mouse.
 func key(k):return float(Input.is_key_pressed(k))
-func _physics_process(dt):
-	if closing or replay_offered:return
-	tick+=1
-	elapsed+=dt
-	if not echoes.is_empty():play_due()
-	hush=maxf(0.,hush-dt)
-	var dip=3.2*smoothstep(0.,.69,hush)
+func update_ambience(dt):
 	if basin_audio and playing:
-		basin_audio.advance(self,pos,dt,dip)
+		basin_audio.advance(self,pos,dt)
 		for old in [wind,birds]:
 			if old.playing:
 				old.volume_db-=dt*68.
@@ -3179,9 +3171,16 @@ func _physics_process(dt):
 	else:
 		if playing and tick%12==0:
 			var habitat=valley.zone(pos.x,pos.z)
-			bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b+.9*sin(elapsed*.21),.18)
-		wind.volume_db=move_toward(wind.volume_db,14.-dip,dt*38.)
-		birds.volume_db=move_toward(birds.volume_db,bird_level-dip,dt*38.)
+			bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b,.18)
+		wind.volume_db=move_toward(wind.volume_db,14.,dt*38.)
+		birds.volume_db=move_toward(birds.volume_db,bird_level,dt*38.)
+
+func _physics_process(dt):
+	if closing or replay_offered:return
+	tick+=1
+	elapsed+=dt
+	if not echoes.is_empty():play_due()
+	update_ambience(dt)
 	if not playing:
 		pack[0].phase=elapsed*1.45
 		animate(dt)
