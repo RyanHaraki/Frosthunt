@@ -292,13 +292,10 @@ func quit_game():
 		if a is AudioStreamPlayer or a is AudioStreamPlayer3D:
 			a.stop()
 			a.stream=null
-	if basin_audio:
-		# Let the audio mixer release stopped streams before shutdown.
-		basin_audio.stop_all()
-		var tree=get_tree()
-		tree.create_timer(.12,true,false,true).timeout.connect(tree.quit)
-	else:
-		get_tree().quit()
+	if basin_audio:basin_audio.stop_all()
+	# Menu ambience also needs a mixer tick to release stopped streams.
+	var tree=get_tree()
+	tree.create_timer(.12,true,false,true).timeout.connect(tree.quit)
 
 var commands=Control.new()
 var page=Control.new()
@@ -590,7 +587,7 @@ func die(d,owner,cause):
 	for child in r.get_children():pose[str(child.name)]=child.transform
 	var vel=Vector3.FORWARD.rotated(UP,d.a)*d.speed
 	fall_serial+=1
-	fallen.rpc(d.id,r.transform,pose,vel,fall_serial,d.wounds,cause,180.)
+	hunt_event(fallen,d.id,r.transform,pose,vel,fall_serial,d.wounds,cause,180.)
 @rpc("authority","call_local","reliable")
 func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 	var r=raptor(self)
@@ -749,12 +746,14 @@ func _ready():
 	if get_tree().has_meta("replay_map"):
 		var reserve=get_tree().get_meta("replay_map")
 		get_tree().remove_meta("replay_map")
+		# The network session outlives the scene. Poll only with a live RPC target.
+		get_tree().multiplayer_poll=true
 		if multiplayer.is_server():
 			# Reuse the existing peer. Only the hunt state is new.
 			start(0,reserve)
 			for peer in multiplayer.get_peers():
 				awaiting_replay[peer]=true
-				reload_hunt.rpc_id(peer)
+				offer_replay.rpc_id(peer)
 		else:
 			menu.hide()
 			center.text="Starting hunt…"
@@ -823,7 +822,7 @@ func wildlife_rest(id,at,rotations):
 	wildlife.apply_pose(rag.rig,rotations)
 
 func send_rest(id,at,rotations):
-	wildlife_rest.rpc(id,at,rotations)
+	guest_event(wildlife_rest,id,at,rotations)
 
 func set_reserve(index,anchors):
 	valley.load_ground(index)
@@ -1006,17 +1005,61 @@ func begin():
 func depart():
 	players.erase(multiplayer.get_remote_sender_id())
 var awaiting_replay={}
+var replay_offered=false
+var replay_requested=false
+
+# Connected guests on the previous death screen have no player in this hunt.
+# Keep the single broadcast path when everyone has joined.
+func hunt_event(action:Callable,...args:Array):
+	if awaiting_replay.is_empty():
+		rpc.callv([action.get_method()]+args)
+	else:
+		action.callv(args)
+		send_active(action,args)
+
+func guest_event(action:Callable,...args:Array):
+	if awaiting_replay.is_empty():
+		rpc.callv([action.get_method()]+args)
+	else:
+		send_active(action,args)
+
+func send_active(action:Callable,args:Array):
+	for peer in multiplayer.get_peers():
+		if players.has(peer):rpc_id.callv([peer,action.get_method()]+args)
 
 func hunt_again():
-	if closing or not multiplayer.is_server() or not players.has(1):return
-	if players.values().any(func(u):return u.hp>0):return
-	reload_hunt()
+	if closing or replay_requested:return
+	if multiplayer.is_server():
+		if not players.has(1) or players.values().any(func(u):return u.hp>0):return
+		reload_hunt()
+	elif replay_offered:
+		reload_hunt()
+	elif death_menu.visible:
+		replay_requested=true
+		again_button.disabled=true
+		again_button.hide()
+		death_title.text="WAITING FOR HOST"
 
 @rpc("authority","reliable")
+func offer_replay():
+	if closing:return
+	replay_offered=true
+	if replay_requested:
+		reload_hunt()
+		return
+	# The last death snapshot can arrive after the reliable offer on LAN.
+	death_title.text="NEW HUNT READY"
+	again_button.show()
+	ui.move_child(death_menu,-1)
+	death_menu.show()
+	pause_menu.hide()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
 func reload_hunt():
 	if closing:return
-	get_tree().set_meta("replay_map",valley.reserve)
 	closing=true
+	again_button.disabled=true
+	get_tree().set_meta("replay_map",valley.reserve)
 	get_tree().paused=false
 	return_to_menu.call_deferred()
 
@@ -1036,7 +1079,11 @@ func leave():
 	return_to_menu.call_deferred()
 func return_to_menu():
 	if not is_inside_tree():return
+	# change_scene_to_packed removes the old node before the new one is ready.
+	# Keep incoming packets queued in the peer across that gap.
+	if get_tree().has_meta("replay_map"):get_tree().multiplayer_poll=false
 	if not menu_scene or get_tree().change_scene_to_packed(menu_scene)!=OK:
+		get_tree().multiplayer_poll=true
 		quit_game()
 # 0 empty hands, 1 carbine, 2 field glasses
 var glass=ColorRect.new()
@@ -1151,7 +1198,7 @@ func _input(event):
 		return
 	if not playing and event.is_action_pressed("ui_cancel") and not commands.visible:back()
 	if pause_menu.visible:return
-	if not playing or closing:return
+	if not playing or closing or replay_offered:return
 	if event is InputEventKey and event.keycode==KEY_T and not event.pressed:scanner.lower()
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		consumed_click=false
@@ -1379,7 +1426,7 @@ func set_charge(id,index,on):
 	if not w.charge_profile:return
 	var state=action_for(u,index)
 	if not on:
-		if state.sounding:windup_cue.rpc(id,index,u.p,false)
+		if state.sounding:hunt_event(windup_cue,id,index,u.p,false)
 		state.sounding=false
 		state.started=-1.
 		return
@@ -1397,12 +1444,12 @@ func update_actions(id,u,dt):
 		var w=weapons[index]
 		state.advance(dt,w)
 		if u.hp<=0 or u.gear!=1 or u.slot!=index:
-			if state.sounding:windup_cue.rpc(id,index,u.p,false)
+			if state.sounding:hunt_event(windup_cue,id,index,u.p,false)
 			state.cancel()
 			continue
 		if state.started>=0. and elapsed-state.started>=minf(.14,w.charge_seconds*.1) and not state.sounding and u.ammo>=w.charge_profile.ammo_cost:
 			state.sounding=true
-			windup_cue.rpc(id,index,u.p,true)
+			hunt_event(windup_cue,id,index,u.p,true)
 			u.charge_noise={origin=u.p,until=elapsed+w.charge_seconds,life=u.life,listeners={},radius=w.windup_radius}
 		if state.pending>0 and u.cd<=0:
 			fire(id,state.follow_up(w),false,true)
@@ -1489,14 +1536,14 @@ func fire(id,dir,reload,continuation=false):
 		state.cancel()
 		if u.ammo<base.capacity and u.reload<=0:
 			u.reload=base.reload_first
-			cue.rpc("bolt",u.p,id,u.slot,u.ammo)
+			hunt_event(cue,"bolt",u.p,id,u.slot,u.ammo)
 		return
 	u.reload=0.
 	u.cd=state.commit(base,w,u.ammo,dir,continuation)
 	u.ammo-=w.ammo_cost
-	cue.rpc("charged" if w!=base else "shot",u.p,id,u.slot,u.ammo)
+	hunt_event(cue,"charged" if w!=base else "shot",u.p,id,u.slot,u.ammo)
 	if w.heat_per_shot>0.:
-		heat_sync.rpc(id,u.slot,u.p,state.heat,state.vent)
+		hunt_event(heat_sync,id,u.slot,u.p,state.heat,state.vent)
 	var src=u.p+UP*(u.get("lift",0.)+(1.04 if u.low else 1.67))
 	if wildlife:wildlife.scare(src,48.)
 	var limit=PROJECTILE_RANGE # Projectile travel is independent of fog.
@@ -1513,7 +1560,7 @@ func fire(id,dir,reload,continuation=false):
 			var radius=w.cone*sqrt((pellet+randf())/float(w.projectiles))
 			path=(dir+radius*(right*cos(angle)+vertical*sin(angle))).normalized()
 		projectiles.append({owner=id,profile=w,charged=w!=base,volley=volley,pellet=pellet,p=src,v=path*w.projectile_speed+UP*(w.gravity_scale*4.905*w.zero_distance/w.projectile_speed),left=limit,limit=limit})
-		if w.energy_bolt:bolt_fx.rpc(src,projectiles.back().v,w!=base)
+		if w.energy_bolt:hunt_event(bolt_fx,src,projectiles.back().v,w!=base)
 	reports.append({origin=src,reach=w.audible_range(),pitch=w.report_pitch(),radius=0.,heard=0,owner=id,shot=volley})
 # One report per trigger pull. The low band carries the full weapon radius.
 # High frequencies fall off sooner and lose reach behind terrain.
@@ -1633,7 +1680,7 @@ func raptor_surface(d,before):
 	d.brush_last=elapsed
 	d.brush_take=(d.get("brush_take",0)+cue_rng.randi_range(1,2))%3
 	var rate=cue_rng.randf_range(.91,1.05)*([.9,1.,1.13][level] if kind!=1 else 1.45)
-	raptor_contact.rpc(at,kind,level,3 if leaves else d.brush_take,rate)
+	hunt_event(raptor_contact,at,kind,level,3 if leaves else d.brush_take,rate)
 	d.hunt.voice_gap=maxf(d.hunt.voice_gap,.65)
 	return kind
 
@@ -1660,13 +1707,13 @@ func record_tracks(d):
 	if h.mode!="stalk" or d.lunge>0:return
 	# Paused stalkers can breathe or shift in brush. Never fake a footfall.
 	if h.timer>=h.next_breath and h.voice_gap<=0.:
-		twig.rpc(h.eye(d),cue_rng.randi_range(4,5),cue_rng.randf_range(.86,1.03))
+		hunt_event(twig,h.eye(d),cue_rng.randi_range(4,5),cue_rng.randf_range(.86,1.03))
 		h.next_breath=h.timer+cue_rng.randf_range(11.,19.)
 		h.voice_gap=cue_rng.randf_range(2.8,4.6)
 		return
 	if h.timer>=h.next_leaves and h.voice_gap<=0. and h.posture!=0 and valley.hidden(d.p):
 		if d.p.y>20.05:
-			twig.rpc(d.p+UP*.52,3,cue_rng.randf_range(.78,1.07))
+			hunt_event(twig,d.p+UP*.52,3,cue_rng.randf_range(.78,1.07))
 			h.voice_gap=cue_rng.randf_range(2.8,4.6)
 		h.next_leaves=h.timer+cue_rng.randf_range(8.,15.)
 		return
@@ -1770,20 +1817,20 @@ func ballistics(dt):
 				if test.y>valley.h(test.x,test.z) and valley.clear_line(b.p,test):near=mid
 				else:far=mid
 			passing_shot(b,b.p+dir*near)
-			if b.profile.energy_bolt:bolt_hit.rpc(b.p+dir*near,b.charged,-1)
-			else:impact.rpc(b.p+dir*near)
+			if b.profile.energy_bolt:hunt_event(bolt_hit,b.p+dir*near,b.charged,-1)
+			else:hunt_event(impact,b.p+dir*near)
 			finish_projectile(i)
 		elif animal:
 			var a=wildlife.animals[animal[0]]
 			var offset=endpoint-a.node.position
-			wildlife_fall.rpc(animal[0],a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,dir,offset)
+			guest_event(wildlife_fall,animal[0],a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,dir,offset)
 			wildlife.strike(animal[0],dir,offset)
 			passing_shot(b,endpoint)
-			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
-			else:impact.rpc(endpoint)
+			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
+			else:hunt_event(impact,endpoint)
 			finish_projectile(i)
 		elif fallen_hit!=null:
-			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,-1)
+			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
 			passing_shot(b,endpoint)
 			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
 			if not moved.has(fallen_hit.serial):moved[fallen_hit.serial]=[]
@@ -1795,7 +1842,7 @@ func ballistics(dt):
 			var id=b.owner
 			var w=anatomy.wound(trace,metres,id,b.profile)
 			w.stagger=b.profile.stagger_seconds
-			if b.profile.energy_bolt:bolt_hit.rpc(endpoint,b.charged,hit.id)
+			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,hit.id)
 			w.contact=impact_data(b,trace,w)
 			impulses[hit.id]=impulses.get(hit.id,Vector3.ZERO)+w.contact[2]
 			w.weapon=b.profile.title
@@ -1817,7 +1864,7 @@ func ballistics(dt):
 			b.left-=dist
 			if b.left<.001:finish_projectile(i)
 	# Resolve the full set of impacts before scoring a kill or sending a roar.
-	for serial in moved:disturb.rpc(serial,moved[serial])
+	for serial in moved:hunt_event(disturb,serial,moved[serial])
 	for index in struck:
 		var hit=pack[index]
 		var w=struck[index]
@@ -1827,13 +1874,13 @@ func ballistics(dt):
 		var severity=clampf(sqrt(w.bleed)*.20+w.damage*.004,0.,1.)
 		var incoming=impulses[index].normalized()
 		trails.put(entry,atan2(incoming.x,incoming.z),lerpf(.88,1.48,severity),2.,trails.rng.randf(),elapsed)
-		blood_spray.rpc(entry,incoming,severity)
+		hunt_event(blood_spray,entry,incoming,severity)
 		if hit.hp>0:
 			hit.last_drop=hit.p
 			hit.drop_gap=trails.rng.randf_range(2.1,3.6)
 		if hit.hp<=0:die(hit,id,"Brain injury" if "Brain" in w.organs else "Impact trauma")
 		elif players.has(id):
-			recoil_pose.rpc(index,impulses[index])
+			hunt_event(recoil_pose,index,impulses[index])
 			startled(hit,id,w.contact[2],w.group,true)
 			if w.stagger>0.:
 				hit.stun=maxf(hit.stun,w.stagger)
@@ -1842,7 +1889,7 @@ func ballistics(dt):
 			if id==1:confirm(2 if "Skull" in w.parts else 1,false,int(w.distance))
 			else:confirm.rpc_id(id,2 if "Skull" in w.parts else 1,false,int(w.distance))
 		hit.cry=1.6
-		cue.rpc("roar",hit.p,0)
+		hunt_event(cue,"roar",hit.p,0)
 @rpc("authority","call_local","unreliable")
 func blood_spray(entry,incoming,severity):
 	if DisplayServer.get_name()=="headless" or cam.position.distance_to(entry)>valley.sight:return
@@ -2052,7 +2099,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	if not u.has("rise"):check_debris(id,u,before)
 @rpc("authority","unreliable_ordered")
 func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
-	if closing or survey.points.is_empty():return
+	if closing or replay_offered or survey.points.is_empty():return
 	players={}
 	var j=0
 	for id in ids:
@@ -2145,7 +2192,7 @@ func record_scan(id,life,burst):
 	if elapsed<u.get("scan_ready",0.):return
 	u.scan_ready=elapsed+scanner.COOLDOWN
 	u.scan_noise={origin=u.p,until=elapsed+scanner.SWEEP,life=life,listeners={}}
-	if players.size()>1:scanner_sound.rpc(id,u.p,burst)
+	if players.size()>1:hunt_event(scanner_sound,id,u.p,burst)
 
 const SPRINT_HEARING=80.
 const SOUND_MEMORY=6.5
@@ -2179,7 +2226,7 @@ func check_grass(id,u,before):
 			u.grass_clip=(u.get("grass_clip",0)+cue_rng.randi_range(1,2))%3
 			# Allow two 10 Hz hearing checks even for a faint crouched rustle.
 			record_contact(u,u.p,level,GRASS_EXTRA,.21)
-			grass_sound.rpc(id,u.p,level,3 if brush==3 else u.grass_clip)
+			hunt_event(grass_sound,id,u.p,level,3 if brush==3 else u.grass_clip)
 		return
 	u.grass_stride=0.
 
@@ -2196,7 +2243,7 @@ func check_debris(id,u,before):
 	var gait_id=0 if u.low else (2 if u.noise>25. else 1)
 	u.next_contact=elapsed+.48
 	record_contact(u,t.at,gait_id,debris.EXTRA)
-	ground_noise.rpc(id,t.at,t.kind,gait_id,u.crunch.reach)
+	hunt_event(ground_noise,id,t.at,t.kind,gait_id,u.crunch.reach)
 @rpc("authority","call_local","reliable")
 func ground_noise(id,where,kind,level,radius):
 	var own=id==multiplayer.get_unique_id()
@@ -2477,7 +2524,7 @@ func roaming_voice(d,dt):
 			return
 	d.called_at=elapsed
 	d.call_take=(d.call_take+cue_rng.randi_range(1,2))%3 if d.has("call_take") else cue_rng.randi_range(0,2)
-	contact_call.rpc(d.hunt.eye(d),d.call_take,cue_rng.randf_range(.87,1.04))
+	hunt_event(contact_call,d.hunt.eye(d),d.call_take,cue_rng.randf_range(.87,1.04))
 
 @rpc("authority","call_local","reliable")
 func contact_call(origin:Vector3,take:int,pitch_scale:float):
@@ -2504,7 +2551,7 @@ func rush_warning(d,closing):
 	# A long pursuit can start outside audible range. Keep the warning
 	# pending until it carries to the target and any wound call has ended.
 	if not d.get("warned",false) and d.cry<=0. and d.p.distance_to(d.goal)<=RUN_REACH:
-		cue.rpc("rush",d.p,0)
+		hunt_event(cue,"rush",d.p,0)
 		d.cry=3.
 		d.warned=true
 func think(d,dt):
@@ -2773,7 +2820,7 @@ func move_raptor(d,dt):
 				d.cool=1.14
 				d.charge=0.
 				d.side*=-1
-				if d.cry<=0.:cue.rpc("roar",d.p,0)
+				if d.cry<=0.:hunt_event(cue,"roar",d.p,0)
 				break
 func attack_pose(d):
 	if d.activity>0:return 12.+d.activity
@@ -2826,7 +2873,7 @@ func server(dt):
 				u.reload=0.
 				if u.ammo<profile.capacity:
 					u.reload=profile.reload_next
-					cue.rpc("bolt",u.p,hunter_id,u.slot,-u.ammo-1)
+					hunt_event(cue,"bolt",u.p,hunter_id,u.slot,-u.ammo-1)
 	if practice:
 		if pack[0].hp>0.:bleed(pack[0],dt)
 		trails.pending.clear()
@@ -2839,7 +2886,7 @@ func server(dt):
 	if tick%9==0 and not trails.pending.is_empty():
 		if players.size()>1:
 			for start in range(0,trails.pending.size(),224):
-				receive_marks.rpc(trails.pending.slice(start,start+224),elapsed)
+				guest_event(receive_marks,trails.pending.slice(start,start+224),elapsed)
 		trails.pending=PackedFloat32Array()
 	if tick%3==0 and not route_clients.is_empty():send_routes()
 	if tick%3==0 and players.size()>1:
@@ -2985,7 +3032,7 @@ func animate(dt):
 # Godot on macOS maps Control + primary mouse to secondary mouse.
 func key(k):return float(Input.is_key_pressed(k))
 func _physics_process(dt):
-	if closing:return
+	if closing or replay_offered:return
 	tick+=1
 	elapsed+=dt
 	if not echoes.is_empty():play_due()
@@ -3013,7 +3060,7 @@ func _physics_process(dt):
 	if valley.reserve==valley.FRONTIER and valley.district:
 		valley.district.advance_herd(dt)
 		if multiplayer.is_server() and players.size()>1 and tick%120==0:
-			herd_clock.rpc(valley.district.herd_time)
+			guest_event(herd_clock,valley.district.herd_time)
 	if wildlife:
 		if multiplayer.is_server():
 			if tick%15==0 or wildlife.animals.is_empty():wildlife.refresh(players)
@@ -3102,7 +3149,7 @@ func _physics_process(dt):
 		u.noise=noise
 		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
-	elif tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25)
+	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
@@ -3188,8 +3235,8 @@ func _physics_process(dt):
 			ui.move_child(death_menu,-1)
 			death_menu.show()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-		again_button.visible=multiplayer.is_server() and not survivors
-		death_title.text="YOU'RE OUT" if survivors else "HUNT OVER"
+		again_button.visible=not replay_requested and (not multiplayer.is_server() or not survivors)
+		death_title.text="WAITING FOR HOST" if replay_requested else ("YOU'RE OUT" if survivors else "HUNT OVER")
 		death_score.text="KILLS    %d" % u.score
 	elif overlay.opened or debug_panel.opened:center.text=""
 	elif nearest and live:center.text="E    Examine Utahraptor"

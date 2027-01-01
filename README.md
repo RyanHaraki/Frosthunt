@@ -81,13 +81,15 @@ Both travel modes check footing, headroom and a walking route out and back. Trav
 
 Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**. Choose a reserve. Press **Esc** for **Resume** or **Main menu**. Multiplayer stays live.
 
-Use version 79 on all computers. The host can invite up to three friends.
+Use the same build on all computers. The host can invite up to three friends.
 
 1. Select **Multiplayer → Host hunt** and choose a reserve.
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
 3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
 
 The host runs the hunt. The game connects to the Frosthunt relay over secure WebSockets. Anyone with the code can join an open seat. The code expires when the host leaves. Keep hosting after a fatal hit so the other hunters can finish.
+
+In the development build, the host can select **Hunt again** once all hunters die. Guests select **Hunt again** to join the new hunt on the same reserve. They can click before or after the host. Everyone keeps the same invite code.
 
 For an offline LAN, select **Host on local network only** before hosting. Guests enter the host’s local IP address in the same field. This mode uses UDP 28462.
 

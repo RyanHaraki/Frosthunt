@@ -1,8 +1,8 @@
-# Frosthunt 79 · Invite codes
+# Frosthunt · Playtest guide
 
-Use this build on all four computers. Open Frosthunt-79.app on Mac or Frosthunt-79.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-Replay.app on Mac or Frosthunt-Replay.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
-A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
+A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Four hunting reserves
 
@@ -81,7 +81,7 @@ Face a tree shadow about six metres ahead. Sprint across it, then back up. Check
 
 ## Play together
 
-Use version 79 on all computers. The host can invite up to three friends.
+Use the same build on all computers. The host can invite up to three friends.
 
 1. Select **Multiplayer → Host hunt** and choose a reserve.
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.

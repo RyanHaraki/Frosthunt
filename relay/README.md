@@ -49,3 +49,14 @@ FROSTHUNT_RELAY=ws://127.0.0.1:8787 python3 tests/invites.py
 ```
 
 Omit the environment variable to test the deployed relay. Set GODOT to the executable path if needed.
+
+## Restart tests
+
+Run these commands from the repository root. The first test needs the local relay. The second uses ENet on loopback.
+
+```sh
+python3 tests/restart.py
+python3 tests/restart.py --lan
+```
+
+Both tests click **Hunt again** in each order. They verify that the host can play alone while the guest waits. They also check health, scores and movement after both restarts.

@@ -1,0 +1,138 @@
+extends SceneTree
+
+# This driver stays alive across scene reloads. The files synchronize test
+# clicks only. All hunt state goes through the real multiplayer connection.
+var room
+var hosting
+var phase="startup"
+
+func _initialize():
+	run.call_deferred()
+
+func mark(key,value="ok"):
+	var file=FileAccess.open(room+key,FileAccess.WRITE)
+	file.store_string(value)
+	file.close()
+
+func wait_for(key):
+	phase="waiting for "+key
+	while not FileAccess.file_exists(room+key) or FileAccess.get_file_as_string(room+key).is_empty():
+		await process_frame
+
+func fail(message):
+	push_error(("Host" if hosting else "Guest")+" "+phase+": "+message)
+	quit(1)
+
+func click_again():
+	phase="clicking Hunt again"
+	var button=current_scene.again_button
+	if not button.is_visible_in_tree() or button.disabled:
+		return fail("Hunt again is unavailable")
+	for pressed in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.position=button.get_global_rect().get_center()
+		event.button_index=MOUSE_BUTTON_LEFT
+		event.pressed=pressed
+		root.push_input(event,true)
+
+func alive():
+	return current_scene!=null and current_scene.playing and not current_scene.closing and current_scene.players.has(1) and current_scene.players[1].hp>0
+
+func run():
+	var args=OS.get_cmdline_user_args()
+	hosting=args[0]=="create"
+	var lan=args[2]=="lan"
+	var code=""
+	room=args[1]+"/"
+	var timeout=Timer.new()
+	root.add_child(timeout)
+	timeout.timeout.connect(func():fail("timed out"))
+	timeout.start(60.)
+	var game=load("res://hunt.tscn").instantiate()
+	root.add_child(game)
+	current_scene=game
+	await process_frame
+	game.commands.get_node("Multiplayer").pressed.emit()
+	if hosting:
+		game.lan_only.button_pressed=lan
+		game.network_menu.get_node("Host hunt").pressed.emit()
+		game.reserves.get_node("Blackwater Basin").pressed.emit()
+		if not lan:
+			while game.invite_code.is_empty():await process_frame
+			code=game.invite_code
+		mark("address","127.0.0.1" if lan else code)
+	else:
+		await wait_for("address")
+		game.network_menu.get_node("Join hunt").pressed.emit()
+		game.ip.text=FileAccess.get_file_as_string(room+"address")
+		game.connect_button.pressed.emit()
+
+	for round_id in 3:
+		phase="starting hunt "+str(round_id)
+		while not alive() or current_scene.players.size()!=2:await process_frame
+		game=current_scene
+		if game.valley.reserve!=4 or game.death_menu.visible or game.menu.visible or paused:
+			return fail("Wrong reserve or stale menu")
+		if hosting and game.invite_code!=code:return fail("Invite changed")
+		if not game.players.has(game.multiplayer.get_unique_id()):return fail("Wrong peer ID")
+		for u in game.players.values():
+			if u.score!=0 or u.hp!=100:return fail("Stale hunter state")
+		var ready="guest-ready-"+str(round_id)
+		if hosting:
+			await wait_for(ready)
+			phase="receiving guest movement in hunt "+str(round_id)
+			var guest=game.multiplayer.get_peers()[0]
+			var stamp=game.players[guest].stamp
+			while game.players.has(guest) and game.players[guest].stamp==stamp:
+				await process_frame
+			if not game.players.has(guest):return fail("Guest vanished")
+		else:
+			mark(ready)
+		if round_id==2:break
+
+		phase="ending hunt "+str(round_id)
+		if hosting:
+			game.players[1].hp=0
+			await create_timer(.15).timeout
+			if game.again_button.is_visible_in_tree():return fail("A guest is still alive")
+			for u in game.players.values():
+				u.hp=0
+				u.score=3
+		while not game.death_menu.visible or game.players.values().any(func(u):return u.hp>0):
+			await process_frame
+		await process_frame
+		if round_id==0:
+			# The host can play immediately. The guest must opt in.
+			if hosting:
+				await wait_for("guest-dead")
+				click_again()
+				while not alive():await process_frame
+				current_scene.hunt_event(current_scene.recoil_pose,0,Vector3.UP*17.)
+				if current_scene.pack[0].flinch!=Vector3.UP*17.:return fail("Host missed local event")
+				await create_timer(.5).timeout
+				if current_scene.players.size()!=1:return fail("Guest joined without clicking")
+				mark("new-hunt")
+			else:
+				mark("guest-dead")
+				await wait_for("new-hunt")
+				if game.pack[0].flinch==Vector3.UP*17.:return fail("Guest received gameplay before joining")
+				click_again()
+		else:
+			# An early guest click queues one join. It cannot restart the host.
+			if hosting:
+				await wait_for("guest-clicked")
+				await create_timer(.5).timeout
+				if alive():return fail("Guest restarted the host")
+				click_again()
+			else:
+				click_again()
+				mark("guest-clicked")
+
+	print("Replay passed both click orders: ",args[0])
+	if hosting:
+		game.leave()
+	else:
+		while is_instance_valid(game) and not game.closing:await process_frame
+	await create_timer(.4).timeout
+	while not current_scene or current_scene.closing:await process_frame
+	current_scene.quit_game()
