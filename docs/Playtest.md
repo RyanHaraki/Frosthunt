@@ -140,6 +140,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | N | Open or close raptor debug controls |
 | Left click on map | Select a location. Click **Confirm Travel** to start the three-second countdown. |
 | Hold E | Crouch and inspect a print under the centre of the screen |
+| V | Open the Dino Caller. Press **1** or **Enter** to call a raptor. Press **Esc** to cancel. |
 | T | Pulse the LiDAR scanner once every 10 seconds. The lower-right dial shows time remaining. Hold to keep the display up. |
 | X | Clear the compass bearing and lower the scanner |
 | E | Examine a nearby carcass |
@@ -176,6 +177,8 @@ Look directly at a raptor to record a sighting. The limit varies from 92 m in th
 You can walk, sprint, crouch and jump with the map open. The mouse controls the map. You cannot cross slopes steeper than 65°. The 165 m elevation limit has one exception on the Ashlands volcano. The same limits apply to spawn points. Click the map to move the cyan pin. Select **Confirm Travel** to start the countdown. Close the map to discard an unconfirmed choice. After confirmation, closing the map does not cancel travel. The game redirects blocked destinations to nearby ground. The game keeps at least 65 m between your landing point and live raptors. Check for a second animal before you approach.
 
 ## Choose an approach
+
+Press **V**, then **1** to imitate a raptor. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. The caller needs three seconds between calls. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
 
 Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. Grass can block sight in either direction. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
 

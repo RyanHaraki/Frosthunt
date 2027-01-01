@@ -237,6 +237,7 @@ func map_click(point):
 		else:travel.rpc_id(1,overlay.destination)
 
 func toggle_map(on):
+	caller_open=false
 	preview=-1
 	overlay.inventory_until=0.
 	if overlay.travel_until<=0.:overlay.destination=null
@@ -540,13 +541,13 @@ func lobby():
 	frame.add_theme_stylebox_override("panel",panel)
 	page.add_child(guide)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
+	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Dino caller","V / 1"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
 	for j in list.size():
-		label(guide,list[j][0],94,284+j*16,16,Color("e6cfaa"))
-		label(guide,list[j][1],286,284+j*16,16)
+		label(guide,list[j][0],94,282+j*15,16,Color("e6cfaa"))
+		label(guide,list[j][1],286,282+j*15,16)
 	label(guide,"Tall grass rustling 2 • jerry.berumen • edited",76,656,13,Color("e6cfaa"))
 	label(guide,"freesound.org/s/542254/   •   creativecommons.org/licenses/by/4.0/",76,674,12)
 	command(page,preload("res://textures/ui/back.png"),"Back",74,589,back)
@@ -1270,7 +1271,23 @@ func _input(event):
 		if event is InputEventKey and event.echo:return
 		exam.handle(event)
 		return
-	if debug_panel.handle(event):return
+	if debug_panel.handle(event):
+		if debug_panel.opened:caller_open=false
+		return
+	if caller_open and event.is_action_pressed("ui_cancel"):
+		caller_open=false
+		return
+	if caller_open and event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_1,KEY_ENTER,KEY_KP_ENTER]:
+			if elapsed>=caller_ready_at and me and me.hp>0:
+				caller_open=false
+				caller_ready_at=elapsed+caller.COOLDOWN
+				if multiplayer.is_server():use_caller(1,me.life)
+				else:request_call.rpc_id(1,epoch)
+			return
+		if event.keycode not in [KEY_V,KEY_W,KEY_A,KEY_S,KEY_D,KEY_SHIFT,KEY_SPACE,KEY_C,KEY_CTRL]:
+			caller_open=false
+	if caller_open and event is InputEventMouseButton and event.pressed:caller_open=false
 	if practice:
 		if event is InputEventKey and event.keycode==KEY_M:return
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and practice.handle(event):return
@@ -1358,6 +1375,11 @@ func hunt_input(event):
 			return
 		if event.keycode==KEY_E and tracking.candidate!=null and not nearest:
 			tracking.reading=tracking.candidate
+			return
+		if event.keycode==KEY_V and not practice:
+			caller_open=not caller_open
+			preview=-1
+			overlay.inventory_until=0.
 			return
 		if event.keycode==KEY_T:
 			hold_charge(false)
@@ -2604,6 +2626,27 @@ func choose_attack(d):
 	d.check=.10 if d.attack==2 else 0.
 	d.commit=[8.8,5.15,6.8][d.attack]+randf_range(-.55,.55)
 	d.charge=1.48
+var caller=preload("res://scripts/raptors/caller.gd").new()
+var caller_open=false
+var caller_ready_at=0.
+
+@rpc("any_peer","reliable")
+func request_call(life:int):
+	if multiplayer.is_server():use_caller(multiplayer.get_remote_sender_id(),life)
+
+func use_caller(id,life):
+	var u=players.get(id)
+	if practice or not u or u.life!=life or u.hp<=0 or elapsed<u.get("call_ready",0.):return
+	u.call_ready=elapsed+caller.COOLDOWN
+	hunt_event(caller_sound,id,u.p)
+	for d in pack:caller.hear(d,u.p,elapsed,valley)
+
+@rpc("authority","call_local","reliable")
+func caller_sound(id:int,source:Vector3):
+	var own=id==multiplayer.get_unique_id()
+	if own or pos.distance_to(source)<=caller.RANGE:
+		sample_sound(preload("res://audio/caller.wav"),source,own,-8. if own else -10.,1.,caller.RANGE,false,true)
+
 const CONTACT_RANGE=320.
 const CONTACT_CALLS=[
 	preload("res://audio/raptors/contact0.wav"),
@@ -2624,6 +2667,9 @@ func roaming_voice(d,dt):
 		if other.p.distance_squared_to(d.p)<CONTACT_RANGE*CONTACT_RANGE and elapsed-other.get("called_at",-100.)<14.:
 			d.call_wait=cue_rng.randf_range(15.,25.)
 			return
+	voice(d)
+
+func voice(d):
 	d.called_at=elapsed
 	d.call_take=(d.call_take+cue_rng.randi_range(1,2))%3 if d.has("call_take") else cue_rng.randi_range(0,2)
 	hunt_event(contact_call,d.hunt.eye(d),d.call_take,cue_rng.randf_range(.87,1.04))
@@ -2771,6 +2817,7 @@ func move_raptor(d,dt):
 	d.pause9-=dt
 	d.fresh-=dt
 	if (tick+d.id)%6==0:sense(d)
+	caller.update(self,d)
 	if d.hunt.turn_to_sound(d,dt):return
 	if d.hunt.mode=="stalk" and (tick+d.id)%6==0:
 		d.hunt.watch(d,players,valley,tick)
@@ -2799,8 +2846,10 @@ func move_raptor(d,dt):
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	if tactical<0 and d.mem<=0:
-		var resting=territories.roam(d,dt)
-		roaming_voice(d,dt)
+		var resting=false
+		if not caller.walking(d,territories,dt):
+			resting=territories.roam(d,dt)
+			if not d.has("reply"):roaming_voice(d,dt)
 		d.prey=0
 		d.steer=0.
 		if resting:return
@@ -3217,6 +3266,7 @@ func _physics_process(dt):
 		pitch=0.
 		if overlay.opened:toggle_map(false)
 	if u.hp<=0 or last_hp<=0:
+		caller_open=false
 		shell_count=0
 		gear=0
 		previous_gear=0

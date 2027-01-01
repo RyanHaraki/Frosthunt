@@ -155,7 +155,8 @@ func _draw():
 		var warning=Rect2(494,142,292,32)
 		draw_rect(warning,DARK)
 		centered(warning,travel_notice,15,GOLD)
-	if inventory_until>game.elapsed:inventory()
+	if game.caller_open:caller_menu()
+	elif inventory_until>game.elapsed:inventory()
 	if travel_until>0.:
 		var panel=Rect2(562,142,156,34)
 		draw_rect(panel,DARK)
@@ -298,6 +299,22 @@ func field_plate(panel,fade):
 	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.61,.61,.56,.95*fade))
 	draw_rect(panel,Color(Color("281f14"),fade),false,3)
 	draw_rect(panel.grow(-3),Color(Color("b49353"),fade),false,1)
+
+func caller_menu():
+	field_plate(Rect2(509,15,262,78),1.)
+	var cream=Color("f3dfa9")
+	txt(524,37,"DINO CALLER",13,cream)
+	txt(688,37,"Esc   Close",12,cream)
+	var left=game.caller_ready_at-game.elapsed
+	var ink=GOLD if left<=0. else Color("c6b491")
+	var row=Rect2(519,45,242,38)
+	draw_rect(row,Color(.93,.52,.09,.18 if left<=0. else .03))
+	draw_rect(row,ink,false,1.)
+	var key=Rect2(528,53,22,22)
+	draw_rect(key,ink)
+	centered(key,"1",15,Color("281f14"))
+	txt(559,70,"RAPTOR",16,ink)
+	draw_string(ThemeDB.fallback_font,Vector2(647,69),"Enter   Call" if left<=0. else "Ready in %ds" % ceili(left),HORIZONTAL_ALIGNMENT_RIGHT,102,13,ink)
 
 func inventory():
 	var fade=smoothstep(0.,.25,inventory_until-game.elapsed)

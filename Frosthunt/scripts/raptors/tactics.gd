@@ -282,8 +282,8 @@ func route(d,land,flee):
 func flee_from(d,land,incoming,shot,wounded):
 	# passing_shot runs before wound resolution for the same projectile.
 	# A later near miss must not shorten an existing wound escape.
-	if not wounded and (last_volley==shot or (mode=="escape" and flight_range>0.)):return
-	last_volley=shot
+	if not wounded and ((shot!=null and last_volley==shot) or (mode=="escape" and flight_range>0.)):return
+	if shot!=null:last_volley=shot
 	escape=flat(incoming)
 	if escape.is_zero_approx():escape=Vector3.FORWARD.rotated(UP,d.a)
 	mode="escape"
