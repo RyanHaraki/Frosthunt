@@ -1,7 +1,8 @@
 var caller_checked=false
 
 func check_screen(errors,frames):
-	var mode=null
+	var in_progress=false
+	var expected=preload("res://audio/lcd_pixels_on.wav") if caller_open else preload("res://audio/lcd_pixels_off.wav")
 	var target=1. if caller_open else 0.
 	for frame in frames:
 		var before=absf(device.power-target)
@@ -10,11 +11,11 @@ func check_screen(errors,frames):
 			errors.append("screen power progression")
 			return
 		if device.power>0. and device.power<1.:
-			if mode==null:mode=device.pixel_mode
-			if mode!=device.pixel_mode:
-				errors.append("screen effect changed mid-transition")
+			in_progress=true
+			if device.cue.stream!=expected:
+				errors.append("wrong pixel dissolve cue")
 				return
-	if mode==null or device.power!=target:errors.append("screen transition incomplete")
+	if not in_progress or device.power!=target:errors.append("screen transition incomplete")
 
 func _process(_dt):
 	if caller_checked or not playing:return

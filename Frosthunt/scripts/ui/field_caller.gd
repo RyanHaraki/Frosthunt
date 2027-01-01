@@ -10,12 +10,10 @@ var scroll_time := 0.
 var press_time := 0.
 var lift := 0.
 var power := 0.
-var pixel_mode := false
 var powering_up := false
 var cue := AudioStreamPlayer.new()
-var effects_rng := RandomNumberGenerator.new()
-const POWER_ON = [preload("res://audio/lcd_sweep_on.wav"), preload("res://audio/lcd_pixels_on.wav")]
-const POWER_OFF = [preload("res://audio/lcd_sweep_off.wav"), preload("res://audio/lcd_pixels_off.wav")]
+const POWER_ON = preload("res://audio/lcd_pixels_on.wav")
+const POWER_OFF = preload("res://audio/lcd_pixels_off.wav")
 
 # Extrude the face outline. The front texture carries all shallow detail.
 func part(size: Vector2, depth: float, at: Vector3, ink: Color, texture = null, round_key := false):
@@ -102,9 +100,7 @@ func animate_screen(dt, equipped):
 	var active = equipped and lift >= .64
 	if powering_up != active:
 		powering_up = active
-		pixel_mode = effects_rng.randf() < .5
-		screen.material_override.set_shader_parameter("pixels",pixel_mode)
-		cue.stream = (POWER_ON if active else POWER_OFF)[int(pixel_mode)]
+		cue.stream = POWER_ON if active else POWER_OFF
 		cue.play()
 	power = move_toward(power,1. if active else 0.,dt / (.24 if active else .15))
 	screen.material_override.set_shader_parameter("power",power)
