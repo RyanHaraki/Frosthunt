@@ -1,7 +1,6 @@
 extends RefCounted
 
 const RANGE=230.
-const COOLDOWN=3.
 const WINDOW=14.
 var rng=RandomNumberGenerator.new()
 
@@ -15,6 +14,8 @@ func hear(d,source,now,land):
 	if distance>RANGE:return
 	var recent=d.get("calls_heard",[])
 	while not recent.is_empty() and now-recent.front()>WINDOW:recent.pop_front()
+	# Only the six newest calls matter once the flight chance reaches its cap.
+	if recent.size()>=6:recent.pop_front()
 	recent.append(now)
 	d.calls_heard=recent
 	if recent.size()>=3 and rng.randf()<minf(.92,.56+.16*(recent.size()-3)):

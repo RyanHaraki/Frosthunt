@@ -175,7 +175,7 @@ func _draw():
 		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
 	if local_low and me:
 		draw_texture_rect(preload("res://textures/ui/crouch.svg"),Rect2(1208,640,44,44),false,Color(1,1,1,.72))
-	if game.gear==2:
+	if game.gear==2 and not game.device.visible:
 		var ink=Color("111a14e0")
 		for i in range(-8,9):
 			var h=10 if i%4==0 else 4

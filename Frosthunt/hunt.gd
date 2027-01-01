@@ -1396,7 +1396,6 @@ func hunt_input(event):
 			pending_gear=-1
 			caller_previous=gear
 			draw_gear(0,slot)
-			device.lift=0.
 			device.press_time=0.
 			device.scroll_time=0.
 			caller_open=true
@@ -2117,6 +2116,7 @@ func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false
 	a.pitch_scale=clampf(rate,.45,2.)
 	a.finished.connect(a.queue_free)
 	a.play()
+	return a
 var echoes=[]
 func delayed(stream,p,local,vol,rate,delay,reach,loader=0):
 	if not stream or DisplayServer.get_name()=="headless":return
@@ -2653,20 +2653,22 @@ var caller=preload("res://scripts/raptors/caller.gd").new()
 var device=preload("res://scripts/ui/field_caller.gd").new()
 var caller_previous=0
 var caller_open=false
-var caller_ready_at=0.
+const CALLER_SOUNDS=[
+	preload("res://audio/caller0.wav"),
+	preload("res://audio/caller.wav"),
+	preload("res://audio/caller2.wav")]
+var caller_players={}
 
 func stow_caller(restore=true):
 	caller_open=false
-	device.hide()
 	if restore and caller_previous:
 		var saved=previous_gear
 		draw_gear(caller_previous,slot)
 		previous_gear=saved
 
 func sound_caller(me):
-	if elapsed<caller_ready_at or not me or me.hp<=0:return
+	if not me or me.hp<=0:return
 	device.press_time=.34
-	caller_ready_at=elapsed+caller.COOLDOWN
 	if multiplayer.is_server():use_caller(1,me.life)
 	else:request_call.rpc_id(1,epoch)
 
@@ -2676,16 +2678,28 @@ func request_call(life:int):
 
 func use_caller(id,life):
 	var u=players.get(id)
-	if practice or not u or u.life!=life or u.hp<=0 or elapsed<u.get("call_ready",0.):return
-	u.call_ready=elapsed+caller.COOLDOWN
-	hunt_event(caller_sound,id,u.p)
+	if practice or not u or u.life!=life or u.hp<=0:return
+	# Choose once on the host so every hunter hears the same take.
+	if not u.has("call_bag") or u.call_bag.is_empty():
+		u.call_bag=range(CALLER_SOUNDS.size())
+		u.call_bag.shuffle()
+		if u.call_bag.back()==u.get("last_call",-1):u.call_bag.reverse()
+	u.last_call=u.call_bag.pop_back()
+	hunt_event(caller_sound,id,u.p,u.last_call)
 	for d in pack:caller.hear(d,u.p,elapsed,valley)
 
 @rpc("authority","call_local","reliable")
-func caller_sound(id:int,source:Vector3):
+func caller_sound(id:int,source:Vector3,take:int):
 	var own=id==multiplayer.get_unique_id()
+	# One speaker per hunter. Fade the previous take on rapid presses.
+	var previous=caller_players.get(id)
+	if is_instance_valid(previous):
+		var fade=previous.create_tween()
+		fade.tween_property(previous,"volume_db",-60.,.04)
+		fade.tween_callback(previous.queue_free)
+	caller_players.erase(id)
 	if own or pos.distance_to(source)<=caller.RANGE:
-		sample_sound(preload("res://audio/caller.wav"),source,own,-8. if own else -10.,1.,caller.RANGE,false,true)
+		caller_players[id]=sample_sound(CALLER_SOUNDS[take],source,own,-8. if own else -10.,1.,caller.RANGE,false,true)
 
 const CONTACT_RANGE=320.
 const CONTACT_CALLS=[
@@ -3307,6 +3321,7 @@ func _physics_process(dt):
 		if overlay.opened:toggle_map(false)
 	if u.hp<=0 or last_hp<=0:
 		caller_open=false
+		device.lift=0.
 		shell_count=0
 		gear=0
 		previous_gear=0
@@ -3317,7 +3332,7 @@ func _physics_process(dt):
 		if raised<=0.:
 			draw_gear(pending_gear,pending_slot)
 			pending_gear=-1
-	else:
+	elif device.lift<=0.:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	# The map owns the cursor and weapon controls, but leaves movement active.
 	var can_move=u.hp>0 and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
@@ -3397,7 +3412,7 @@ func _physics_process(dt):
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
-	if gear==2:
+	if gear==2 and device.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
 	kick=move_toward(kick,0.,dt*6.)
@@ -3444,14 +3459,16 @@ func _physics_process(dt):
 	gun.position.y-=.54*scanner.lift+.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
-	device.visible=caller_open and u.hp>0 and not overlay.opened
-	if device.visible:device.advance(dt,elapsed,step,moving,(caller_ready_at-elapsed)/caller.COOLDOWN)
+	if caller_open or device.lift>0.:
+		device.advance(dt,elapsed,step,moving,caller_open)
+	device.visible=device.lift>0. and u.hp>0 and not overlay.opened
+	if device.visible:scanner.hide()
 	weapon_camera.fov=74. if device.visible else cam.fov
 	flash.position=gun.transform*blink.position
-	glass.visible=gear==2 and not overlay.opened
+	glass.visible=gear==2 and not device.visible and not overlay.opened
 	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
-	gun.visible=u.hp>0 and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
+	gun.visible=u.hp>0 and not device.visible and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
 	hud.text=""
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)

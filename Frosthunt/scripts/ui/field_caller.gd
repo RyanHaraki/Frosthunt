@@ -5,7 +5,6 @@ var selected := 0
 var hands = preload("res://scripts/ui/caller_hands.gd").new()
 var keys := []
 var screen: MeshInstance3D
-var meter: MeshInstance3D
 var direction := 1
 var scroll_time := 0.
 var press_time := 0.
@@ -74,7 +73,6 @@ func _ready():
 	lcd.albedo_texture = SPECIES[selected]
 	screen.material_override = lcd
 	add_child(screen)
-	meter = part(Vector2(.80,.018),.001,Vector3(0,-.269,.007),Color("482808"))
 	add_child(hands)
 	hands.build()
 
@@ -84,8 +82,8 @@ func cycle(step: int):
 	screen.material_override.albedo_texture = SPECIES[selected]
 	scroll_time = .28
 
-func advance(dt,now,stride,moving,remaining):
-	lift = minf(1.,lift+dt*4.)
+func advance(dt,now,stride,moving,equipped):
+	lift = move_toward(lift,1. if equipped else 0.,dt*4.)
 	position = Vector3(.46+.035*sin(stride*.5)*moving,-.62+.018*cos(stride)*moving+.009*sin(now*2.)-1.8*(1.-lift)**2,-2.21)
 	rotation = Vector3(-.17-.38*(1.-lift),-.14,.025+.009*sin(now*1.6))
 	scroll_time = maxf(0.,scroll_time-dt)
@@ -97,6 +95,3 @@ func advance(dt,now,stride,moving,remaining):
 	keys[1].position.z = .05-(.028*scroll**4 if direction>0 else 0.)
 	keys[2].position.z = .06-.035*press**4
 	screen.material_override.albedo_color = Color(1.,1.,1.).darkened(.19*scroll)
-	meter.visible = remaining>0.
-	meter.scale.x = clampf(remaining,.001,1.)
-	meter.position.x = .4*(meter.scale.x-1.)

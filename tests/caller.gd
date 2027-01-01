@@ -9,7 +9,7 @@ func _process(_dt):
 	r.p=u.p+Vector3.RIGHT*45.
 	r.look=0.
 	use_caller(1,u.life+1)
-	if u.has("call_ready"):errors.append("stale life")
+	if not r.get("calls_heard",[]).is_empty():errors.append("stale life")
 	draw_gear(1,0)
 	var ammo=u.ammo
 	var toggle=InputEventKey.new()
@@ -17,6 +17,8 @@ func _process(_dt):
 	toggle.pressed=true
 	hunt_input(toggle)
 	if not caller_open or gear!=0 or u.gear!=0:errors.append("raise caller")
+	device.advance(.5,elapsed,0.,0.,caller_open)
+	var raised_y=device.position.y
 	var click=InputEventMouseButton.new()
 	click.pressed=true
 	click.button_index=MOUSE_BUTTON_WHEEL_UP
@@ -24,13 +26,22 @@ func _process(_dt):
 	if device.direction!=-1 or device.selected!=0 or preview!=-1:errors.append("selector")
 	click.button_index=MOUSE_BUTTON_LEFT
 	_input(click)
-	var ready=caller_ready_at
+	var first_take=u.last_call
 	_input(click)
-	if not caller_open or ready<=elapsed or caller_ready_at!=ready or not consumed_click:errors.append("call input")
+	if u.last_call==first_take:errors.append("repeated take")
+	if not caller_open or r.get("calls_heard",[]).size()!=2 or not consumed_click:errors.append("call input")
 	hunt_input(toggle)
 	if caller_open or gear!=1 or u.ammo!=ammo or not projectiles.is_empty():errors.append("restore weapon")
-	use_caller(1,u.life)
-	if r.get("calls_heard",[]).size()!=1:errors.append("cooldown")
+	device.advance(.10,elapsed,0.,0.,caller_open)
+	var midway=device.lift
+	if midway<=0. or midway>=1. or device.position.y>=raised_y:errors.append("lower caller gradually")
+	hunt_input(toggle)
+	if device.lift!=midway:errors.append("re-equip snapped")
+	device.advance(.02,elapsed,0.,0.,caller_open)
+	if device.lift<=midway or device.lift>=1.:errors.append("reverse caller motion")
+	hunt_input(toggle)
+	device.advance(.5,elapsed,0.,0.,caller_open)
+	if device.lift!=0.:errors.append("finish stowing")
 	var start=valley.walk(Vector3(-940,0,-385))
 	var source=start+Vector3.RIGHT*94.
 	var replied=0
