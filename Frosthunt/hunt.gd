@@ -23,6 +23,9 @@ var valley=preload("res://scripts/world/valley.gd").new()
 var cam=Camera3D.new()
 var gun=Node3D.new()
 var gun_tuck=0.
+var weapon_camera=Camera3D.new()
+var weapon_view=SubViewport.new()
+var weapon_image=TextureRect.new()
 var flash=OmniLight3D.new()
 var ui=CanvasLayer.new()
 var menu=Control.new()
@@ -130,7 +133,6 @@ func load_view(profile):
 	bolt_part=null if weapon.action_node.is_empty() else view.get_node_or_null(weapon.action_node)
 	if bolt_part:bolt_rest=bolt_part.transform
 	view.scale=Vector3.ONE*weapon.model_scale
-	flash.position=weapon.muzzle
 	blink.position=weapon.muzzle
 	rack=false
 	kick=0.
@@ -152,6 +154,14 @@ func gun_blocked(a:Vector3,b:Vector3,id:int)->bool:
 		if d.hp>0 and d.p.distance_squared_to(a)<9. and Geometry3D.get_closest_point_to_segment(d.p+UP,a,b).distance_squared_to(d.p+UP)<.7*.7:return true
 	return false
 
+func resize_weapon_view():
+	weapon_view.size=Vector2i(get_viewport().get_visible_rect().size*get_viewport().get_final_transform().get_scale()).max(Vector2i(2,2))
+
+func sync_weapon_visibility():
+	weapon_image.visible=gun.visible
+	flash.visible=gun.visible
+	weapon_view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if gun.visible else SubViewport.UPDATE_DISABLED
+
 func prepare_weapons():
 	add_child(plasma_fx)
 	weapons=weapons.duplicate()
@@ -162,14 +172,26 @@ func prepare_weapons():
 			weapons.remove_at(i)
 	if weapons.is_empty():weapons.append(preload("res://weapons/carbine.tres"))
 	if weapons.size()>9:weapons.resize(9)
-	# Compress depth about the eye so the entire view model fits inside the
-	# hunter's collision radius. Perspective and weapon alignment stay fixed.
-	var hands=Node3D.new()
-	cam.add_child(hands)
-	hands.scale=Vector3.ONE*.16
-	hands.add_child(gun)
-	gun.add_child(flash)
-	flash.position=Vector3(0,.03,-1.05)
+	# Keep sights in camera space at their authored scale, even kilometres
+	# from the world origin. Only the world camera sees the muzzle light.
+	weapon_view.own_world_3d=true
+	weapon_view.transparent_bg=true
+	weapon_view.msaa_3d=get_viewport().msaa_3d
+	weapon_view.gui_disable_input=true
+	add_child(weapon_view)
+	weapon_camera.near=cam.near
+	weapon_camera.far=6.
+	weapon_view.add_child(weapon_camera)
+	weapon_view.add_child(gun)
+	add_child(weapon_image)
+	weapon_image.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	weapon_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	weapon_image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	weapon_image.texture=weapon_view.get_texture()
+	get_viewport().size_changed.connect(resize_weapon_view)
+	resize_weapon_view()
+	gun.visibility_changed.connect(sync_weapon_visibility)
+	cam.add_child(flash)
 	flash.light_color=Color.ORANGE
 	flash.light_energy=0
 	var glow=QuadMesh.new()
@@ -2112,7 +2134,6 @@ func cue(key,p,id,index=0,rounds=0):
 		response.discharge(w,aim,players.has(id) and players[id].low,moving)
 		if w.break_action and index==slot:
 			blink.position.x=.025 if rounds==0 else -.025
-			flash.position.x=blink.position.x
 		if index==slot:
 			kick=1.
 			flash.light_color=Color("56ff84") if w.energy_bolt else Color.ORANGE
@@ -3310,6 +3331,8 @@ func _physics_process(dt):
 	gun.position.y-=.54*scanner.lift+.43*tracking.blend+.49*(1.-smoothstep(.0,.98,raised))
 	gun.rotation.x-=.56*(1.-smoothstep(.0,.98,raised))
 	handling.fit_sleeves()
+	weapon_camera.fov=cam.fov
+	flash.position=gun.transform*blink.position
 	glass.visible=gear==2 and not overlay.opened
 	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
@@ -3369,11 +3392,11 @@ func eject(hull=false,index=0):
 		base.position.y=-.026
 		shell.add_child(base)
 	add_child(shell)
-	var a=gun.to_global(weapon.ejection_port)
+	var a=cam.to_global(gun.to_global(weapon.ejection_port))
 	var vel=cam.global_basis*Vector3(1.43,1.68,-.54)
 	if hull:
 		var side=1. if index else -1.
-		a=bolt_part.to_global(Vector3(side*.029,.045,.058))
+		a=cam.to_global(bolt_part.to_global(Vector3(side*.029,.045,.058)))
 		vel=cam.global_basis*Vector3(side*1.25,1.02,.32)
 	var tween=create_tween()
 	tween.tween_method(func(t):
