@@ -27,7 +27,8 @@ var recoil=0.
 var reload_time=0.
 var reload_duration=0.
 var last_reload=0.
-var fall=0.
+var rag
+var posed=false
 var model:Node3D
 var tucked=0.
 var held_bounds:AABB
@@ -104,6 +105,33 @@ func limb(upper,lower,end,start,target,pole,a,b,parent,tip):
 	sk.set_bone_pose_rotation(bones[end],bottom.inverse()*tip)
 
 func step_pose(dt,u,w,land=null,blocked=Callable()):
+	if u.hp<=0:
+		var prop=get_node_or_null("Held")
+		if prop:prop.hide()
+		if rag:return
+		# Local deaths and peers who join late have no last animated pose.
+		if not posed:
+			crouch=float(u.low)
+			gun_pose=float(u.gear==1)
+			animate_pose(dt,u,w,land,blocked)
+		optics.hide()
+		scanner.hide()
+		sk.get_node("Outfit").extra_cull_margin=12.
+		rag=preload("res://scripts/hunters/fall.gd").new()
+		add_child(rag)
+		rag.start(self,land,velocity,u.get("death_impulse",Vector3.ZERO),u.get("lift",0.))
+		return
+	if rag:
+		rag.queue_free()
+		rag=null
+		sk.reset_bone_poses()
+		sk.get_node("Outfit").extra_cull_margin=1.2
+		velocity=Vector3.ZERO
+		previous=position
+	posed=true
+	animate_pose(dt,u,w,land,blocked)
+
+func animate_pose(dt,u,w,land,blocked):
 	var shift=position-previous
 	previous=position
 	shift.y=0.
@@ -132,9 +160,6 @@ func step_pose(dt,u,w,land=null,blocked=Callable()):
 	last_reload=u.reload
 	var load_blend=sin(PI*reload_time)
 	var dead=u.hp<=0
-	fall=move_toward(fall,float(dead),dt*1.6)
-	model.rotation.z=smoothstep(0.,1.,fall)*1.54
-	model.position.y=.19*fall
 	recoil=move_toward(recoil,0.,dt*5.4)
 	cycle=fmod(cycle+shift.length()*PI/lerpf(1.35+run*.65,.94,crouch),TAU)
 	var swing=sin(cycle)*moving

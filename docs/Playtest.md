@@ -2,6 +2,8 @@
 
 Use this build on all four computers. Open Frosthunt-Fieldtest.app on Mac or Frosthunt-Fieldtest.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
+The host can enable **Allow friendly fire** before selecting **Host hunt**. It starts off. **Hunt again** keeps the setting. Friendly hits can injure or kill other hunters. They do not count as hunting kills.
+
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Four hunting reserves

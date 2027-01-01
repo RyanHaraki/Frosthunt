@@ -5,6 +5,8 @@ const PORT=28462
 const InvitePeer=preload("res://scripts/invite_peer.gd")
 const RELAY="wss://frosthunt-relay.ryanharaki1.workers.dev"
 var lan_only=CheckBox.new()
+var friendly_fire_option=CheckBox.new()
+var friendly_fire=false
 var invite_notice:Label
 var notice_timer=Timer.new()
 var copy_timer=Timer.new()
@@ -526,11 +528,20 @@ func lobby():
 	command(network_menu,preload("res://textures/ui/command1.png"),"Host hunt",72,216,select_reserve.bind(1))
 	command(network_menu,preload("res://textures/ui/command2.png"),"Join hunt",72,285,show_section.bind(join_panel))
 	command(network_menu,preload("res://textures/ui/back.png"),"Back",72,354,back)
-	network_menu.add_child(lan_only)
-	lan_only.position=Vector2(83,430)
 	lan_only.text="Host on local network only"
-	lan_only.add_theme_color_override("font_color",AMBER)
-	lan_only.add_theme_font_size_override("font_size",17)
+	friendly_fire_option.text="Allow friendly fire"
+	# The default empty checkbox disappears against the lobby shadows.
+	var box=Image.create(16,16,false,Image.FORMAT_RGBA8)
+	box.fill(AMBER)
+	box.fill_rect(Rect2i(1,1,14,14),Color("19160e"))
+	var unchecked=ImageTexture.create_from_image(box)
+	for option in [lan_only,friendly_fire_option]:
+		network_menu.add_child(option)
+		option.position=Vector2(83,430 if option==lan_only else 466)
+		option.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		option.add_theme_icon_override("unchecked",unchecked)
+		option.add_theme_color_override("font_color",AMBER)
+		option.add_theme_font_size_override("font_size",17)
 	join_form()
 	reserve_list()
 	var frame=Panel.new()
@@ -815,6 +826,8 @@ func _ready():
 		get_tree().multiplayer_poll=true
 		if multiplayer.is_server():
 			# Reuse the existing peer. Only the hunt state is new.
+			friendly_fire=get_tree().get_meta("replay_friendly_fire",false)
+			get_tree().remove_meta("replay_friendly_fire")
 			start(0,reserve)
 			for peer in multiplayer.get_peers():
 				awaiting_replay[peer]=true
@@ -833,6 +846,7 @@ func _ready():
 	if "range" in args:start_range()
 	elif "host" in args:
 		lan_only.button_pressed=true
+		friendly_fire_option.button_pressed="friendly_fire" in args
 		start(1,launch_reserve())
 	elif "join" in args:
 		ip.text="127.0.0.1"
@@ -1040,6 +1054,7 @@ func start(mode,index=0):
 			set_connecting(true)
 			join_status.text="Connecting…"
 			return
+		friendly_fire=friendly_fire_option.button_pressed
 	valley.load_ground(index)
 	set_reserve(index,territories.roll_dens(valley))
 	survey.build(pack,valley,tracking,territories.feeding)
@@ -1051,7 +1066,7 @@ func connected(id):
 		if players.has(id):return
 		var outfit=free_outfit()
 		if outfit<0:return
-		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,dead=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
+		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,fall_yaw=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
 			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
@@ -1127,6 +1142,7 @@ func reload_hunt():
 	closing=true
 	again_button.disabled=true
 	get_tree().set_meta("replay_map",valley.reserve)
+	if multiplayer.is_server():get_tree().set_meta("replay_friendly_fire",friendly_fire)
 	get_tree().paused=false
 	return_to_menu.call_deferred()
 
@@ -1882,6 +1898,46 @@ func finish_projectile(i,wound=null):
 	if practice:practice.resolved(projectiles[i].volley,wound)
 	projectiles.remove_at(i)
 
+# Use the authoritative pose, even when the shooter or victim is outside
+# the host camera. Scale the ray into each body region's unit sphere.
+func hunter_trace(u,src,dir,limit):
+	var feet=u.p+UP*u.get("lift",0.)
+	if feet.distance_squared_to(src)>pow(limit+2.,2.):return null
+	var local=(src-feet).rotated(UP,-u.a)
+	var ray=dir.rotated(UP,-u.a)
+	var best=null
+	for zone in hunter_zones(u.low):
+		var offset=(local-zone[0])/zone[1]
+		var v=ray/zone[1]
+		var a=v.length_squared()
+		var b=offset.dot(v)
+		var disc=b*b-a*(offset.length_squared()-1.)
+		if disc<0.:continue
+		var root=sqrt(disc)
+		if -b+root<0.:continue
+		var entry=maxf(0.,(-b-root)/a)
+		if entry<=limit:
+			limit=entry
+			best=[entry,zone[2]]
+	return best
+
+func hunter_zones(low):
+	var zones=[
+		[Vector3(0,1.04,-.24) if low else Vector3(0,1.66,-.05),Vector3(.15,.18,.17),2.],
+		[Vector3(0,.73,-.04) if low else Vector3(0,1.19,0),Vector3(.29,.33 if low else .43,.235),1.]]
+	for side in [-1,1]:
+		zones.append([Vector3(.12*side,.28,-.08) if low else Vector3(.12*side,.46,0),Vector3(.115,.30 if low else .47,.22 if low else .15),.6])
+	return zones
+
+func down_hunter(u,incoming):
+	u.hp=0
+	u.noise=0.
+	u.reload=0.
+	u.gear=0
+	u.crunch=null
+	# Reuse the player snapshot's unused death field for the fall direction.
+	u.fall_yaw=atan2(incoming.x,incoming.z)
+
 func ballistics(dt):
 	var struck={}
 	var impulses={}
@@ -1912,6 +1968,16 @@ func ballistics(dt):
 			dist=path.start
 		var animal=wildlife.trace(b.p,dir,dist) if wildlife else null
 		if animal:dist=animal[1]
+		var victim=null
+		var multiplier=1.
+		if friendly_fire:
+			for peer in players:
+				if peer==b.owner or players[peer].hp<=0:continue
+				var contact=hunter_trace(players[peer],b.p,dir,dist)
+				if contact:
+					victim=players[peer]
+					dist=contact[0]
+					multiplier=contact[1]
 		var endpoint=b.p+dir*dist
 		if not valley.clear_line(b.p,endpoint) or endpoint.y<valley.h(endpoint.x,endpoint.z):
 			var near=0.
@@ -1924,6 +1990,14 @@ func ballistics(dt):
 			passing_shot(b,b.p+dir*near)
 			if b.profile.energy_bolt:hunt_event(bolt_hit,b.p+dir*near,b.charged,-1)
 			else:hunt_event(impact,b.p+dir*near)
+			finish_projectile(i)
+		elif victim!=null:
+			passing_shot(b,endpoint)
+			var loss=roundi(60.*b.profile.wound_power()*multiplier)
+			victim.hp-=loss
+			if victim.hp<=0:down_hunter(victim,dir)
+			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
+			hunt_event(blood_spray,endpoint,dir,minf(1.,loss/100.))
 			finish_projectile(i)
 		elif animal:
 			var a=wildlife.animals[animal[0]]
@@ -2247,7 +2321,7 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 	players={}
 	var j=0
 	for id in ids:
-		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],dead=data[j+8],life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
+		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=int(data[j+4]),score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],fall_yaw=data[j+8],life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
 		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
 	for d in pack:
@@ -3065,11 +3139,7 @@ func move_raptor(d,dt):
 	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0:
 		for u in players.values():
 			if u.hp>0 and (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*1.37).distance_to(u.p)<1.56 and bite_clear(d.p,u):
-				u.hp=0
-				u.noise=0.
-				u.reload=0.
-				u.gear=0
-				u.crunch=null
+				down_hunter(u,forward)
 				d.lunge=0.
 				d.speed=0.
 				d.cool=1.14
@@ -3152,7 +3222,7 @@ func server(dt):
 	if tick%3==0 and players.size()>1:
 		var data=PackedFloat32Array()
 		for u in players.values():
-			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.dead,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,u.fall_yaw,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
 		for d in pack:
 			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
@@ -3256,8 +3326,8 @@ func animate(dt):
 			others.erase(id)
 			peer_windup.erase(id)
 	for id in players:
-		if id==multiplayer.get_unique_id():continue
 		var u=players[id]
+		if id==multiplayer.get_unique_id() and u.hp>0:continue
 		if not others.has(id):
 			var n=HUNTER.new()
 			add_child(n)
@@ -3266,6 +3336,13 @@ func animate(dt):
 			others[id]=n
 		var other=others[id]
 		var feet=u.p+UP*u.get("lift",0.)
+		if u.hp<=0:
+			if not other.rag:
+				other.position=feet
+				other.rotation.y=u.a
+				u.death_impulse=Vector3.BACK.rotated(UP,u.get("fall_yaw",0.))*1.85
+			other.step_pose(dt,u,weapons[u.slot],valley)
+			continue
 		if other.position.distance_to(feet)>3.:other.position=feet
 		other.position=other.position.lerp(feet,min(1.,dt*19))
 		other.rotation.y=u.a
@@ -3311,6 +3388,27 @@ func update_ambience(dt):
 			bird_level=lerpf(bird_level,.6+1.4*habitat.r-6.*habitat.g-12.*habitat.b,.18)
 		wind.volume_db=move_toward(wind.volume_db,14.,dt*38.)
 		birds.volume_db=move_toward(birds.volume_db,bird_level,dt*38.)
+
+# Keep the fallen hunter in view without moving the camera through walls.
+var fall_camera=null
+func frame_fall():
+	if fall_camera==null:
+		var focus=pos+UP*.8
+		var best=0.
+		for angle in [0.,PI/2.,-PI/2.,PI]:
+			var back=Vector3.BACK.rotated(UP,yaw+angle)
+			for step_out in range(12,0,-1):
+				var offset=(back*3.+UP*1.15)*step_out/12.
+				if offset.length()<=best:break
+				var eye=focus+offset
+				if eye.y>valley.h(eye.x,eye.z)+.18 and valley.clear_line(focus,eye+offset.normalized()*.18):
+					best=offset.length()
+					cam.position=eye
+					cam.look_at(focus+back.cross(UP)*.64)
+					fall_camera=cam.transform
+					break
+	if fall_camera!=null:cam.transform=fall_camera
+	cam.fov=74.
 
 func _physics_process(dt):
 	if closing or replay_offered:return
@@ -3428,11 +3526,12 @@ func _physics_process(dt):
 	update_bodies(dt)
 	if u.hp<=0 and exam.visible:close_exam()
 	if last_hp>u.hp:
-		if u.hp<=0:pause_menu.hide()
 		damage.color.a=.39
-		if overlay.opened:toggle_map(false)
-		if debug_panel.opened:debug_panel.toggle()
-		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		if u.hp<=0:
+			pause_menu.hide()
+			if overlay.opened:toggle_map(false)
+			if debug_panel.opened:debug_panel.toggle()
+			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	last_hp=u.hp
 	damage.color.a=move_toward(damage.color.a,0,dt*.91)
 	var crouch=1. if manual_crouch else smoothstep(0.,1.,tracking.blend)
@@ -3449,6 +3548,8 @@ func _physics_process(dt):
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
+	if u.hp<=0:
+		frame_fall()
 	if gear==2 and device.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()

@@ -65,6 +65,15 @@ func _process(_dt):
 		u.gear=2
 		for frame in 24:actor.step_pose(1./60.,u,weapons[u.slot])
 		if not actor.optics.visible:errors.append("binoculars")
+		u.hp=0
+		actor.step_pose(1./60.,u,weapons[u.slot])
+		var fall=actor.rag
+		if not fall or fall.parts.size()!=15 or actor.optics.visible:errors.append("ragdoll")
+		actor.step_pose(1./60.,u,weapons[u.slot])
+		if actor.rag!=fall:errors.append("duplicate fall")
+		u.hp=100
+		actor.step_pose(1./60.,u,weapons[u.slot])
+		if actor.rag:errors.append("ragdoll cleanup")
 		actor.free()
 	if free_outfit()!=-1:errors.append("full party")
 	players.erase(2)
