@@ -2308,15 +2308,16 @@ const GRASS_CLIPS=[preload("res://audio/movement/grass0.wav"),preload("res://aud
 func grass_sound(id,where,level,variant):
 	var own=id==multiplayer.get_unique_id()
 	if own:debug_panel.contact_noise(where,audible_steps(STEP_NOISE[level])+GRASS_EXTRA[level],2)
-	var reach=[4.,13.,22.][level]
+	var reach=[9.,24.,36.][level]
 	if not own and pos.distance_to(where)>reach:return
-	sample_sound(GRASS_CLIPS[variant],where,own,[-31.,-19.,-13.][level],cue_rng.randf_range(.94,1.09),reach,true)
+	var gain=[-31.,-19.,-13.][level] if own else [-21.,-11.,-7.][level]
+	sample_sound(GRASS_CLIPS[variant],where,own,gain,cue_rng.randf_range(.94,1.09),reach,true,not own)
 
-func check_grass(id,u,before):
+func check_grass(id,u,before,update_hearing=true):
 	var pt=Vector2(u.p.x,u.p.z)
 	var step_len=pt.distance_to(Vector2(before.x,before.z))
 	if step_len<.001:return
-	var brush=brush_at(pt,1.4)
+	var brush=brush_at(pt,sqrt(2.6))
 	if brush>=0:
 		u.grass_stride=u.get("grass_stride",0.)-step_len
 		if u.grass_stride<=0. and elapsed>=u.get("grass_time",0.):
@@ -2325,13 +2326,17 @@ func check_grass(id,u,before):
 			u.grass_time=elapsed+[.82,.65,.52][level]
 			u.grass_clip=(u.get("grass_clip",0)+cue_rng.randi_range(1,2))%3
 			# Allow two 10 Hz hearing checks even for a faint crouched rustle.
-			record_contact(u,u.p,level,GRASS_EXTRA,.21)
+			if update_hearing:record_contact(u,u.p,level,GRASS_EXTRA,.21)
 			hunt_event(grass_sound,id,u.p,level,3 if brush==3 else u.grass_clip)
 		return
 	u.grass_stride=0.
 
 func check_debris(id,u,before):
-	if u.noise<=0. or u.hp<=0 or u.get("next_contact",0.)>elapsed:return
+	if u.noise<=0. or u.hp<=0:return
+	# A twig or stone has its own cooldown and hearing record. Leaves still move.
+	if u.get("next_contact",0.)>elapsed:
+		check_grass(id,u,before,false)
+		return
 	if valley.district and u.p.y<water_level(u.p):
 		check_grass(id,u,before)
 		record_contact(u,u.p,0 if u.low else (2 if u.noise>25. else 1),[2.,9.,22.])
@@ -2341,6 +2346,7 @@ func check_debris(id,u,before):
 		check_grass(id,u,before)
 		return
 	var gait_id=0 if u.low else (2 if u.noise>25. else 1)
+	check_grass(id,u,before,false)
 	u.next_contact=elapsed+.48
 	record_contact(u,t.at,gait_id,debris.EXTRA)
 	hunt_event(ground_noise,id,t.at,t.kind,gait_id,u.crunch.reach)
@@ -3031,6 +3037,19 @@ const RUN_REACH=78.
 func run_gain(distance):
 	return -1.-12.*smoothstep(2.,54.,distance)
 
+func remote_footstep(feet,u,velocity,side):
+	var speed=velocity.length()
+	if u.hp<=0 or u.get("lift",0.)>0. or speed<=.1:return
+	var fast=speed>5. and not u.low
+	var level=0 if u.low else (2 if fast else 1)
+	var boot=boot_contact(feet,velocity,u.a,side,fast)
+	var gain=[-20.,-9.,-6.][level]
+	var rate=cue_rng.randf_range(1.,1.14)
+	if splash(boot,false,[-20.,-11.,-7.][level],rate,42.,false,u.low,velocity,1.32 if fast else 1.):return
+	var reach=[9.,24.,36.][level]
+	if boot.distance_squared_to(pos)<reach*reach:
+		sample_sound(sounds[cue_rng.randi_range(0,sounds.size()-1)],boot,false,gain,rate,reach,true,true)
+
 func animate(dt):
 	for i in pack.size():
 		var d=pack[i]
@@ -3133,11 +3152,8 @@ func animate(dt):
 		var swing=cos(other.cycle)
 		other.step_pose(dt,u,peer_profile,valley,gun_blocked.bind(id))
 		# Remote rigs alternate foot contact when the swing changes sign.
-		if u.hp>0 and feet.y<water_level(feet) and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
-			var speed=other.velocity.length()
-			if speed>.1 and signf(swing)!=signf(cos(other.cycle)):
-				var boot=boot_contact(feet,other.velocity,u.a,signf(swing),speed>5.)
-				splash(boot,false,-20. if u.low else (-7. if speed>5. else -11.),cue_rng.randf_range(1.,1.14),42.,false,u.low,other.velocity,1.32 if speed>5. else 1.)
+		if signf(swing)!=signf(cos(other.cycle)) and feet.distance_squared_to(pos)<42.*42.:
+			remote_footstep(feet,u,other.velocity,signf(swing))
 		if peer_profile.energy_bolt and peer_profile.world_model:
 			var level=clampf((elapsed-peer_windup[id])/peer_profile.charge_seconds,0.,1.) if peer_windup.has(id) else 0.
 			other.get_node("Held/Flux").advance(dt,level)

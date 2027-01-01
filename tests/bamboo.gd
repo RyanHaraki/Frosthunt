@@ -22,6 +22,14 @@ func _process(_dt):
 		u.noise=STEP_NOISE[0]
 		check_grass(1,u,u.p+Vector3.RIGHT*.1)
 		if u.get("grass_stride",0.)<=0. or not u.has("crunch"):errors.append("rustle")
+		# Debris must not mute foliage or lose its stronger hearing record.
+		u.next_contact=elapsed+.48
+		u.grass_time=0.
+		u.grass_stride=0.
+		record_contact(u,u.p,0,[12.])
+		var reach=u.crunch.reach
+		check_debris(1,u,u.p+Vector3.RIGHT*.1)
+		if u.grass_stride<=0. or u.crunch.reach!=reach:errors.append("brush during debris cooldown")
 	# Isolate a single grass clump from terrain, trees and the player's camera.
 	var d=beast(0)
 	d.p=Vector3(0,190,92)
