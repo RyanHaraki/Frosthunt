@@ -103,6 +103,12 @@ func setup(r,valley,motion):
 		bone("Shin"+s,"Thigh"+s,Vector3.ZERO,Vector3(0,-.47,.54),0.,5.,.91)
 		bone("Foot"+s,"Shin"+s,Vector3.ZERO,Vector3(0,-.4,-.46),0.,2.5,.75)
 		bone("Arm"+s,"Core",Vector3.ZERO,Vector3(0,-.47,-.14),0.,3.,.95)
+func shove(momentum):
+	var push=WeaponProfile.knockback(momentum,MASS_KG).limit_length(4.5)
+	for body in bodies.values():
+		body.sleeping=false
+		body.apply_central_impulse(push*body.mass)
+
 func strike(label,local_point,impulse):
 	if not bodies.has(label):return
 	var body=bodies[label]

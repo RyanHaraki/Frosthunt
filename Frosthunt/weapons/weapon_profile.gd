@@ -71,6 +71,18 @@ func loudness()->float:
 @export_range(0.,.02,.0001) var drag_per_metre=.0012
 func delivered_impulse(speed,metres,transfer):
 	return projectile_grams*.001*speed*exp(-drag_per_metre*metres)*clampf(transfer,0.,1.)
+# Exaggerate the shove for readability. Even a pass-through displaces
+# tissue. Preserve the original transfer estimate for the rest of the hit.
+func impact_strength(speed,metres,transfer):
+	return impact_gain*delivered_impulse(speed,metres,lerpf(.38,1.,transfer))
+
+# Gameplay velocity, with softer mass scaling than a literal collision.
+static func knockback(momentum:Vector3,mass:float)->Vector3:
+	var gain=2.85/pow(maxf(7.,mass),.36)
+	var push=momentum*gain
+	var lift=smoothstep(2.,10.,push.length())*1.85
+	return push.limit_length(11.)+Vector3.UP*lift
+
 func audible_range()->float:
 	return hearing_metres if hearing_metres>=0. else noise_radius*sqrt(power)
 func fresh_ammo()->int:
@@ -103,6 +115,7 @@ func fresh_ammo()->int:
 @export var vent_sound:AudioStream
 
 @export_group("Impact and effects")
+@export_range(.1,3.,.05) var impact_gain=1.
 @export var energy_bolt=false
 @export var gravity_scale=1.
 @export var bleed_scale=1.

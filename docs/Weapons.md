@@ -31,9 +31,11 @@ Set Hip Spread and Sight Spread in radians. Both apply around the camera directi
 
 ## Impact settings
 
-Set Projectile Grams for one bullet or one pellet. Set Drag Per Metre to tune momentum loss with distance. The game uses the remaining penetration budget to estimate momentum carried out by an exiting projectile. Each impact acts on the first body part it hits.
+Set Projectile Grams for one bullet or one pellet. Set Drag Per Metre to tune momentum loss with distance. The game uses the remaining penetration budget to estimate momentum carried out by an exiting projectile. Set Impact Gain to tune the visible shove independently of wound damage. A pass-through retains at least 38% of the full shove for visibility. The shotgun uses a gain of 1.4 per pellet. Only pellets that hit contribute to the shove.
 
-The game uses 350 kg for the full ragdoll. This is a tuning choice. A hit away from the centre can rotate a body part. The animal’s running speed contributes most of its forward motion during the fall.
+The game combines simultaneous hits before starting a fall. Smaller bodies move farther. Speed limits keep the joints stable. Death from blood loss applies no new shot force.
+
+The game uses 350 kg for the raptor and 80 kg for the hunter. This is a tuning choice. A hit away from the centre can rotate a body part. The animal’s running speed contributes most of its forward motion during the fall.
 
 ## Weapon art
 

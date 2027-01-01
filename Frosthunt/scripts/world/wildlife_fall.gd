@@ -166,14 +166,16 @@ func setup(a,land,motion,shot,offset,slot):
 				segment("Leg"+s,Vector3(0,-.046,.09),.014,.044,.92)
 				segment("Wing"+s,to_joint("Wrist"+s),.033,.12,1.43)
 				segment("Wrist"+s,Vector3.RIGHT*side*.31,.022,.069,1.13)
-	var impulse=shot.normalized()
-	var local_hit=model.basis.inverse()*impulse
-	var spin=model.basis*Vector3(local_hit.z*2.,0.,-signf(local_hit.x+.001)*5.)
+	var mass=0.
+	for body in parts:mass+=body.mass
+	var push=WeaponProfile.knockback(shot*.6,mass)
+	var local_hit=model.basis.inverse()*shot.normalized()
+	var spin=model.basis*Vector3(local_hit.z*2.,0.,-local_hit.x*4.)
 	for body in parts:
-		body.linear_velocity=motion.limit_length(3.)+impulse*1.25+UP*.32
-		body.angular_velocity=spin
+		body.linear_velocity=motion.limit_length(3.)+push
+		body.angular_velocity=spin*minf(push.length()*.35,2.)
 	var core=parts[rig.find_bone("Body")]
-	core.apply_impulse(impulse*size.z*.85,offset.limit_length(size.x))
+	core.apply_impulse(push.limit_length(4.)*size.z*.24,offset.limit_length(size.x))
 
 func _physics_process(dt):
 	age+=dt

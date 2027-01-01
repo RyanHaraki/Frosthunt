@@ -124,9 +124,34 @@ func _process(_dt):
 	close_exam()
 	for frame in 300:server(1./60.)
 	if practice.hunter.hp!=0 or not practice.actor.rag or practice.cause!="Blood loss" or u.score!=0:errors.append("hunter death")
+	if practice.hunter.get("death_impulse",Vector3.ZERO).length()>1.:errors.append("delayed death replayed hit")
 	practice.handle(jump_key)
 	if not exam.visible or exam.fatal!="Blood loss":errors.append("hunter death exam")
 	close_exam()
+	# Move inside the first marker so every pellet intersects the torso,
+	# including those resolved after lethal damage from the same volley.
+	practice.lane=0
+	var pistol_kick=0.
+	for index in [3,2]:
+		practice.spawn()
+		draw_gear(1,index)
+		var human=practice.hunter
+		if index==3:human.hp=1.
+		u.p=human.p+Vector3.BACK*2.
+		u.cd=0.
+		u.ammo=weapons[index].fresh_ammo()
+		var aim_point=human.p+UP*1.3
+		fire(1,(aim_point-u.p-UP*1.67).normalized(),false)
+		server(1./60.)
+		var push=human.get("death_impulse",Vector3.ZERO)
+		if human.hp>0 or not practice.actor.rag:errors.append("missing impact death %d"%index)
+		if human.wounds.size()!=weapons[index].projectiles or practice.groups[practice.last].pending:
+			errors.append("incomplete volley %d"%index)
+		if index==3:
+			pistol_kick=push.length()
+			if pistol_kick<=0.:errors.append("missing pistol kick")
+		elif push.dot(Vector3.FORWARD)<=4. or push.length()<=pistol_kick:
+			errors.append(["shotgun knockback",push,pistol_kick])
 	jump_key.keycode=KEY_G
 	practice.handle(jump_key)
 	if practice.hunter.hp!=100 or practice.hunter.wounds or practice.actor.rag or practice.hits:errors.append("hunter reset")

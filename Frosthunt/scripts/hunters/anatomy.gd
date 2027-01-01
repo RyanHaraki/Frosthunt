@@ -2,7 +2,7 @@ extends RefCounted
 # Centres and radii are in metres from the head centre or waist pivot.
 # The raptor wound solver supplies the tissue and organ effects by name.
 const PLACEMENT={
-	"Brain":[Vector3(0,.036,.016),Vector3(.092,.085,.102)],
+	"Brain":[Vector3(0,.036,.016),Vector3(.078,.072,.087)],
 	"Heart":[Vector3(-.035,.285,-.052),Vector3(.066,.079,.063)],
 	"Left lung":[Vector3(-.098,.318,.002),Vector3(.082,.148,.113)],
 	"Right lung":[Vector3(.098,.318,.002),Vector3(.082,.148,.113)],

@@ -23,11 +23,11 @@ func start(hunter,land,motion,impact,lift):
 		segment("Thigh"+s,to_joint("Shin"+s),.091,8.,1.05)
 		segment("Shin"+s,to_joint("Foot"+s),.071,4.5,.79)
 		segment("Foot"+s,Vector3(0,-.028,-.145),.067,1.35,.51)
-	if impact.is_zero_approx():impact=hunter.global_basis*Vector3(.62,.08,1.45)
-	impact=impact.limit_length(4.)
+	# Spread the launch across connected bones. Bias the chest to tip
+	# the shoulders back while the feet drag. Blood loss has no shot kick.
 	for body in parts:
-		body.linear_velocity=motion.limit_length(5.)+impact*.42
-	parts[hunter.bones.Spine].apply_impulse(impact*22.,UP*.16)
+		body.linear_velocity=motion.limit_length(5.)+impact*.84
+	parts[hunter.bones.Spine].apply_impulse(impact*12.,UP*.14)
 
 func support(land,p):
 	var floor_body=StaticBody3D.new()

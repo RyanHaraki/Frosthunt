@@ -40,10 +40,15 @@ func _process(_dt):
 				if a.sound.stream!=fall_test.RIBBIT:fall_errors.append("frog call")
 			if k!=fall_test.SAIGA:fall_test.animate(a,.016)
 			var snapshot=fall_test.snapshot(p)
-			fall_test.strike(k,Vector3.RIGHT,Vector3.UP*.02)
+			var shot=Vector3.RIGHT
+			if k==3:shot*=weapons[1].impact_strength(weapons[1].projectile_speed,5.,.55)
+			fall_test.strike(k,shot,Vector3.UP*.02)
 			fall_test.receive(snapshot)
 			if fall_test.animals.has(k) or not fall_test.lost.has(k):fall_errors.append(["revived",k])
 			var rag=fall_test.remains[k]
+			if k==3:
+				var push=rag.parts[0].linear_velocity
+				if push.x<9. or push.y<1.:fall_errors.append(["runner knockback",push])
 			if rag.parts.size()!=rag.rig.get_bone_count():fall_errors.append(["joints",k])
 			if a.sound.playing:fall_errors.append(["sound",k])
 			for body in rag.parts:

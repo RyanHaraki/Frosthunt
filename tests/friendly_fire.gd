@@ -97,5 +97,10 @@ func _process(_dt):
 		bleed_hunter(leg,1.)
 		if leg.mobility!=.85 or leg.hp!=healed or leg.hp<=0:errors.append("leg wound")
 	else:errors.append("missed leg")
+	for push in [Vector3.ZERO,Vector3(2.72,-1.85,7.4),Vector3(-8.,.7,-.8)]:
+		if unpack_push(pack_push(push)).distance_to(push)>.09:errors.append("network impact")
+	var edge=behind.p+UP*1.696+Vector3(.086,0,1)
+	var graze=hunter_trace(behind,edge,Vector3.FORWARD,2.)
+	if not graze or "Brain" in anatomy.wound(graze,1.,1,weapons[0]).organs:errors.append("skull edge")
 	print("friendly fire errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

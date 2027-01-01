@@ -39,6 +39,7 @@ single_load = false
 reload_first = 1.87
 projectile_speed = 344.
 projectiles = 9
+impact_gain = 1.4
 cone = 0.048
 pellet_power = 0.14
 penetration = 1.05
