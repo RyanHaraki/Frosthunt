@@ -482,12 +482,15 @@ func pose_data(rig):
 func apply_pose(rig,rotations):
 	for i in rotations.size():rig.set_bone_pose_rotation(i,rotations[i])
 
-func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO):
+func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO,vaporized=false):
 	if not animals.has(id):return
 	lost[id]=true
 	var a=animals[id]
 	animals.erase(id)
 	a.sound.stop()
+	if vaporized:
+		a.node.queue_free()
+		return
 	var rag=preload("res://scripts/world/wildlife_fall.gd").new()
 	add_child(rag)
 	if remains.size()>=MAX_REMAINS:discard(remains.keys()[0])

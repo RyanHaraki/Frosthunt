@@ -73,6 +73,7 @@ func _process(_dt):
 		practice.spawn()
 		draw_gear(1,i)
 		var target=pack[0]
+		if weapons[i].energy_bolt:target.hp=1.
 		var start=target.p
 		var core=models[0].get_node("Core").global_position
 		u.ammo=weapons[i].fresh_ammo()
@@ -94,6 +95,8 @@ func _process(_dt):
 			server(.5)
 			if not exam.visible or health!=target.hp:errors.append("inspection")
 			close_exam()
+		if weapons[i].energy_bolt and (target.get("vapor")!=1 or remains or models[0].visible):
+			errors.append("raptor disintegration")
 		if target.hp>0:die(target,1,"Blood loss")
 		if practice.cause=="" or u.score!=0:errors.append("death")
 	u.cd=0.
@@ -152,8 +155,21 @@ func _process(_dt):
 			if pistol_kick<=0.:errors.append("missing pistol kick")
 		elif push.dot(Vector3.FORWARD)<=4. or push.length()<=pistol_kick:
 			errors.append(["shotgun knockback",push,pistol_kick])
+	practice.spawn()
+	draw_gear(1,5)
+	u.ammo=100
+	u.cd=0.
+	set_charge(1,5,true)
+	elapsed+=1.41
+	update_actions(1,u,1.41)
+	practice.hunter.hp=1.
+	fire(1,(practice.hunter.p+UP*1.3-u.p-UP*1.67).normalized(),false)
+	for frame in 20:server(1./60.)
+	if practice.hunter.get("vapor")!=2 or practice.actor.visible or practice.actor.rag:
+		errors.append("charged hunter disintegration")
 	jump_key.keycode=KEY_G
 	practice.handle(jump_key)
+	if not practice.actor.visible:errors.append("hunter still hidden")
 	if practice.hunter.hp!=100 or practice.hunter.wounds or practice.actor.rag or practice.hits:errors.append("hunter reset")
 	jump_key.keycode=KEY_UP
 	practice.handle(jump_key)

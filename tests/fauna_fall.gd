@@ -12,6 +12,10 @@ func _process(_dt):
 		fall_test=preload("res://scripts/world/fauna.gd").new()
 		add_child(fall_test)
 		fall_test.setup(valley)
+		fall_test.spawn(99,fall_test.GLIDER,valley.ground(-634.,506.))
+		fall_test.strike(99,Vector3.ZERO,Vector3.ZERO,true)
+		if fall_test.animals.has(99) or not fall_test.lost.has(99) or fall_test.remains.has(99):
+			fall_errors.append("glider disintegration")
 		for k in fall_test.MODELS.size():
 			var p=valley.ground(-637.+k*2.,506.)
 			p.y+=fall_test.BELLY[k]

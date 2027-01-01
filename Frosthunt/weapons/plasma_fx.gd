@@ -153,7 +153,107 @@ func _physics_process(dt):
 	if bolts.is_empty() and tags.is_empty():set_physics_process(false)
 
 func clear_range():
+	for effect in get_children():
+		if effect.has_meta("plasma_remains"):effect.queue_free()
 	for shot in bolts:shot.body.queue_free()
 	for mark in tags.values():mark.sprite.queue_free()
 	bolts.clear()
 	tags.clear()
+
+# Capture a disposable silhouette before the live model disappears or respawns.
+func disintegrate(model:Node3D,charged:bool):
+	if DisplayServer.get_name()=="headless" or not is_instance_valid(model):return
+	var faces=PackedVector3Array()
+	for part in model.find_children("*","MeshInstance3D",true,false):
+		if not part.mesh or not part.visible:continue
+		var ancestor=part.get_parent()
+		while ancestor!=model and ancestor is Node3D and ancestor.visible:
+			ancestor=ancestor.get_parent()
+		if ancestor!=model:continue
+		var mesh:Mesh=part.mesh
+		if part.skin and part.get_node_or_null(part.skeleton) is Skeleton3D:
+			mesh=part.bake_mesh_from_current_skeleton_pose()
+		if mesh:faces.append_array(part.global_transform*mesh.get_faces())
+	if faces.is_empty():return
+	var bounds=AABB(faces[0],Vector3.ZERO)
+	for point in faces:bounds=bounds.expand(point)
+	var center=bounds.get_center()
+	faces=Transform3D(Basis.IDENTITY,-center)*faces
+	var size=clampf(bounds.get_longest_axis_size()*.5,.18,1.35)
+	var shell=MeshInstance3D.new()
+	var arrays=[]
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=faces
+	shell.mesh=ArrayMesh.new()
+	shell.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var burn=ShaderMaterial.new()
+	burn.shader=preload("res://weapons/disintegrate.gdshader")
+	burn.set_shader_parameter("height",maxf(.01,bounds.size.y))
+	burn.set_shader_parameter("grain",.038*size)
+	shell.material_override=burn
+	shell.set_meta("plasma_remains",true)
+	add_child(shell)
+	shell.global_transform=Transform3D(Basis.IDENTITY,center)
+	var light=lamp(shell,charged)
+	light.light_energy*=2.*size
+	var flare=glow(shell,size*(2.3 if charged else 1.45))
+	var count=roundi(size*(520 if charged else 350))
+	var points=surface_points(faces,count)
+	embers(shell,points,size,false)
+	embers(shell,points,size,true)
+	var fade=shell.create_tween().set_parallel()
+	fade.tween_method(func(value): burn.set_shader_parameter("progress",value),0.,1.,.52)
+	fade.tween_property(light,"light_energy",0.,.64)
+	fade.tween_property(flare,"modulate:a",0.,.24)
+	fade.chain().tween_callback(shell.queue_free).set_delay(1.)
+
+# Sample proportional to surface area so detail meshes don't attract all the sparks.
+func surface_points(faces:PackedVector3Array,count:int)->PackedVector3Array:
+	var areas=PackedFloat64Array()
+	var total=0.
+	for i in range(0,faces.size(),3):
+		total+=(faces[i+1]-faces[i]).cross(faces[i+2]-faces[i]).length()
+		areas.append(total)
+	var rng=RandomNumberGenerator.new()
+	var points=PackedVector3Array()
+	for i in count:
+		var j=3*areas.bsearch(rng.randf()*total)
+		var a=faces[j].lerp(faces[j+1],rng.randf())
+		points.append(faces[j+2].lerp(a,sqrt(rng.randf())))
+	return points
+
+func embers(shell:Node3D,points:PackedVector3Array,size:float,drift:bool):
+	var fx=CPUParticles3D.new()
+	fx.emitting=false
+	fx.one_shot=true
+	fx.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.emission_shape=CPUParticles3D.EMISSION_SHAPE_POINTS
+	fx.emission_points=points
+	fx.amount=points.size() if drift else roundi(points.size()*.34)
+	fx.lifetime=1. if drift else .42
+	fx.explosiveness=.59 if drift else .87
+	fx.randomness=.24
+	fx.gravity=Vector3.UP*size*(1.9 if drift else -4.)
+	fx.direction=Vector3.UP
+	fx.spread=110. if drift else 145.
+	fx.initial_velocity_min=size*(.12 if drift else 1.2)
+	fx.initial_velocity_max=size*(.85 if drift else 4.)
+	fx.scale_amount_min=.36
+	fx.scale_amount_max=1.34
+	fx.color_ramp=Gradient.new()
+	fx.color_ramp.colors=PackedColorArray([Color("efffc1"),Color("17ef53"),Color("008f6000")])
+	fx.color_ramp.offsets=PackedFloat32Array([0.,.37,1.])
+	var mat=StandardMaterial3D.new()
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode=BaseMaterial3D.BLEND_MODE_ADD
+	mat.vertex_color_use_as_albedo=true
+	mat.billboard_mode=BaseMaterial3D.BILLBOARD_ENABLED
+	mat.billboard_keep_scale=true
+	mat.albedo_texture=halo
+	fx.mesh=QuadMesh.new()
+	fx.mesh.size=(Vector2(.084,.084) if drift else Vector2(.06,.19))*size
+	fx.mesh.material=mat
+	shell.add_child(fx)
+	fx.emitting=true

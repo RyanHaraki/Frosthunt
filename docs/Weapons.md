@@ -53,3 +53,9 @@ Keep all node names and origins when you change the meshes. Godot animates them 
 - Use Magazine and Bolt for the Sniper. Test both an empty and a partial reload.
 - Use Barrels, HullL and HullR for the shotgun. Test firing one barrel before reloading.
 - Adjust the wrist offsets in fit_sleeves if the glove geometry changes. Check the sleeve ends at full recoil and during weapon changes.
+
+## Plasma kills
+
+The host records the shot that reduces health to zero. A lethal plasma hit replaces the physical body with a brief green silhouette and particles. Charged shots emit more sparks. A later kill with a conventional weapon still creates a ragdoll.
+
+Hunter snapshots use negative death values for plasma kills. The values are -1 for standard shots and -2 for charged shots. Each client plays the effect once per hunter. Raptor and wildlife deaths use reliable events. Range resets clear the effect and restore the target.

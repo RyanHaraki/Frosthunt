@@ -84,7 +84,7 @@ func target():
 func advance(dt):
 	if hunter:
 		game.bleed_hunter(hunter,dt)
-		actor.step_pose(dt,hunter,game.weapons[0],game.valley)
+		actor.step_pose(dt,hunter,game.weapons[0],game.valley,Callable(),game.plasma_fx)
 	elif game.pack[0].hp>0.:
 		game.bleed(game.pack[0],dt)
 

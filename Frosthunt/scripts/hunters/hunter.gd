@@ -104,11 +104,12 @@ func limb(upper,lower,end,start,target,pole,a,b,parent,tip):
 	sk.set_bone_pose_rotation(bones[lower],top.inverse()*bottom)
 	sk.set_bone_pose_rotation(bones[end],bottom.inverse()*tip)
 
-func step_pose(dt,u,w,land=null,blocked=Callable()):
+var vaporized=false
+func step_pose(dt,u,w,land=null,blocked=Callable(),plasma_fx=null):
 	if u.hp<=0:
 		var prop=get_node_or_null("Held")
 		if prop:prop.hide()
-		if rag:return
+		if rag or vaporized:return
 		# Local deaths and peers who join late have no last animated pose.
 		if not posed:
 			crouch=float(u.low)
@@ -116,11 +117,22 @@ func step_pose(dt,u,w,land=null,blocked=Callable()):
 			animate_pose(dt,u,w,land,blocked)
 		optics.hide()
 		scanner.hide()
+		if u.has("vapor"):
+			vaporized=true
+			hide()
+			# A local player's skeleton first enters the tree on death.
+			if not posed and DisplayServer.get_name()!="headless":
+				await RenderingServer.frame_post_draw
+			if vaporized:plasma_fx.disintegrate(model,u.vapor==2)
+			return
 		sk.get_node("Outfit").extra_cull_margin=12.
 		rag=preload("res://scripts/hunters/fall.gd").new()
 		add_child(rag)
 		rag.start(self,land,velocity,u.get("death_impulse",Vector3.ZERO),u.get("lift",0.))
 		return
+	if vaporized:
+		vaporized=false
+		show()
 	if rag:
 		rag.queue_free()
 		rag=null
