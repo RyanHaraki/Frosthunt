@@ -674,6 +674,7 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 	if vel!=null:
 		# The reliable death event retires this life for every hunter.
 		# Replayed bodies (null velocity) may share a slot with a new animal.
+		scanner.contacts.erase(Vector2i(0,index))
 		sightings.clear_marker(index)
 		trails.retire(index)
 		pack[index].hp=0.
@@ -875,6 +876,7 @@ func wildlife_fall(id,k,at,rotations,velocity,shot,offset):
 	a.node.transform=at
 	a.velocity=velocity
 	wildlife.apply_pose(a.rig,rotations)
+	scanner.contacts.erase(Vector2i(1,id))
 	wildlife.strike(id,shot,offset)
 
 @rpc("authority","call_remote","reliable")
@@ -1927,6 +1929,7 @@ func ballistics(dt):
 			var a=wildlife.animals[animal[0]]
 			var offset=endpoint-a.node.position
 			guest_event(wildlife_fall,animal[0],a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,dir,offset)
+			scanner.contacts.erase(Vector2i(1,animal[0]))
 			wildlife.strike(animal[0],dir,offset)
 			passing_shot(b,endpoint)
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
@@ -2333,7 +2336,39 @@ func record_scan(id,life,burst):
 	if elapsed<u.get("scan_ready",0.):return
 	u.scan_ready=elapsed+scanner.COOLDOWN
 	u.scan_noise={origin=u.p,until=elapsed+scanner.SWEEP,life=life,listeners={}}
+	u.scan_wave={origin=u.p,eye=u.p+UP*(1. if u.low else 1.65),start=elapsed,life=life,burst=burst,checked={}}
 	if players.size()>1:hunt_event(scanner_sound,id,u.p,burst)
+
+# Test each animal once as the expanding front reaches it. The host also
+# knows about wildlife outside the guest's normal animation stream.
+func scan_animal(wave,found,key,at,target,reach_squared):
+	if wave.checked.has(key) or wave.origin.distance_squared_to(at)>reach_squared:return
+	wave.checked[key]=true
+	if valley.clear_line(wave.eye,target):found[key]=at
+
+func scan_animals(id,u):
+	var wave=u.scan_wave
+	if u.hp<=0 or wave.life!=u.life or wave.origin.distance_to(u.p)>24.:
+		u.erase("scan_wave")
+		return
+	var radius=scanner.sweep_radius(elapsed-wave.start)
+	if radius<=0.:return
+	var found={}
+	for d in pack:
+		if d.hp>0:scan_animal(wave,found,Vector2i(0,d.id),d.p,d.p+UP,radius*radius)
+	if wildlife:
+		for key in wildlife.animals:
+			var at=wildlife.animals[key].node.position
+			scan_animal(wave,found,Vector2i(1,key),at,at,radius*radius)
+	if not found.is_empty():
+		if id==1:scan_contacts(wave.life,wave.burst,found)
+		else:scan_contacts.rpc_id(id,wave.life,wave.burst,found)
+	if radius>=scanner.RANGE:u.erase("scan_wave")
+
+@rpc("authority","reliable")
+func scan_contacts(life:int,burst:int,found:Dictionary):
+	if life!=epoch or burst!=scanner.last_burst or scanner.age>=scanner.LIFE:return
+	scanner.contacts.merge(found)
 
 const SPRINT_HEARING=80.
 const SOUND_MEMORY=6.5
@@ -3080,6 +3115,7 @@ func server(dt):
 	for hunter_id in players:
 		var u=players[hunter_id]
 		update_travel(u,hunter_id)
+		if u.has("scan_wave"):scan_animals(hunter_id,u)
 		if hunter_id!=1 and jump_tick(u,u.p,dt):
 			record_contact(u,u.p,1,[0.,18.,0.])
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
@@ -3306,6 +3342,7 @@ func _physics_process(dt):
 	if elapsed>=overlay.inventory_until:preview=-1
 	if not Input.is_mouse_button_pressed(1):consumed_click=false
 	if epoch!=u.life or u.hp<=0:
+		scanner.contacts.clear()
 		overlay.travel_until=0.
 		overlay.destination=null
 		crouched=false

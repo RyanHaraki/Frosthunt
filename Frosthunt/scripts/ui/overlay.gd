@@ -123,18 +123,25 @@ func _draw():
 		if game.debug_panel.flags[2]:
 			game.debug_panel.live_map(self)
 		else:
-			for at in game.sightings.estimates.values():
-				dot(uv(at),RED,3.15)
+			for index in game.sightings.estimates:
+				if not game.scanner.contacts.has(Vector2i(0,index)):
+					dot(uv(game.sightings.estimates[index]),RED,3.15)
 		for id in game.players:
 			if id!=multiplayer.get_unique_id() and game.players[id].hp>0:dot(uv(game.players[id].p),BLUE,4.5)
 		var you=uv(game.pos)
 		var radius=game.valley.sight*MAP.size.x/(2.*game.valley.extent)
 		draw_arc(you,radius,0.,TAU,48,Color("ffefb980"),1.,true)
-		for at in ([] if game.debug_panel.flags[2] else game.sightings.pins.values()):
-			var pin=uv(at)
+		for index in ([] if game.debug_panel.flags[2] else game.sightings.pins.keys()):
+			if game.scanner.contacts.has(Vector2i(0,index)):continue
+			var pin=uv(game.sightings.pins[index])
 			draw_circle(pin,3.7,DARK,false,3.4,true)
 			draw_circle(pin,3.7,RED,false,1.9,true)
 		arrow(you,-game.yaw,GOLD)
+		# Nearby contacts can fall inside the hunter arrow at world scale.
+		for at in game.scanner.contacts.values():
+			var center=uv(at)
+			draw_circle(center,2.65,DARK,true,-1,true)
+			draw_circle(center,1.75,Color("ffb231"),true,-1,true)
 		if travel_notice_until>game.elapsed:
 			var warning=Rect2(494,636,292,32)
 			draw_rect(warning,DARK)

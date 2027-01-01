@@ -74,7 +74,9 @@ func _process(_dt):
 	sightings.pins[1]=pack[1].p
 	sightings.estimates.erase(1)
 	for slot_id in [0,1]:
+		scanner.contacts[Vector2i(0,slot_id)]=pack[slot_id].p
 		die(pack[slot_id],1,"Blood loss")
+		if scanner.contacts.has(Vector2i(0,slot_id)):errors.append(["dead scan contact",slot_id])
 		if sightings.estimates.has(slot_id) or sightings.pins.has(slot_id):errors.append(["dead marker",slot_id])
 	var late=preload("res://scripts/ui/sightings.gd").new()
 	late.load_survey(survey.points,trails.owners)

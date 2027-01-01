@@ -1,6 +1,8 @@
 extends Node3D
-# The reader only receives a snapshot of nearby ground marks. It has no
-# access to animal positions, map pins, or the host's perception state.
+# The host supplies one position per detected animal. Never follow it live.
+# Keys are Vector2i(0, raptor slot) or Vector2i(1, wildlife ID).
+var contacts={}
+
 const PRINT_LIFE=preload("res://scripts/world/trails.gd").LIFE
 const RANGE=120.
 const COOLDOWN=10.
@@ -11,7 +13,7 @@ var age=LIFE
 var lift=0.
 var origin=Vector3.ZERO
 var hits=[]
-# All prints can glow. Only unobstructed live trails supply a bearing.
+# All live trails can glow. Only unobstructed live trails supply a bearing.
 var visible_hits=[]
 var direction=null
 var samples=0
@@ -85,23 +87,24 @@ func collect(land,marks,eye,now):
 	hits.clear()
 	visible_hits.clear()
 	for e in marks:
-		if e[4]!=0. or (is_finite(e[6]) and now-e[6]>=PRINT_LIFE):continue
+		if e[4]!=0. or not records.active(e) or (is_finite(e[6]) and now-e[6]>=PRINT_LIFE):continue
 		var offset=Vector2(e[0]-origin.x,e[1]-origin.z)
 		if offset.length_squared()>RANGE*RANGE:continue
 		var ground=land.ground(e[0],e[1])
 		if ground.distance_to(origin)>RANGE:continue
 		visible_hits.append(e)
-		if records.active(e):pending.append([ground.distance_to(origin),e,ground])
+		pending.append([ground.distance_to(origin),e,ground])
 	pending.sort_custom(func(a,b):return a[0]>b[0])
 	check_returns(land)
 
 func forget_retired():
+	visible_hits=visible_hits.filter(func(e):return records.active(e))
 	pending=pending.filter(func(hit):return records.active(hit[1]))
 	hits=hits.filter(func(hit):return records.active(hit[1]))
 	resolve(sweep_radius())
 
-func sweep_radius():
-	var progress=clampf((age-.18)/SWEEP,0.,1.)
+func sweep_radius(seconds=age):
+	var progress=clampf((seconds-.18)/SWEEP,0.,1.)
 	return RANGE*progress*(.22+.78*progress)
 
 # Process closest first during the lift and sweep. Limit line tests per
@@ -147,6 +150,7 @@ func pulse(game):
 	dismissed=false
 	held=true
 	if game.elapsed<ready_at:return false
+	contacts.clear()
 	ready_at=game.elapsed+COOLDOWN
 	origin=game.pos
 	cloud.material_override.set_shader_parameter("source",origin)
@@ -171,6 +175,7 @@ func dismiss():
 	dismissed=true
 
 func advance(game,live,dt):
+	if game.elapsed>=ready_at:contacts.clear()
 	if age>=LIFE and lift<=0. and not held:return
 	if not live or origin.distance_to(game.pos)>24.:
 		held=false

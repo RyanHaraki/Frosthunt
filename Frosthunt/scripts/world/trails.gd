@@ -149,6 +149,8 @@ func refresh(pos,now):
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
 		var variant=e[5]/63. if e[4]==0. else e[5]
 		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
-		multimesh.set_instance_custom_data(count,Color(e[4],variant,1.-smoothstep(14.,LIFE,age),fade))
+		# Dead tracks keep their ordinary decal, but only live tracks react to LiDAR.
+		var kind=-1. if e[4]==0. and active(e) else e[4]
+		multimesh.set_instance_custom_data(count,Color(kind,variant,1.-smoothstep(14.,LIFE,age),fade))
 		count+=1
 	multimesh.visible_instance_count=count

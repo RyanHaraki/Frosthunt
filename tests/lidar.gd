@@ -28,6 +28,7 @@ func _process(_dt):
 		[2.,0.,0.,.43,0.,0.,-220.],
 		[-121.,0.,0.,.43,0.,0.,10.]]
 	for mark in marks:mark.append(0)
+	marks[5][7]=1 # A different animal's print outside the guidance line of sight.
 	scanner.origin=Vector3.ZERO
 	scanner.collect(TestLand.new(),marks,UP,25.)
 	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
@@ -39,13 +40,13 @@ func _process(_dt):
 		if i>0 and absf(angle_difference(PI,scanner.direction))>.05:errors.append("bearing")
 	# The glow covers both crossing trails even when only one supplies guidance.
 	if scanner.visible_hits.size()!=6 or not scanner.visible_hits.has(marks[5]):errors.append("visual coverage")
-	# A death during the sweep removes guidance but leaves physical marks.
+	# A death removes its highlights and guidance, preserving unrelated tracks.
 	scanner.age=1.
 	tracking.candidate=marks[0]
 	tracking.track(pos)
 	scanner.pending.append([3.,marks[0],Vector3.ZERO])
 	trails.retire(0)
-	if scanner.samples or scanner.direction!=null or scanner.hits or scanner.pending or scanner.visible_hits.size()!=6:
+	if scanner.samples or scanner.direction!=null or scanner.hits or scanner.pending or scanner.visible_hits!=[marks[5]]:
 		errors.append("retired scan")
 	if tracking.bearing!=null or trails.active(tracking.starts[survey.points[0]]):errors.append("retired survey")
 	tracking.track(pos)
@@ -68,7 +69,8 @@ func _process(_dt):
 	tracking.candidate=replacement
 	tracking.track(pos)
 	scanner.collect(TestLand.new(),marks+[replacement],UP,25.)
-	if scanner.visible_hits.size()!=7 or not scanner.visible_hits.has(replacement):errors.append("highlight all while tracking")
+	if scanner.visible_hits.size()!=2 or not scanner.visible_hits.has(marks[5]) or not scanner.visible_hits.has(replacement):
+		errors.append("highlight all live tracks while tracking")
 	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
 	if scanner.hits.size()!=1 or scanner.hits[0][1]!=replacement:errors.append("old prints revived")
 	var distant=[-120.,0.,.85,.43,0.,0.,10.,1]
@@ -115,5 +117,31 @@ func _process(_dt):
 	scanner.held=true
 	scanner.advance(self,false,.1)
 	if scanner.visible or scanner.held or not scanner.visible_hits.is_empty():errors.append("cancel")
+	# Contacts are positions at wave arrival, not references to moving animals.
+	var hunter=players[1]
+	epoch=hunter.life
+	scanner.age=0.
+	scanner.last_burst=0
+	scanner.ready_at=elapsed+scanner.COOLDOWN
+	for d in pack:d.p=hunter.p+Vector3.RIGHT*150.
+	pack[0].p=hunter.p+Vector3.RIGHT*2.
+	pack[1].p=hunter.p+Vector3.LEFT*2.
+	pack[1].hp=0.
+	record_scan(1,epoch,0)
+	scan_animals(1,hunter)
+	if scanner.contacts:errors.append("early animal detection")
+	elapsed+=1.
+	scan_animals(1,hunter)
+	var detected=pack[0].p
+	if scanner.contacts.get(Vector2i(0,0))!=detected or scanner.contacts.size()!=1:errors.append("live animals only")
+	pack[0].p+=Vector3.RIGHT
+	elapsed+=2.
+	scan_animals(1,hunter)
+	if scanner.contacts.get(Vector2i(0,0))!=detected or hunter.has("scan_wave"):errors.append("fixed detection")
+	scan_contacts(epoch-1,0,{Vector2i(1,2):pos})
+	if scanner.contacts.size()!=1:errors.append("stale animal detection")
+	elapsed=scanner.ready_at
+	scanner.advance(self,true,.016)
+	if scanner.contacts:errors.append("expired contact")
 	print("lidar errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)
