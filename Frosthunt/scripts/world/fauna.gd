@@ -239,6 +239,8 @@ func decide(a,dt):
 func step_ok(a,p,q):
 	if maxf(absf(q.x),absf(q.z))>land.extent-2.:return false
 	var h=land.h(q.x,q.z)
+	if land.rock_blocked(p,q):return false
+	if land.district and land.district.crosses_model(p,q):return false
 	if a.k==FISH:return h<19.72
 	if a.k==RUNNER and h<19.90:return false
 	if a.k==FROG and h<19.65 and h<=land.h(p.x,p.z):return false

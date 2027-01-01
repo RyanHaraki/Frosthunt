@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, depth_test_disabled;
 uniform sampler2D scene_depth : hint_depth_texture,filter_nearest,repeat_disable;
 #include "res://shaders/hollow.gdshaderinc"
-uniform float reach=160.;
+uniform float reach=192.;
 uniform vec3 mist : source_color;
 uniform float strength=1.35;
 uniform bool hunting=false;

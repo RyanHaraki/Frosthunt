@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode cull_disabled,depth_draw_never,unshaded;
 #include "res://shaders/terrain_height.gdshaderinc"
 uniform vec4 sweep;
+uniform bool is_frozen;
 uniform float sweep_height;
 varying float pulse;
 varying vec4 mark;
@@ -31,20 +32,33 @@ void fragment(){
   int bits=int(round(mark.y*63.));
   if((bits&1)==1)p.x=-p.x;
   int soil=bits>>4;
-  float depth=soil==1?1.25:(soil==2?.52:(soil==3?1.08:.91));
-  depth*=mix(.88,1.1,smoothstep(.39,.475,length(MODEL_MATRIX[0].xyz)));
-  rough*=1.+1.8*(1.-mark.z)+(soil==2?1.7:0.);
+  float wear=is_frozen?1.8:.85;
+  float stone=soil==2?(is_frozen?1.7:.5):0.;
+  rough*=1.+wear*(1.-mark.z)+stone;
   float d=length((p-vec2(.0,.19))*vec2(1.,.79))-.127;
   d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
   d=min(d,toe(p,vec2(.0,.13),vec2(.014,-.431),.078));
   d=min(d,toe(p,vec2(.065,.117),vec2(.303,-.248),.073));
   d+=rough;
   float rim=smoothstep(-.019,.008,d);
-  ALBEDO=mix(vec3(.058,.036,.019),vec3(.39,.33,.23),rim)*(.73+.4*grit);
-  if(soil==3)ALBEDO=mix(vec3(.14,.19,.22),vec3(.86,.9,.87),rim);
+  if(is_frozen){
+   float depth=soil==1?1.25:(soil==2?.52:(soil==3?1.08:.91));
+   depth*=mix(.88,1.1,smoothstep(.39,.475,length(MODEL_MATRIX[0].xyz)));
+   ALBEDO=mix(vec3(.058,.036,.019),vec3(.39,.33,.23),rim)*(.73+.4*grit);
+   if(soil==3)ALBEDO=mix(vec3(.14,.19,.22),vec3(.86,.9,.87),rim);
+   opacity=(1.-smoothstep(-.006,.032,d))*(.39+.22*grit)*depth*(.52+.48*mark.z);
+   if(soil==2)opacity*=smoothstep(.15,.55,grit);
+  }else{
+   // A compressed dark centre with a narrow edge of displaced earth.
+   float bank=smoothstep(-.025,.015,d);
+   vec3 earth=soil==2?vec3(.57,.46,.34):vec3(.54,.365,.19);
+   ALBEDO=mix(vec3(.04,.021,.01),earth,bank)*(.75+.4*grit);
+   float depth=soil==2?.89:(soil==1?1.12:1.);
+   opacity=(1.-smoothstep(.010,.045,d))*(.76+.18*grit)*depth*(.77+.23*mark.z);
+   if(soil==2)opacity*=.76+.24*smoothstep(.10,.46,grit);
+   opacity=min(1.,opacity);
+  }
   if((bits&8)!=0 && d<-.01 && grit>.28)ALBEDO=mix(ALBEDO,vec3(.24,.016,.009),.7*mark.z);
-  opacity=(1.-smoothstep(-.006,.032,d))*(.39+.22*grit)*depth*(.52+.48*mark.z);
-  if(soil==2)opacity*=smoothstep(.15,.55,grit);
   if(pulse>0.){
    ALBEDO=mix(ALBEDO,mix(vec3(1.,.52,.04),vec3(1.,.94,.48),rim),pulse);
    opacity=mix(opacity,1.-smoothstep(.01,.056,d),pulse);
@@ -83,5 +97,7 @@ void fragment(){
   ALBEDO=mix(vec3(.135,.035,.018),vec3(.38,.038,.024),mark.z)*(.68+.36*grit+.22*smoothstep(-.14,0.,d));
   opacity=(1.-smoothstep(-.005,.008,d))*.81;
  }
- ALPHA=opacity*mark.w*mix((1.-(mark.x>1.5?smoothstep(24.,43.,range_m):smoothstep(10.,23.,range_m))),1.,pulse);
+ float fade=mark.x>1.5?smoothstep(24.,43.,range_m):smoothstep(10.,23.,range_m);
+ if(!is_frozen && mark.x<.5)fade=smoothstep(16.,34.,range_m);
+ ALPHA=opacity*mark.w*mix(1.-fade,1.,pulse);
 }

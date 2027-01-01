@@ -40,6 +40,7 @@ func setup(host):
 			land.forest.erase(q)
 			land.undergrowth.erase(q)
 			land.formations.erase(q)
+			land.stone_tiles.erase(q)
 	land.upload_relief()
 	game.trails.multimesh.mesh.material.set_shader_parameter("relief",land.relief)
 	land.update_view(LINE)

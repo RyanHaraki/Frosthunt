@@ -3,6 +3,15 @@ func _process(_dt):
 	if island_checked or not playing:return
 	island_checked=true
 	var issues=[]
+	var forest_sites=0
+	for x in range(-750,751,100):
+		for z in range(100,801,100):
+			var point=valley.ground(x,z)
+			if x>300 or basin_audio.woodland(point,valley)<.8:continue
+			basin_audio.locate(point,valley)
+			if basin_audio.targets.jungle<.4:issues.append(["quiet forest",point])
+			forest_sites+=1
+	if forest_sites<5:issues.append("forest sample coverage")
 	var district=valley.district
 	var crater_center=valley.CRATER
 	var floor_point=valley.ground(crater_center.x,crater_center.y)

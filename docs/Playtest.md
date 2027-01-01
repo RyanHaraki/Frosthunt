@@ -1,6 +1,6 @@
 # Frosthunt · Playtest guide
 
-Use this build on all four computers. Open Frosthunt-Replay.app on Mac or Frosthunt-Replay.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-Fieldtest.app on Mac or Frosthunt-Fieldtest.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
@@ -116,7 +116,7 @@ Plasma wounds bleed less. Press T within 20 seconds to reveal the latest plasma 
 
 Hip fire follows the center of your view. There is no HUD reticle or hit marker. Moving increases shot spread. Hold the right mouse button to use the iron sights or scope. Hold Shift while aiming to steady your breathing.
 
-Aim times start after you draw the weapon. Crouch to reduce recoil. General fog starts at 60 m. Low mist forms earlier in valleys and along waterways. It completely obscures the terrain and animals at 160 m, including through the scope and binoculars. The map records your sightings during each hunt.
+Aim times start after you draw the weapon. Crouch to reduce recoil. General fog starts at 72 m. Low mist forms earlier in valleys and along waterways. It completely obscures the terrain and animals at 192 m, including through the scope and binoculars. The map records your sightings during each hunt.
 
 ## Controls
 
@@ -282,6 +282,8 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 | E or Esc | Return to the hunt |
 
 Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
+
+Guests start near a living teammate when safe ground is available. Hunters block each other. Move diagonally to slide past. The gun lowers near solid cover and other hunters.
 
 The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Check your hands with a weapon or the scanner. Ranger has bare forearms. Scout wears orange sleeves, Veteran wears blue and Tracker wears olive. Each hunter has matching gloves in both views. Outfits do not change hunter abilities.
 

@@ -17,18 +17,18 @@ class Skin:
         offset=self.origins[name]-self.origins.get(parent,0)
         self.nodes[self.ids.get(parent,-1)+1].setdefault('children',[]).append(len(self.nodes))
         self.nodes.append(dict(name=name,translation=offset.tolist()))
-    def face(self,points,key,uv=None):
+    def face(self,points,key,uv=None,normals=None):
         if uv is None:uv=[(0,1),(0,0),(1,0),(1,1)]
         tile=keys.index(key)
         normal=np.cross(np.subtract(points[1][0],points[0][0]),np.subtract(points[2][0],points[0][0]))
         normal/=max(np.linalg.norm(normal),.000001)
-        light=.86+.14*normal[1]-.08*normal[2]-.055*normal[0]
         ids=[]
-        for (p,bone),(u,v) in zip(points,uv):
+        for (p,bone),(u,v),n in zip(points,uv,normals if normals is not None else [normal]*len(points)):
+            light=.86+.14*n[1]-.08*n[2]-.055*n[0]
             a,b,t=(bone,bone,0) if isinstance(bone,str) else bone
             tu=(tile%4+.015+.97*u)/4
             tv=(tile//4+.015+.97*v)/4
-            vertex=(tuple(p),tuple(normal),(tu,tv),(self.ids[a],self.ids[b],0,0),(1-t,t,0,0),(light,light,light))
+            vertex=(tuple(p),tuple(n),(tu,tv),(self.ids[a],self.ids[b],0,0),(1-t,t,0,0),(light,light,light))
             if vertex not in self.cache:
                 self.cache[vertex]=len(self.vertices)
                 self.vertices.append(vertex)

@@ -13,7 +13,7 @@ void sky(){
  float h=max(0.,e.y);
  vec2 p=e.xz/(h+.075)*.074+vec2(TIME*.00075,.0);
  float c=haze(p);
- float a=dot(e,normalize(vec3(-.53,.46,-.88)));
+ float a=dot(e,winter?winter_sun():normalize(vec3(-.53,.46,-.88)));
  vec3 base=mix(vec3(.89,.787,.634),vec3(.17,.38,.57),pow(h,.43));
  float lit=clamp(.51+7.0*(haze(p+vec2(.003,.005))-c),0.,1.);
  vec3 cloud=mix(vec3(.45,.49,.54),vec3(1.,.947,.844),lit);

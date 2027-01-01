@@ -29,6 +29,9 @@ func _process(_dt):
 		if mesh.get_surface_count()!=1 or tris<=0 or tris>850:errors.append("mesh budget")
 		if actor.sk.get_bone_count()!=15:errors.append("rig")
 		for j in weapons.size():
+			var held=weapons[j].world_model.instantiate()
+			held.name="Held"
+			actor.add_child(held)
 			u.slot=j
 			u.gear=1
 			u.aiming=j%2==0
@@ -46,6 +49,19 @@ func _process(_dt):
 			if actor.scanner.visible!=u.scanning:errors.append("scanner")
 			for b in actor.sk.get_bone_count():
 				if not actor.sk.get_bone_global_pose(b).is_finite():errors.append("pose")
+			u.scanning=false
+			u.pitch=0.
+			for frame in 40:actor.step_pose(1./60.,u,weapons[j])
+			var size=held.transform.basis.get_scale().z
+			if not held.visible or size>=.81 or size<.66:errors.append("world gun scale")
+			var tip=actor.OFFSET+Vector3(0.,0.,actor.held_bounds.position.z)
+			if actor.held_bounds.size.z<.20:errors.append("missing gun bounds")
+			actor.step_pose(1./60.,u,weapons[j],null,func(_from,_to):return true)
+			var close_tip=held.transform*tip
+			if close_tip.z<-.25 or close_tip.y<.06 or actor.tucked!=1.:errors.append("weapon clearance")
+			for frame in 15:actor.step_pose(1./60.,u,weapons[j])
+			if actor.tucked!=0.:errors.append("weapon recovery")
+			held.free()
 		u.gear=2
 		for frame in 24:actor.step_pose(1./60.,u,weapons[u.slot])
 		if not actor.optics.visible:errors.append("binoculars")

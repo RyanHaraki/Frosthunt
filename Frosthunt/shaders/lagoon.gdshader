@@ -5,7 +5,7 @@ uniform sampler2D scene : hint_screen_texture,repeat_disable,filter_linear;
 uniform sampler2D zbuffer : hint_depth_texture,repeat_disable,filter_nearest;
 #include "res://shaders/hollow.gdshaderinc"
 uniform bool blackwater;
-uniform float reach=160.;
+uniform float reach=192.;
 uniform vec3 mist : source_color;
 uniform vec2 tracks[8];
 varying vec3 w;

@@ -5,6 +5,17 @@ func _process(_dt):
 	checked_reserve=true
 	var errors=[]
 	if valley.reserve!=launch_reserve() or valley.atlas==null:errors.append("map")
+	if valley.sight!=192. or valley.e.fog_depth_end!=192.:errors.append("fog distance")
+	var lead=players[1].p
+	for peer in range(2,5):
+		var at=spawn_point()
+		if at.distance_to(lead)>15. or occupied(at,1.75) or not valley.can_land(at):errors.append(["group spawn",lead,at])
+		players[peer]={p=at,hp=100,low=false}
+		var toward=at-lead
+		var stop=move_hunter(1,lead,at+toward,{})
+		if (stop-at).dot(toward)>0. or stop.distance_to(at)<HUNTER_GAP-.01:errors.append("hunter collision")
+		if not gun_blocked(lead+UP,at+UP,1):errors.append("weapon clearance")
+	for peer in range(2,5):players.erase(peer)
 	var expected={0:"0",4:"4",5:"model_cinder",6:"6"}[valley.reserve]
 	var atlas=load("res://models/raptor/cinder/"+expected+".png")
 	for i in pack.size():

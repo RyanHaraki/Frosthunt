@@ -4,6 +4,7 @@ Run these commands from the repository root. Use Blender 5 and Python with NumPy
 
 ```sh
 python3 art/maps/frontier.py
+python3 art/maps/alpine.py
 python3 art/audio/frontier.py
 blender -b -P art/blender/frontier/build.py
 godot --headless --path Frosthunt --import

@@ -5,5 +5,5 @@ float basin_mist(vec3 p){
  return layer;
 }
 float hollow(vec3 p,float d){
- return basin_mist(p)*.78*smoothstep(14.,108.,d);
+ return basin_mist(p)*.78*smoothstep(16.8,129.6,d);
 }

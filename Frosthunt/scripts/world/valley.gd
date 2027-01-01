@@ -87,7 +87,7 @@ func load_ground(index):
 	if e.sky:
 		e.sky.sky_material.set_shader_parameter("tint",{0:Vector3.ONE,BASIN:Vector3(.91,1.,.88),ASHLANDS:Vector3(1.25,.68,.43),FRONTIER:Vector3(1.09,.86,1.08)}[index])
 	for node in tiles.values():node.queue_free()
-	for cache in [tiles,forest,trunks,undergrowth,formations,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
+	for cache in [tiles,forest,trunks,undergrowth,formations,stone_tiles,stone_cells,canopy,cover_bins,bamboo_sites,fern_sites]:cache.clear()
 	last=Vector2i(-999,-999)
 	var folder="res://textures/"+RESERVES[index][3]+"/"
 	var zones=preload("res://textures/terrain/zones.png") if index==0 else load(folder+"zones.png")
@@ -119,8 +119,9 @@ func load_ground(index):
 
 var e=Environment.new()
 var sun=DirectionalLight3D.new()
-const SIGHT=160.
-const IDENTIFY=SIGHT*.80
+const SIGHT=192.
+# More view distance must not extend predator detection.
+const IDENTIFY=128.
 var sight=SIGHT
 var undergrowth={}
 var formations={}
@@ -161,6 +162,130 @@ func columns(q):
 	if range_lane.has_area():caps=caps.filter(func(cap):return not range_lane.grow(4.).has_point(cap[0]))
 	formations[q]=caps
 	return caps
+# Draw and collide with the same seeded instances, even on a headless host
+# that never loads the remote hunter's render tiles.
+class Stone:
+	var kind:int
+	var frame:Transform3D
+	var inverse:Transform3D
+	var bounds:AABB
+	var edges:PackedVector3Array
+	var faces:TriangleMesh
+
+	func push(p:Vector3,pad:float)->Vector3:
+		# Project the actual footprint onto its closest separating plane.
+		if absf(p.x-bounds.get_center().x)>bounds.size.x*.5+pad or absf(p.z-bounds.get_center().z)>bounds.size.z*.5+pad:return p
+		var local=inverse*p
+		var scale_x=frame.basis.x.length()
+		var depth=INF
+		var outward=Vector3.ZERO
+		for edge in edges:
+			var gap=(edge.y-local.x*edge.x-local.z*edge.z)*scale_x+pad
+			if gap<=0.:return p
+			if gap<depth:
+				depth=gap
+				outward=Vector3(edge.x,0,edge.z)
+		return p+(frame.basis*outward).normalized()*(depth+.0003)
+
+	func blocks(a:Vector3,b:Vector3)->bool:
+		if bounds.intersects_segment(a,b)==null:return false
+		return not faces.intersect_segment(inverse*a,inverse*b).is_empty()
+
+var stone_tiles={}
+var stone_cells={}
+var stone_shapes={}
+func stone(kind,frame):
+	if not stone_shapes.has(kind):
+		var mesh=grove.meshes[kind]
+		var footprint=PackedVector2Array()
+		for v in mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
+			footprint.append(Vector2(v.x,v.z))
+		var hull=Geometry2D.convex_hull(footprint)
+		var planes=PackedVector3Array()
+		for i in hull.size()-1:
+			var normal=(hull[i+1]-hull[i]).orthogonal().normalized()
+			if normal.dot(hull[i])<0.:normal=-normal
+			planes.append(Vector3(normal.x,normal.dot(hull[i]),normal.y))
+		stone_shapes[kind]=[planes,mesh.generate_triangle_mesh()]
+	var rock=Stone.new()
+	rock.kind=kind
+	rock.frame=frame
+	rock.inverse=frame.affine_inverse()
+	rock.bounds=frame*grove.meshes[kind].get_aabb()
+	rock.edges=stone_shapes[kind][0]
+	rock.faces=stone_shapes[kind][1]
+	return rock
+
+func stones(q):
+	if stone_tiles.has(q):return stone_tiles[q]
+	var rocks=[]
+	for cap in columns(q):
+		var p=cap[0]
+		var kind=[9,11,11,12,12][int(abs(p.x*7))%5] if cap[3] else 10
+		var frame=Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3(cap[1],cap[2],cap[1])),ground(p.x,p.y))
+		rocks.append(stone(kind,frame))
+	# Low boulders formerly existed only in the grass renderer. Keep their
+	# seed independent of foliage, tree species, view distance and mesh LOD.
+	if reserve!=FRONTIER:
+		var rng=RandomNumberGenerator.new()
+		rng.seed=hash(q)^0x8b46
+		for i in 84:
+			var x=q.x*TILE+rng.randf_range(2.,TILE-2.)
+			var z=q.y*TILE+rng.randf_range(2.,TILE-2.)
+			var c=zone(x,z)
+			if i>=29+19*c.g+34*c.b or c.a>.08 or h(x,z)<20.1:continue
+			if range_lane.has_area() and range_lane.grow(3.).has_point(Vector2(x,z)):continue
+			if absf(x)<10 and absf(z-13)<14:continue
+			var patch=sin(x*.21+sin(z*.07)*2)+cos(z*.22)+sin(x*.12+z*.27)
+			if patch<-.7:continue
+			var size_=rng.randf_range(.62,1.29)*(1.+.16*patch)*(1.-.28*c.g+.14*c.b)
+			rocks.append(stone(8,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size_),ground(x,z))))
+	var cells={}
+	for rock in rocks:
+		var area=rock.bounds.grow(.55)
+		var lo=stone_cell(area.position)
+		var hi=stone_cell(area.end)
+		for x in range(lo.x,hi.x+1):
+			for z in range(lo.y,hi.y+1):
+				var index=Vector2i(x,z)
+				if not cells.has(index):cells[index]=[]
+				cells[index].append(rock)
+	stone_cells[q]=cells
+	stone_tiles[q]=rocks
+	return rocks
+
+func rock_blocked(a:Vector3,b:Vector3)->bool:
+	var cell=stone_cell(a)
+	var local=cell==stone_cell(b)
+	var lo=tile(a.min(b)-Vector3.ONE*2.)
+	var hi=tile(a.max(b)+Vector3.ONE*2.)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			var q=Vector2i(x,z)
+			if not stone_tiles.has(q):stones(q)
+			if local and not stone_cells[q].has(cell):continue
+			var candidates=stone_cells[q][cell] if local else stone_tiles[q]
+			for rock in candidates:
+				if rock.blocks(a,b):return true
+	return false
+
+func stone_cell(p:Vector3)->Vector2i:
+	return Vector2i(floori(p.x/8.),floori(p.z/8.))
+
+func push_stones(p:Vector3,pad:float)->Vector3:
+	# Outcrop bases can overhang their source tile at the smallest tile size.
+	var lo=tile(p-Vector3.ONE*2.)
+	var hi=tile(p+Vector3.ONE*2.)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			var q=Vector2i(x,z)
+			if not stone_tiles.has(q):stones(q)
+			var cell=stone_cell(p)
+			if stone_cells[q].has(cell):
+				for rock in stone_cells[q][cell]:
+					p=rock.push(p,pad)
+	return p
+
 func zone(x,z):
 	return climates.get_pixel(clampi(roundi(x/CELL)+512,0,1024),clampi(roundi(z/CELL)+512,0,1024))
 func visibility(_p):
@@ -551,7 +676,8 @@ func make_tile(q):
 			k=6 if i%3==0 else 5
 			scale_*=.74+.27*c.r
 		else:scale_*=.85+.18*c.r
-		sets[k].append(Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*scale_),ground(x,z)))
+		var spin_plant=rng.randf()*TAU
+		if k!=8:sets[k].append(Transform3D(Basis(Vector3.UP,spin_plant).scaled(Vector3.ONE*scale_),ground(x,z)))
 	# A second seed keeps ground plants independent of the collision layout.
 	var petal_rng=RandomNumberGenerator.new()
 	petal_rng.seed=hash(q)+7813
@@ -593,9 +719,8 @@ func make_tile(q):
 	if not district and q==Vector2i.ZERO:
 		for loc in [Vector3(2.5,13.8,.93),Vector3(3.2,13.4,1.03),Vector3(3.9,12.6,1.28),Vector3(-.1,14.7,.44),Vector3(-.74,14.4,.81),Vector3(-1,13.5,1.22),Vector3(-2,11.3,1.)]:
 			sets[5].append(Transform3D(Basis(Vector3.UP,loc.x).scaled(Vector3.ONE*loc.z),ground(loc.x,loc.y)))
-	for cap in columns(q):
-		var p=cap[0]
-		sets[[9,11,11,12,12][int(abs(p.x*7))%5] if cap[3] else 10].append(Transform3D(Basis(Vector3.UP,p.x).scaled(Vector3(cap[1],cap[2],cap[1])),ground(p.x,p.y)))
+	for rock in stones(q):
+		sets[rock.kind].append(rock.frame)
 	for i in sets.size():
 		# Only small non-colliding detail has a near range. Preserve the whole
 		# tree, rock formations and terrain until well behind the fog.
@@ -622,7 +747,7 @@ func make_tile(q):
 				var z=int(tr.origin.z>=(q.y+.5)*TILE)
 				quadrants[x+z*2].append(tr)
 			for group in quadrants:scatter(node,grove.meshes[i],group,SIGHT+64.)
-		elif i in [5,6,7,8,16,17,18]:
+		elif i in [5,6,7,16,17,18]:
 			var cells={}
 			for tr in sets[i]:
 				var c=Vector2i(floori(tr.origin.x/42.),floori(tr.origin.z/42.))
@@ -772,8 +897,9 @@ func update_view(p):
 		if delta.max(Vector2.ZERO).length()>SIGHT+48.:
 			tiles[a].queue_free()
 			tiles.erase(a)
-	for i in range(-2,3):
-		for j in range(-2,3):
+	var radius=ceili((SIGHT+29.)/TILE)
+	for i in range(-radius,radius+1):
+		for j in range(-radius,radius+1):
 			var a=q+Vector2i(i,j)
 			var delta=(Vector2(a)*TILE+Vector2.ONE*TILE*.5-centre).abs()-Vector2.ONE*TILE*.5
 			if not tiles.has(a) and delta.max(Vector2.ZERO).length()<SIGHT+29.:make_tile(a)
@@ -855,6 +981,9 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var p=origin
 	for j in n:
 		var q=walk(p+inc,true)
+		if Vector2(q.x-p.x,q.z-p.z).length_squared()>.24*.24:break
+		if push_stones(q,.30)!=q:break
+		if district and district.crosses_model(p,q):break
 		if district and absf(q.y-p.y)>.03 and district.pier_edge(p,q):
 			if q.y<=p.y+.22 or (jump!=null and jump.get("lift",0.)>.38):
 				if jump!=null and jump.has("rise"):
@@ -876,10 +1005,13 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 		var slide=tangent*inc.dot(tangent)
 		if slide.length_squared()<.0000001:break
 		q=walk(p+slide,true)
+		if Vector2(q.x-p.x,q.z-p.z).length_squared()>.24*.24:break
+		if push_stones(q,.30)!=q:break
+		if district and district.crosses_model(p,q):break
 		if not accessible(q) or absf(q.y-p.y)>MAX_GRADE*slide.length()+.0001:break
 		p=q
 	return p
-func walk(p,hunter=false):
+func walk(p,hunter=false,pad=.31):
 	p.x=clamp(p.x,-extent,extent)
 	p.z=clamp(p.z,-extent,extent)
 	for t in nearby(p):
@@ -888,18 +1020,13 @@ func walk(p,hunter=false):
 		if d.length()<.32+.26*t.w:
 			if d.length()<.001:d=Vector3.RIGHT*.001
 			p+=d.normalized()*(.32+.26*t.w-d.length())
-	for cap in columns(tile(p)):
-		var dv=Vector2(p.x,p.z)-cap[0]
-		var reach=cap[1]*.91+.29
-		if dv.length()<reach:
-			var n=dv.normalized() if dv.length()>.001 else Vector2.RIGHT
-			p.x=cap[0].x+n.x*reach
-			p.z=cap[0].y+n.y*reach
+	p=push_stones(p,pad)
 	p.x=clampf(p.x,-extent,extent)
 	p.z=clampf(p.z,-extent,extent)
 	if district:return district.resolve(p,hunter)
 	return floor_at(p)
 func clear_line(a,b):
+	if rock_blocked(a,b):return false
 	if district and district.blocked(a,b):return false
 	var ab=b-a
 	for i in range(1,int(ab.length())):
@@ -909,11 +1036,6 @@ func clear_line(a,b):
 	var hi=tile(a.max(b))
 	for i in range(lo.x,hi.x+1):
 		for j in range(lo.y,hi.y+1):
-			for cap in columns(Vector2i(i,j)):
-				var delta=cap[0]-Vector2(a.x,a.z)
-				var flat=Vector2(ab.x,ab.z)
-				var at=clamp(delta.dot(flat)/max(.0001,flat.length_squared()),0.,1.)
-				if (delta-flat*at).length_squared()<cap[1]*cap[1]*.77 and a.y+ab.y*at<h(cap[0].x,cap[0].y)+cap[2]:return false
 			for t in trees(Vector2i(i,j)):
 				var u=((t.x-a.x)*ab.x+(t.z-a.z)*ab.z)/max(.0001,ab.x*ab.x+ab.z*ab.z)
 				if u>0 and u<1 and Vector2(t.x-a.x-u*ab.x,t.z-a.z-u*ab.z).length()<.23*t.w and a.y+u*ab.y<t.y+11*t.w:return false

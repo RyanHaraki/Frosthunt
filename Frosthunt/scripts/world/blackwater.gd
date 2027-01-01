@@ -40,13 +40,14 @@ func site(title,x,y,z):
 	marker.name=title
 	add_child(marker)
 	marker.position=origin
-	marker.visibility_range_end=216.
 	st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_material(material)
 
 func finish():
-	if marker:marker.mesh=st.commit()
+	if marker:
+		marker.mesh=st.commit()
+		marker.visibility_range_end=land.SIGHT+marker.get_aabb().size.length()*.5+5.
 
 var shapes={}
 func shape(mesh,p,size_,tint,rot=Basis.IDENTITY):
@@ -79,8 +80,27 @@ func solid(at,size_):
 func key(p):
 	return Vector2i(floori(p.x/12.),floori(p.z/12.))
 
+# The painted sites include irregular basalt, ice, overhangs and props
+# extending beyond the authored boxes. Keep their mesh BVHs for sweeps.
+var site_geometry=[]
+var site_cells={}
+func crosses_model(a:Vector3,b:Vector3)->bool:
+	var k=key(a)
+	if not site_cells.has(k) or a==b:return false
+	for site in site_cells[k]:
+		if not site[0].has_point(a):continue
+		# Deck routing and step-up onto a pier use the authored solids.
+		if on_deck(b):return false
+		for y in [.28,.88,1.48]:
+			var offset=UP*y-site[1]
+			var hit=site[2].intersect_segment(a+offset,b+offset)
+			if not hit.is_empty() and absf(hit.normal.y)<.72:return true
+	return false
+
 func blocked(a,b):
 	if crosses_stairs(a,b):return true
+	for site in site_geometry:
+		if site[0].intersects_segment(a,b)!=null and not site[2].intersect_segment(a-site[1],b-site[1]).is_empty():return true
 	var lo=key(a.min(b))
 	var hi=key(a.max(b))
 	for x in range(lo.x,hi.x+1):
@@ -196,7 +216,20 @@ func install_sites(items=SITES,models=MODELS,extra={}):
 		source.remove_child(model)
 		model.name=item.title
 		model.position=origin
-		model.visibility_range_end=216.
+		# The moving mammoth herd has its own dynamic colliders.
+		if not item.has("size"):
+			var bounds=model.mesh.get_aabb()
+			bounds.position+=origin
+			var site_data=[bounds.grow(2.),origin,model.mesh.generate_triangle_mesh()]
+			site_geometry.append(site_data)
+			var lo=key(site_data[0].position)
+			var hi=key(site_data[0].end)
+			for x in range(lo.x,hi.x+1):
+				for z in range(lo.y,hi.y+1):
+					var k=Vector2i(x,z)
+					if not site_cells.has(k):site_cells[k]=[]
+					site_cells[k].append(site_data)
+		model.visibility_range_end=land.SIGHT+model.get_aabb().size.length()*.5+5.
 		for i in model.mesh.get_surface_count():
 			var mat=model.mesh.surface_get_material(i)
 			model.set_surface_override_material(i,finishes[mat.resource_name])
@@ -227,6 +260,7 @@ func flood_markers():
 			var point=lane[i].lerp(lane[i+1],j/8.)
 			if j%4==0:site("Flood markers %d-%d"%[i,j],point.x,20.,point.y)
 			var p=Vector3(point.x,20.,point.y)
+			solid(p-origin+UP*.3,Vector3(.18,2.6,.18))
 			beam(p-origin-UP,p-origin+UP*1.25,.09,DARK)
 			beam(p-origin+UP*1.25,p-origin+UP*1.6,.1,PAINT)
 
@@ -265,11 +299,12 @@ func wilderness():
 			decks.append([Rect2(start,z-1.65,1.,3.3),20.47 if s>0 else 20.31,0.,false,slope])
 			shape(cube,Vector3(s*14.5,-.15,0),Vector3(1.02,.14,3.3),WOOD,Basis(SOUTH,atan(slope)))
 			for i in 9:
-				box(-14+i*3.5,-.45,s*1.55,.18,2.9,.18,DARK)
+				box(-14+i*3.5,-.45,s*1.55,.18,2.9,.18,DARK,true)
 				if i<8:
 					var x=-14+i*3.5
 					shape(cube,Vector3(x+1.75,.44,s*1.55),Vector3(3.5,.14,.11),DARK,Basis(SOUTH,.218 if i%2 else -.218))
 			box(0,-.19,s*1.47,28,.22,.25,DARK)
+			solid(Vector3(0,.86,s*1.55),Vector3(28,.086,.086))
 			beam(Vector3(-14,.86,s*1.55),Vector3(14,.86,s*1.55),.043,WOOD)
 	# Both tips sit below the bank so a slow crouch can step onto the trunk.
 	site("Windfall",520,20.34,226.5625)
@@ -288,7 +323,7 @@ func wilderness():
 	pool.mesh.size=Vector2(12,14)
 	pool.material_override=land.water
 	pool.position=Vector3(-464,77.91,-525)
-	pool.visibility_range_end=175.
+	pool.visibility_range_end=land.SIGHT+pool.get_aabb().size.length()*.5+5.
 	add_child(pool)
 	cascade()
 
@@ -301,7 +336,7 @@ func cascade_mesh(surface,label,shader,priority):
 	node.mesh=surface.commit()
 	node.position=waterfall
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end=190.
+	node.visibility_range_end=land.SIGHT+node.get_aabb().size.length()*.5+5.
 	node.material_override=ShaderMaterial.new()
 	node.material_override.render_priority=124+priority
 	node.material_override.shader=shader

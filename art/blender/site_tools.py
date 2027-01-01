@@ -124,6 +124,7 @@ def desk(x,y,z,w=3,kit="samples"):
     solid((x,y+.45,z),(w,.9,.8))
     for side in signs:box(x+side*(w*.5-.42),y+.425,z,.81,.85,.75,GREEN,False,DRAWER)
     surface=y+.97
+    if kit=="writing":return
     if kit=="computer":
         terminal(x+.45,surface,z-.1,0)
         keyboard(x+.45,surface,z+.317)

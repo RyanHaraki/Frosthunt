@@ -80,6 +80,20 @@ func coverage(p,box):
 	var edge=(p-box.position).min(box.end-p)
 	return smoothstep(-1.3,.75,minf(edge.x,minf(edge.y,edge.z)))
 
+# Sample the same trees as the rendered forest, including across tile edges.
+func woodland(p,land):
+	var density=0.
+	var margin=Vector3(24,0,24)
+	var lo=land.tile(p-margin)
+	var hi=land.tile(p+margin)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			for tree in land.trees(Vector2i(x,z)):
+				var d2=p.distance_squared_to(Vector3(tree.x,tree.y,tree.z))
+				if d2<576.:density+=1.-smoothstep(64.,576.,d2)
+				if density>=7.:return 1.
+	return smoothstep(0.,7.,density)
+
 func locate(p,land):
 	if frozen:
 		var pt=Vector2(p.x,p.z)
@@ -108,8 +122,10 @@ func locate(p,land):
 		inside=1.-smoothstep(6.,36.,minf(pt.distance_to(Vector2(637,43)),pt.distance_to(Vector2(0,-99))))
 		cave=coverage(p,AABB(Vector3(-592,69,-809),Vector3(24,10,76)))
 		falls=1.-smoothstep(7.,92.,pt.distance_to(Vector2(736,530)))
+		var canopy=maxf(woodland(p,land),1.-smoothstep(61.,250.,pt.distance_to(Vector2(740,557))))
+		var outdoors=(1.-inside*.82)*(1.-cave)*(1.-heat*.8)
 		targets={surf=shore*.32,caldera=.09+rim*.24,wind=(.72+shore*1.54)*(1.-cave*.96),vent=.28*heat,
-			cave=cave,metal=inside*.77,falls=falls*.8,jungle=.61*(1.-smoothstep(61.,250.,pt.distance_to(Vector2(740,557))))}
+			cave=cave,metal=inside*.77,falls=falls*.8,jungle=.61*canopy*outdoors}
 		return
 	# Blackwater packs marsh density into 14% of the green channel.
 	wet=smoothstep(.008,.13,land.zone(p.x,p.z).g)

@@ -22,6 +22,7 @@ const PROJECTILE_RANGE=200.
 var valley=preload("res://scripts/world/valley.gd").new()
 var cam=Camera3D.new()
 var gun=Node3D.new()
+var gun_tuck=0.
 var flash=OmniLight3D.new()
 var ui=CanvasLayer.new()
 var menu=Control.new()
@@ -139,6 +140,18 @@ func load_view(profile):
 	if weapon.energy_bolt:
 		emitter=FLUX.new()
 		emitter.mount(view,weapon.muzzle/weapon.model_scale,.76)
+func gun_blocked(a:Vector3,b:Vector3,id:int)->bool:
+	if b.y<=valley.h(b.x,b.z)+.06 or not valley.clear_line(a,b):return true
+	for peer in players:
+		var u=players[peer]
+		if peer==id or u.hp<=0:continue
+		var feet=u.p+UP*u.get("lift",0.)
+		var near=Geometry3D.get_closest_points_between_segments(a,b,feet+UP*.23,feet+UP*(1.03 if u.low else 1.57))
+		if near[0].distance_squared_to(near[1])<.36*.36:return true
+	for d in pack:
+		if d.hp>0 and d.p.distance_squared_to(a)<9. and Geometry3D.get_closest_point_to_segment(d.p+UP,a,b).distance_squared_to(d.p+UP)<.7*.7:return true
+	return false
+
 func prepare_weapons():
 	add_child(plasma_fx)
 	weapons=weapons.duplicate()
@@ -149,7 +162,12 @@ func prepare_weapons():
 			weapons.remove_at(i)
 	if weapons.is_empty():weapons.append(preload("res://weapons/carbine.tres"))
 	if weapons.size()>9:weapons.resize(9)
-	cam.add_child(gun)
+	# Compress depth about the eye so the entire view model fits inside the
+	# hunter's collision radius. Perspective and weapon alignment stay fixed.
+	var hands=Node3D.new()
+	cam.add_child(hands)
+	hands.scale=Vector3.ONE*.16
+	hands.add_child(gun)
 	gun.add_child(flash)
 	flash.position=Vector3(0,.03,-1.05)
 	flash.light_color=Color.ORANGE
@@ -219,17 +237,38 @@ func landing(point,radius,local_only=false):
 			if d.hp>0 and d.p.distance_to(p)<radius:
 				safe=false
 				break
-		if safe and valley.can_land(p):return p
+		if safe and not occupied(p) and valley.can_land(p):return p
 	# A large body of water can cover the entire search radius.
 	for x in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
 		for z in range(-int(valley.extent*.9),int(valley.extent*.9)+1,150):
 			var site=valley.walk(Vector3(x,0,z))
-			if site.y<20.85 or not valley.accessible(site):continue
+			if site.y<20.85 or occupied(site) or not valley.accessible(site):continue
 			if pack.all(func(d):return d.hp<=0 or d.p.distance_to(site)>=radius) and valley.can_land(site):return site
 	# A crowded spawn can relax animal spacing, never terrain safety.
 	if radius>0.:return landing(point,0.)
 	return null
+func occupied(at,clearance=.72):
+	for u in players.values():
+		if u.hp>0 and absf(at.y-u.p.y)<1.8 and Vector2(at.x-u.p.x,at.z-u.p.z).length()<clearance:return true
+	return false
+
+func group_spawn():
+	# Prefer the host, then any living teammate with safe ground nearby.
+	for leader in players.values():
+		if leader.hp<=0:continue
+		for i in 64:
+			var offset=Vector3.RIGHT.rotated(UP,i*2.399963)*(2.3+floori(i/8.)*1.6)
+			var point=valley.walk(leader.p+offset,true)
+			if absf(point.y-leader.p.y)>1.6 or occupied(point,1.8):continue
+			if pack.any(func(d):return d.hp>0 and d.p.distance_squared_to(point)<35.*35.):continue
+			if not valley.can_land(point) or not valley.clear_line(leader.p+UP,point+UP):continue
+			if valley.hunter_move(leader.p,point).distance_to(point)<.15:return point
+	return null
+
 func spawn_point():
+	if not players.is_empty():
+		var close=group_spawn()
+		if close!=null:return close
 	for i in 200:
 		var p=valley.walk(Vector3(randf_range(40-valley.extent,valley.extent-40),0,randf_range(40-valley.extent,valley.extent-40)))
 		var dist=5000.
@@ -239,7 +278,7 @@ func spawn_point():
 			var ok=true
 			for n in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
 				if abs(valley.floor_at(p+n*3.).y-p.y)>1.32:ok=false
-			if ok and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.) and valley.can_land(p):return p
+			if ok and not occupied(p) and valley.clear_line(p+UP,p+UP+Vector3.FORWARD*5.) and valley.can_land(p):return p
 	return landing(Vector3.ZERO,205)
 func queue_travel(id,w):
 	if practice:return
@@ -864,6 +903,7 @@ func set_reserve(index,anchors):
 	var surface=trails.multimesh.mesh.material
 	surface.set_shader_parameter("relief",valley.relief)
 	surface.set_shader_parameter("cell_size",valley.CELL)
+	surface.set_shader_parameter("is_frozen",valley.reserve==valley.FRONTIER)
 	territories.setup(valley,dens)
 	for i in pack.size():
 		models[i].get_node("Cinder").apply_coat(valley.reserve)
@@ -2079,6 +2119,33 @@ func cue(key,p,id,index=0,rounds=0):
 			blink.rotation.z=randf()*TAU
 			bolt_timer=w.interval
 			rack=w.eject_brass
+# Use the same swept movement on the predicting client and on the host.
+const HUNTER_GAP=.68
+func move_hunter(id,origin,target,jump):
+	if players.size()<2:return valley.hunter_move(origin,target,jump)
+	var n=maxi(1,ceili(origin.distance_to(target)/.16))
+	var inc=(target-origin)/n
+	var p=origin
+	for i in n:
+		var dest=p+inc
+		for peer in players:
+			if peer==id:continue
+			var other=players[peer]
+			if other.hp<=0 or absf(p.y-other.p.y)>1.7:continue
+			var flat=Vector3(dest.x-other.p.x,0.,dest.z-other.p.z)
+			var gap=flat.length()
+			if gap<HUNTER_GAP and gap>.00001:dest+=flat*((HUNTER_GAP-gap)/gap)
+		var q=valley.hunter_move(p,dest,jump)
+		# Scenery can push a sliding hunter back into a teammate.
+		for peer in players:
+			if peer==id:continue
+			var other=players[peer]
+			if other.hp<=0 or absf(q.y-other.p.y)>1.7:continue
+			var delta=Vector2(q.x-other.p.x,q.z-other.p.z)
+			if delta.length()<HUNTER_GAP-.001 and delta.length_squared()<=Vector2(p.x-other.p.x,p.z-other.p.z).length_squared():return p
+		p=q
+	return p
+
 @rpc("any_peer","unreliable_ordered")
 func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool):
 	var id=multiplayer.get_remote_sender_id()
@@ -2088,7 +2155,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	var now=Time.get_ticks_msec()
 	var before=u.p
 	var flat=Vector3(p.x,before.y,p.z)
-	u.p=valley.hunter_move(before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)),u)
+	u.p=move_hunter(id,before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)),u)
 	u.stamp=now
 	u.a=a
 	u.aiming=aiming
@@ -2182,7 +2249,7 @@ func report_scan(life:int,burst:int):
 func scanner_sound(id:int,source:Vector3,burst:int):
 	# Local playback already started on the trigger frame.
 	if id==multiplayer.get_unique_id():return
-	sample_sound(scanner.BURSTS[burst],source,false,-9.,1.,SCAN_HEARING)
+	sample_sound(scanner.BURSTS[burst],source,false,-17.,1.,SCAN_HEARING)
 
 func record_scan(id,life,burst):
 	if burst<0 or burst>=scanner.BURSTS.size():return
@@ -2559,7 +2626,22 @@ func think(d,dt):
 	if d.hp>0.:turn_head(d,dt)
 
 func raptor_step(p):
-	return valley.walk(p,true)
+	return valley.walk(p,true,.51)
+
+func raptor_move(before,target):
+	# Even lunges and delayed simulation ticks must cross a solid in
+	# increments smaller than the animal's radius.
+	var delta=target-before
+	delta.y=0.
+	var count=maxi(1,ceili(delta.length()/.22))
+	var p=before
+	for i in count:
+		var next=raptor_step(p+delta/count)
+		if Vector2(next.x-p.x,next.z-p.z).length_squared()>.28*.28:break
+		if valley.push_stones(next,.50)!=next:break
+		if valley.district and valley.district.crosses_model(p,next):break
+		p=next
+	return p
 
 func bite_clear(p,u):
 	var feet=u.p+UP*u.get("lift",0.)
@@ -2609,7 +2691,7 @@ func follow_structure(d,dt):
 	d.a=rotate_toward(d.a,atan2(-diff.x,-diff.z),dt*8.)
 	var before=d.p
 	var speed=6.8*d.mobility*smoothstep(-.18,.8,Vector3.FORWARD.rotated(UP,d.a).dot(d.steering))
-	d.p=raptor_step(before+d.steering*minf(diff.length(),dt*speed))
+	d.p=raptor_move(d.p,before+d.steering*minf(diff.length(),dt*speed))
 	d.speed=before.distance_to(d.p)/dt
 	d.phase+=dt*gait.phase(d.speed)
 	d.avoid=0.
@@ -2668,7 +2750,7 @@ func move_raptor(d,dt):
 		var start=d.p
 		d.waypoint=d.hunt.point
 		d.steering=start.direction_to(d.waypoint)
-		d.p=raptor_step(start.move_toward(d.waypoint,tactical*dt*d.mobility))
+		d.p=raptor_move(d.p,start.move_toward(d.waypoint,tactical*dt*d.mobility))
 		d.speed=start.distance_to(d.p)/dt
 		d.phase+=dt*gait.phase(d.speed)
 		d.a=rotate_toward(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z),dt*5.)
@@ -2678,7 +2760,7 @@ func move_raptor(d,dt):
 		if d.pause9<=0 and delta9.length()>4.:d.waypoint=d.goal
 		d.a=rotate_toward(d.a,atan2(-delta9.x,-delta9.z),dt*2.45)
 		d.speed=move_toward(d.speed,2.35 if d.pause9<=0 and delta9.length()>4. else 0.,dt*9.)
-		d.p=raptor_step(d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
+		d.p=raptor_move(d.p,d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	if tactical<0 and d.mem<=0:
@@ -2748,11 +2830,11 @@ func move_raptor(d,dt):
 	if d.cool>0:
 		var before=d.p
 		if d.cool>.75:
-			d.p=raptor_step(d.p-forward*dt*3.45)
+			d.p=raptor_move(d.p,d.p-forward*dt*3.45)
 			d.speed=0.
 		else:
 			d.speed=move_toward(d.speed,0.,dt*68.)
-			d.p=raptor_step(d.p+forward*dt*d.speed)
+			d.p=raptor_move(d.p,d.p+forward*dt*d.speed)
 		if dist>.08:d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*5.3)
 		d.phase+=dt*gait.phase(before.distance_to(d.p)/dt)
 		d.avoid=0.
@@ -2760,7 +2842,7 @@ func move_raptor(d,dt):
 	if d.reaction>0:
 		d.speed=move_toward(d.speed,0.,dt*17.)
 		d.a=rotate_toward(d.a,atan2(-to.x,-to.z),dt*3.5)
-		d.p=raptor_step(d.p+forward*dt*d.speed)
+		d.p=raptor_move(d.p,d.p+forward*dt*d.speed)
 		d.phase+=dt*gait.phase(d.speed)
 		return
 	# Limit the turning radius before committing to the final leap. The
@@ -2779,7 +2861,7 @@ func move_raptor(d,dt):
 			d.speed=0.
 			speed=0.
 		if dist<.62:
-			d.p=raptor_step(d.p-forward*dt*2.3)
+			d.p=raptor_move(d.p,d.p-forward*dt*2.3)
 	if d.stun>0:
 		speed=0.
 		turn=7.
@@ -2799,12 +2881,12 @@ func move_raptor(d,dt):
 	d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*turn)
 	d.speed=move_toward(d.speed,speed*d.mobility,dt*(49 if d.stun>0 else 39))
 	forward=Vector3.FORWARD.rotated(UP,d.a)
-	var next=raptor_step(d.p+forward*dt*d.speed)
+	var next=raptor_move(d.p,d.p+forward*dt*d.speed)
 	if d.speed>1 and next.distance_to(d.p)<dt*d.speed*.42:
 		d.avoid=.26
 		d.veer=d.side
 		d.steering=forward.rotated(UP,d.veer*1.39)
-		next=raptor_step(d.p+d.steering*dt*d.speed)
+		next=raptor_move(d.p,d.p+d.steering*dt*d.speed)
 	d.phase+=dt*gait.phase(minf(d.speed,next.distance_to(d.p)/dt))
 	d.p=next
 	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0:
@@ -2952,7 +3034,11 @@ func animate(dt):
 					if not splash(plant,false,gain,cue_rng.randf_range(.78,.9),RUN_REACH,true):
 						sample_sound(RUN_STEPS[contact%3],plant,false,gain,cue_rng.randf_range(.94,1.06),RUN_REACH,true,true)
 				else:
-					play_clip("foot",plant,false,-19 if d.hunt.mode=="stalk" else (-6 if d.speed<3 else -1),randf_range(.72,.91))
+					# Bring close footfalls forward without extending their reach.
+					var gain=-11. if d.hunt.mode=="stalk" else (-1. if d.speed<3 else 1.)
+					var rate=cue_rng.randf_range(.72,.91)
+					if not splash(plant,false,gain,rate):
+						sample_sound(sounds.pick_random(),plant,false,gain,rate,42.,true)
 		var skull=r.get_node("Skull")
 		if playing:
 			var chest=r.get_node("Core").global_transform*Vector3(0.,0.,-.65)
@@ -3012,7 +3098,7 @@ func animate(dt):
 			other.gun_pose=0.
 			other.recoil=0.
 		var swing=cos(other.cycle)
-		other.step_pose(dt,u,peer_profile,valley)
+		other.step_pose(dt,u,peer_profile,valley,gun_blocked.bind(id))
 		# Remote rigs alternate foot contact when the swing changes sign.
 		if u.hp>0 and feet.y<water_level(feet) and u.get("lift",0.)==0. and feet.distance_squared_to(pos)<42.*42.:
 			var speed=other.velocity.length()
@@ -3129,7 +3215,7 @@ func _physics_process(dt):
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
 		pace*=valley.slope_pace(pos,v)
 		var before=pos
-		pos=valley.hunter_move(pos,pos+v*dt*pace,jumping)
+		pos=move_hunter(id,pos,pos+v*dt*pace,jumping)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
 		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
 		if jumping.has("rise"):noise=0.
@@ -3203,6 +3289,16 @@ func _physics_process(dt):
 	var push=minf(response.push,.082)*(1.-.33*t)
 	gun.position=base.lerp(weapon.sight_position,t)+Vector3(0.,.16*push,push)
 	gun.rotation=weapon.rest_rotation*(1.-t)+Vector3(push*1.32,-response.angle.y*.36,response.angle.z-moving*.016*sin(step)*(1.-t))
+	# Probe the uncompressed barrel. Lower the idle weapon at close quarters
+	# while keeping the sights aligned whenever the player aims.
+	var blocked=false
+	if gear==1 and u.hp>0 and raised>.8 and t<1.:
+		var tip=cam.global_transform*(gun.transform*weapon.muzzle)
+		blocked=gun_blocked(cam.global_position,tip,id)
+	gun_tuck=move_toward(gun_tuck,1. if blocked else 0.,dt*(9. if blocked else 5.))
+	var tuck=smoothstep(0.,1.,gun_tuck)*(1.-t)
+	gun.rotation.x-=.50*tuck
+	gun.position+=Vector3(-.035,-.047,.05)*tuck
 	# Remote snapshots arrive at 20 Hz. Keep the hands moving between them.
 	var remaining=u.reload if u.slot==slot and u.gear==1 else 0.
 	if multiplayer.is_server() or remaining<=0. or shown_reload<=0. or reload_ammo!=u.ammo:

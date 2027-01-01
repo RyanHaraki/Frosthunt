@@ -29,6 +29,21 @@ var reload_duration=0.
 var last_reload=0.
 var fall=0.
 var model:Node3D
+var tucked=0.
+var held_bounds:AABB
+var last_held_id=0
+
+# World models carry a baked hand offset. Measure once per equipment change
+# to fit the stock to the shoulder and check the actual muzzle for clearance.
+func measure_held(held):
+	last_held_id=held.get_instance_id()
+	held_bounds=AABB(OFFSET,Vector3.ZERO)
+	var local_space=held.global_transform.affine_inverse()
+	for part in held.find_children("*","MeshInstance3D"):
+		if part.mesh and part.owner==held:
+			held_bounds=held_bounds.merge(local_space*part.global_transform*part.get_aabb())
+	held_bounds.position-=OFFSET
+
 
 func setup(index):
 	skin_id=index
@@ -88,7 +103,7 @@ func limb(upper,lower,end,start,target,pole,a,b,parent,tip):
 	sk.set_bone_pose_rotation(bones[lower],top.inverse()*bottom)
 	sk.set_bone_pose_rotation(bones[end],bottom.inverse()*tip)
 
-func step_pose(dt,u,w,land=null):
+func step_pose(dt,u,w,land=null,blocked=Callable()):
 	var shift=position-previous
 	previous=position
 	shift.y=0.
@@ -129,13 +144,13 @@ func step_pose(dt,u,w,land=null):
 	var twist=-.42*gun_pose+.13*swing*(1.-gun_pose)
 	var lean=-.055-.49*crouch-.27*run+.36*look
 	var spine=Quaternion(UP,twist)*Quaternion(RIGHT,lean)
-	var head=Quaternion(RIGHT,look-.075*scan_pose)*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
+	var head=Quaternion(RIGHT,clampf(look-.075*scan_pose,lean-.60,lean+.82))*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
 	sk.set_bone_pose_position(bones.Hips,hips)
 	sk.set_bone_pose_rotation(bones.Spine,spine)
 	sk.set_bone_pose_rotation(bones.Head,spine.inverse()*head)
 	var waist=hips+UP*.085
-	var neck=waist+spine*Vector3(0,.45,0)
-	var eye=neck+head*Vector3(0,.16,-.12)
+	var neck=waist+spine*Vector3(0,.55,-.014)
+	var eye=neck+head*Vector3(0,.055,-.106)
 	optics.visible=bino_pose>.02 and not dead
 	optics.quaternion=head
 	optics.position=(waist+Vector3(0,.07,-.26)).lerp(eye+head*Vector3(0,0,-.071),bino_pose)
@@ -143,21 +158,36 @@ func step_pose(dt,u,w,land=null):
 	scanner.position=waist+Vector3(-.06,.01+.31*scan_pose,-.32)
 	scanner.rotation.x=-.55
 	var sidearm=w.energy_bolt or w.resource_path.ends_with("pistol.tres")
-	var grip=Vector3(.148,.28+breath,-.403)
-	if sidearm:grip=Vector3(.079,.256+breath,-.46)
-	grip=grip.lerp(Vector3(.094,.507,-.448 if sidearm else -.395),focus)
+	var held=get_node_or_null("Held")
+	if held and held.get_instance_id()!=last_held_id:measure_held(held)
+	var size=.79 if sidearm else (.68 if w.scoped else .74)
+	var stock=held_bounds.end.z*size
+	# Keep the butt beside the cheek as the torso bends in a crouch.
+	var shoulder=waist+spine*Vector3(0,.40,0)
+	var tilt=Quaternion(RIGHT,look*.85)
+	var distance_to_grip=.432 if sidearm else .09+stock
+	var grip=Vector3(.096 if sidearm else .121,-.14+breath,-distance_to_grip)
+	var sight=Vector3(.078 if sidearm else .121,.036 if w.scoped else .089,-distance_to_grip)
+	grip=grip.lerp(sight,focus)
 	grip+=Vector3(.02*load_blend,-.085*load_blend,.075*load_blend)
 	grip.y-=.23*(1.-gun_pose)+run*.106
-	var shoulder=Vector3(.105,.39,-.06)
-	var tilt=Quaternion(RIGHT,look*.85)
-	var base=waist+shoulder+tilt*(grip-shoulder)+Vector3(0,0,-.15*crouch)
+	var base=shoulder+tilt*grip
 	var angles=Vector3(look*.85-.32*(1.-focus)-run*.38+.16*recoil+.46*load_blend,.43*(1.-focus)+.22*run,-.47*load_blend)
 	var rotation_=Basis.from_euler(angles)
 	base+=rotation_*Vector3(0,.018*recoil,.06*recoil)
-	var held=get_node_or_null("Held")
 	if held:
 		held.visible=gun_pose>.12 and not dead
-		held.transform=Transform3D(rotation_,base-rotation_*OFFSET)
+		var obstructed=false
+		if held.visible and blocked.is_valid():
+			var muzzle=base+rotation_*Vector3(0,.015,size*held_bounds.position.z-.055)
+			obstructed=blocked.call(to_global(shoulder),to_global(muzzle))
+		# Pull in immediately, then ease back out. The hands follow the grip.
+		tucked=1. if obstructed else move_toward(tucked,0.,dt*5.)
+		if tucked>0.:
+			base=base.lerp(waist+Vector3(.22,.295+.129*crouch,-.183),tucked)
+			rotation_=rotation_.slerp(Basis.from_euler(Vector3(-1.551,.21,0)),tucked)
+		var scaled=rotation_.scaled(Vector3.ONE*size)
+		held.transform=Transform3D(scaled,base-scaled*OFFSET)
 	for s in [-1,1]:
 		var k="R" if s==1 else "L"
 		var phase=cycle+(PI if s==-1 else 0.)
@@ -174,10 +204,12 @@ func step_pose(dt,u,w,land=null):
 		limb("Thigh"+k,"Shin"+k,"Foot"+k,hips+Vector3(s*.103,-.025,0),foot,Vector3(.33*s,0,-1),.42,.42,Quaternion.IDENTITY,ankle)
 		var root=waist+spine*Vector3(SHOULDER[skin_id]*s,.355,0)
 		var idle=root+Vector3(.083*s,-.555+.112*run+.07*crouch,.23*stride-.086-.14*run)
-		var wrist=Vector3(.019,-.053,.04) if s==1 else Vector3(-.033,-.06,-.205)
+		var wrist=Vector3(.028,-.054,.036) if s==1 else Vector3(-.032,-.058,-.228*size)
 		if sidearm and s<0:wrist=Vector3(-.055,-.068,-.023)
-		if w.resource_path.ends_with("thompson.tres") and s<0:wrist.z=-.244
+		if w.resource_path.ends_with("thompson.tres") and s<0:wrist.z=-.244*size
 		var target=base+rotation_*wrist
+		if s<0 and not sidearm and tucked>0.:
+			target=target.lerp(waist+Vector3(.042,.18,-.236),tucked)
 		if s<0 and u.reload>0:
 			var reach=sin(PI*smoothstep(.06,.69,reload_time))
 			target=target.lerp(waist+Vector3(-.18,.023,-.15),reach)
@@ -186,6 +218,9 @@ func step_pose(dt,u,w,land=null):
 		target=target.lerp(optics.position+head*Vector3(s*.105,-.018,.016),bino_pose)
 		target=target.lerp(scanner.position+Vector3(.085*s,-.037,0),scan_pose)
 		var palm=Quaternion(RIGHT,1.36+look*.75)
+		if equipped:
+			palm=rotation_.get_rotation_quaternion()*Quaternion(RIGHT,1.36)
+			if s<0 and not sidearm:palm=palm.slerp(Quaternion(UP,-1.38)*Quaternion(RIGHT,1.47),tucked)
 		var amount=maxf(gun_pose,maxf(bino_pose,scan_pose))
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)

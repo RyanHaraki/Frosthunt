@@ -9,7 +9,7 @@ for index,name in enumerate(names):
     J,T=m.joint,m.tube
     J('Hips',None,(0,.955,0))
     J('Spine','Hips',(0,1.04,0))
-    J('Head','Spine',(0,1.49,0))
+    J('Head','Spine',(0,1.59,-.014))
     w=[1,.91,1.09,.96][index]
     hip,body,head='Hips','Spine','Head'
     for s,k in [(-1,'L'),(1,'R')]:
@@ -23,13 +23,42 @@ for index,name in enumerate(names):
         J('Hand'+k,'Fore'+k,(x,.815,0))
     T(hip,'pants',[(.835,0,0,.163*w,.091),(.94,0,0,.196*w,.117),(1.03,0,0,.175*w,.113)],8,cap=False)
     T(body,'coat',[(.965,0,0,.194*w,.136,hip),(1.075,0,0,.18*w,.115,(hip,body,.62)),(1.35,0,0,.228*w,.145),(1.432,0,.006,.207*w,.11),(1.49,0,.005,.084,.078)],10)
-    T(body,'skin',[(1.428,0,0,.071,.065),(1.585,0,-.019,.069,.068)],6,cap=False)
-    # The texture wraps from the nape around to the front of the face.
+    # Share the jaw loop with the neck. Its front drops into the chin while
+    # the back rises to the nape. Use one unwrapped face, including the nose.
     f=.94 if index==1 else 1.
-    T(head,'face',[(1.505,0,-.064,.052,.052),(1.553,0,-.031,.087*f,.097),(1.663,0,-.011,.107*f,.12),(1.746,0,.003,.094,.099),(1.772,0,0,.052,.056)],12)
-    m.face([((-.017,1.595,-.124),head),((0,1.649,-.13),head),((0,1.596,-.154),head)],'skin')
-    m.face([((0,1.596,-.154),head),((0,1.649,-.13),head),((.017,1.595,-.124),head)],'skin')
-    m.face([((-.017,1.595,-.124),head),((0,1.596,-.154),head),((.017,1.595,-.124),head)],'skin')
+    rings=[]
+    for h,z,radius,d,bone in [
+            (1.444, .000,.071,.068,body),
+            (1.505,.000,.061,.060,(body,head,.48)),
+            (1.552,-.018,.076,.089,head),
+            (1.579,-.017,.083,.101,head),
+            (1.598,-.016,.089,.103,head),
+            (1.645,-.013,.096,.102,head),
+            (1.721, .000,.091,.095,head)]:
+        ring=[]
+        for i in range(12):
+            a=2*pi*(i/12-.5)
+            y=h-.019*cos(a) if len(rings)==2 else h
+            x=radius*f*sin(a)
+            depth=z-d*cos(a)
+            if i==6 and len(rings)==4:depth-=.019
+            if abs(i-6)==1 and len(rings)==4:
+                x*=.68
+                depth-=.010
+            ring.append(((x,y,depth),bone))
+        rings.append(ring)
+    # Smooth the cheek and lip shading across the seam beneath the nose.
+    def facial_normal(i,row):
+        a=2*pi*(i/12-.5)
+        pitch=[0,-.22,-.42,-.12,0,.02,.21][row]
+        return (sin(a)*cos(pitch),sin(pitch),-cos(a)*cos(pitch))
+    for row,(low,high) in enumerate(zip(rings,rings[1:])):
+        v,t=[1,.5,0][row:row+2] if row<2 else [1,.715,.575,.405,.13][row-2:row]
+        for i in range(12):
+            k=(i+1)%12
+            m.face([low[i],high[i],high[k],low[k]],'skin' if row<2 else 'face',
+                   [(i/12,v),(i/12,t),((i+1)/12,t),((i+1)/12,v)],
+                   [facial_normal(i,row),facial_normal(i,row+1),facial_normal(k,row+1),facial_normal(k,row)])
     for s,k in [(-1,'L'),(1,'R')]:
         x=s*.103
         thigh,shin,foot='Thigh'+k,'Shin'+k,'Foot'+k
@@ -47,16 +76,16 @@ for index,name in enumerate(names):
     elif index==1:
         T(head,'hat',[(1.678,0,0,.119,.13),(1.747,0,.004,.112,.121),(1.792,0,.003,.061,.071)],8)
         T(head,'hat',[(1.692,0,-.128,.113,.108),(1.707,0,-.127,.113,.108)],6)
-        T(head,'hair',[(1.525,0,.142,.052,.05),(1.6,0,.154,.098,.094),(1.695,0,.128,.054,.04)],6)
+        T(head,'hair',[(1.525,0,.103,.052,.05),(1.6,0,.118,.098,.094),(1.695,0,.093,.054,.04)],6)
     elif index==2:
         T(head,'hat',[(1.673,0,0,.12,.135),(1.726,0,0,.127,.14),(1.799,0,0,.098,.11),(1.816,0,0,.053,.07)],10)
-        T(body,'fur',[(1.434,0,.01,.171,.126),(1.526,0,.017,.109,.097)],8)
+        T(body,'fur',[(1.434,0,.01,.171,.126),(1.518,0,.017,.101,.094)],8)
     else:
-        T(body,'scarf',[(1.425,0,0,.164,.144),(1.53,0,0,.11,.12)],8)
+        T(body,'scarf',[(1.425,0,0,.164,.144),(1.516,0,0,.10,.094)],8)
         # Recessed ring closes the gap between the painted face and hood.
         rings=[]
-        for z,rx,ry in [(-.058,.069,.103),(-.14,.115,.15),(-.109,.15,.177),(.054,.147,.195),(.16,.084,.114)]:
-            rings.append([((rx*sin(i*pi/5),1.626+ry*cos(i*pi/5),z),head) for i in range(10)])
+        for z,rx,ry in [(-.058,.061,.083),(-.14,.115,.15),(-.109,.15,.177),(.054,.147,.195),(.16,.084,.114)]:
+            rings.append([((rx*sin(i*pi/5),1.638+ry*cos(i*pi/5),z),head) for i in range(10)])
         for j,(a,b) in enumerate(zip(rings,rings[1:])):
             for i in range(10):
                 k=(i+1)%10
