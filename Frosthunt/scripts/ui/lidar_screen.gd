@@ -43,7 +43,6 @@ func _draw():
 	for j in 3:
 		draw_rect(Rect2(17,180-j*20,22,12),GOLD if reader.samples>j else FAINT)
 	var status="SWEEP" if radius<reader.RANGE else "NO PRINTS"
-	if not reader.contacts.is_empty():status="CONTACTS   %d" % reader.contacts.size()
 	if reader.samples>0:status="TRAIL   %03d°" % posmod(roundi(-rad_to_deg(reader.direction)),360)
 	label(13,248,status,28,PALE)
 	for y in range(0,260,4):draw_line(Vector2(0,y),Vector2(320,y),Color("00000022"))

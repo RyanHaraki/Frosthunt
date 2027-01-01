@@ -130,6 +130,8 @@ func _process(_dt):
 	scanner.advance(self,false,.1)
 	if scanner.visible or scanner.held or not scanner.visible_hits.is_empty():errors.append("cancel")
 	# Contacts are positions at wave arrival, not references to moving animals.
+	var pings=[]
+	scanner.contact_added.connect(func():pings.append(scanner.contacts.size()))
 	var hunter=players[1]
 	epoch=hunter.life
 	scanner.age=0.
@@ -152,8 +154,14 @@ func _process(_dt):
 	if scanner.contacts.get(Vector2i(0,0))!=detected or hunter.has("scan_wave"):errors.append("fixed detection")
 	scan_contacts(epoch-1,0,{Vector2i(1,2):pos})
 	if scanner.contacts.size()!=1:errors.append("stale animal detection")
+	scan_contacts(epoch,0,{Vector2i(0,0):detected})
+	if pings!=[1]:errors.append("missing or repeated raptor ping")
+	scan_contacts(epoch,0,{Vector2i(1,0):pos,Vector2i(1,2):pos+Vector3.RIGHT})
+	if pings!=[1,2,3]:errors.append("one ping per new wildlife dot")
 	elapsed=scanner.ready_at
 	scanner.advance(self,true,.016)
 	if scanner.contacts:errors.append("expired contact")
+	scanner.add_contact(Vector2i(0,0),detected)
+	if pings!=[1,2,3,1]:errors.append("redetection after expiry")
 	print("lidar errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

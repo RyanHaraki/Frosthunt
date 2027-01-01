@@ -2,6 +2,41 @@ extends Node3D
 # The host supplies one position per detected animal. Never follow it live.
 # Keys are Vector2i(0, raptor slot) or Vector2i(1, wildlife ID).
 var contacts={}
+signal contact_added
+var ping_audio:AudioStreamPlayer
+var pending_pings=[]
+var ping_busy=false
+
+func add_contact(key,at:Vector3):
+	if contacts.has(key):return
+	contacts[key]=at
+	contact_added.emit()
+	if ping_audio:
+		pending_pings.append(key)
+		if not ping_busy:play_next_ping()
+
+# Separate simultaneous returns so a batch never stacks into a loud chord.
+func play_next_ping():
+	ping_busy=false
+	while not pending_pings.is_empty():
+		if contacts.has(pending_pings.pop_front()):
+			ping_busy=true
+			ping_audio.play()
+			return
+
+func contact_tone():
+	var tone=AudioStreamWAV.new()
+	tone.format=AudioStreamWAV.FORMAT_16_BITS
+	tone.mix_rate=22050
+	var pcm=PackedByteArray()
+	pcm.resize(2*1764)
+	for i in 1764:
+		var t=i/22050.
+		var env=smoothstep(0.,.003,t)*exp(-44.*t)*(1.-smoothstep(.06,.08,t))
+		var phase=TAU*(820.*t-450.*t*t)
+		pcm.encode_s16(i*2,int(26000.*env*(sin(phase)+.15*sin(2.*phase))))
+	tone.data=pcm
+	return tone
 
 const PRINT_LIFE=preload("res://scripts/world/trails.gd").LIFE
 const RANGE=120.
@@ -55,6 +90,11 @@ func setup(_land,trails):
 	sweep_audio=AudioStreamPlayer.new()
 	add_child(sweep_audio)
 	sweep_audio.volume_db=-9.
+	ping_audio=AudioStreamPlayer.new()
+	add_child(ping_audio)
+	ping_audio.stream=contact_tone()
+	ping_audio.volume_db=-15.
+	ping_audio.finished.connect(play_next_ping)
 	chirp=AudioStreamWAV.new()
 	chirp.format=AudioStreamWAV.FORMAT_16_BITS
 	chirp.mix_rate=22050
@@ -178,6 +218,10 @@ func advance(game,live,dt):
 	if game.elapsed>=ready_at:contacts.clear()
 	if age>=LIFE and lift<=0. and not held:return
 	if not live or origin.distance_to(game.pos)>24.:
+		pending_pings.clear()
+		if ping_busy:
+			ping_audio.stop()
+			ping_busy=false
 		held=false
 		age=LIFE
 		if sweep_audio and sweep_audio.playing:sweep_audio.stop()

@@ -2368,7 +2368,7 @@ func scan_animals(id,u):
 @rpc("authority","reliable")
 func scan_contacts(life:int,burst:int,found:Dictionary):
 	if life!=epoch or burst!=scanner.last_burst or scanner.age>=scanner.LIFE:return
-	scanner.contacts.merge(found)
+	for key in found:scanner.add_contact(key,found[key])
 
 const SPRINT_HEARING=80.
 const SOUND_MEMORY=6.5
