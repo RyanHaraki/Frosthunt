@@ -206,11 +206,14 @@ func _process(_dt):
 	set_charge(1,5,true)
 	elapsed+=1.41
 	update_actions(1,u,1.41)
-	practice.hunter.hp=1.
-	fire(1,(practice.hunter.p+UP*1.3-u.p-UP*1.67).normalized(),false)
+	# Aim at the shin, well outside the vital organs.
+	var shin=practice.hunter.p+Vector3(.12,.24,0.)
+	fire(1,(shin-u.p-UP*1.67).normalized(),false)
 	for frame in 20:server(1./60.)
 	if practice.hunter.get("vapor")!=2 or practice.actor.visible or practice.actor.rag:
 		errors.append("charged hunter disintegration")
+	elif practice.hunter.wounds[0].organs or practice.groups[practice.last].damage!=100:
+		errors.append("charged limb damage")
 	jump_key.keycode=KEY_E
 	practice.handle(jump_key)
 	if not exam.visible or not exam.endpoints.is_empty():errors.append("burn inspection")
@@ -228,5 +231,15 @@ func _process(_dt):
 	jump_key.keycode=KEY_H
 	practice.handle(jump_key)
 	if practice.hunter or practice.actor or not models[0].visible or pack[0].hp!=100:errors.append("raptor switch")
+	u.cd=0.
+	u.ammo=100
+	set_charge(1,5,true)
+	elapsed+=bolt.charge_seconds
+	update_actions(1,u,bolt.charge_seconds)
+	var tail=models[0].get_node("Tail").to_global(Vector3(0,.08,1.4))
+	fire(1,(tail-u.p-UP*1.67).normalized(),false)
+	for frame in 20:server(1./60.)
+	if pack[0].get("vapor")!=2 or remains or pack[0].wounds[0].parts!=["Tail"]:
+		errors.append("charged raptor tail hit")
 	print("Range errors ",errors)
 	get_tree().quit(int(not errors.is_empty()))

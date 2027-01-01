@@ -2010,6 +2010,9 @@ func plasma_level(b):
 	return (2 if b.charged else 1) if b.profile.energy_bolt else 0
 
 func apply_injury(hit,w,plasma=0):
+	# A full charge consumes all remaining health even on a grazing hit.
+	# Keep the wound report and disintegration on the same damage path.
+	if plasma==2 and hit.hp>0:w.damage=ceili(hit.hp)
 	if plasma and hit.hp>0 and hit.hp<=w.damage:hit.vapor=plasma
 	hit.wounds.append(w)
 	hit.hp-=w.damage

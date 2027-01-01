@@ -60,6 +60,8 @@ Energy bolts deposit heat at first contact on the struck target. Set Burn Radius
 
 ## Plasma kills
 
+A fully charged bolt removes all remaining health on any direct hit, including limb and tail hits. Standard bolts retain thermal damage falloff. Friendly fire rules still apply.
+
 The host records the shot that reduces health to zero. A lethal plasma hit replaces the physical body with a brief green silhouette and particles. Charged shots emit more sparks. A later kill with a conventional weapon still creates a ragdoll.
 
 Hunter snapshots use negative death values for plasma kills. The values are -1 for standard shots and -2 for charged shots. Each client plays the effect once per hunter. Raptor and wildlife deaths use reliable events. Range resets clear the effect and restore the target.
