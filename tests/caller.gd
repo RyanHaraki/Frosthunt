@@ -1,4 +1,21 @@
 var caller_checked=false
+
+func check_screen(errors,frames):
+	var mode=null
+	var target=1. if caller_open else 0.
+	for frame in frames:
+		var before=absf(device.power-target)
+		device.advance(1./60.,elapsed+frame/60.,0.,0.,caller_open)
+		if device.power<0. or device.power>1. or absf(device.power-target)>before:
+			errors.append("screen power progression")
+			return
+		if device.power>0. and device.power<1.:
+			if mode==null:mode=device.pixel_mode
+			if mode!=device.pixel_mode:
+				errors.append("screen effect changed mid-transition")
+				return
+	if mode==null or device.power!=target:errors.append("screen transition incomplete")
+
 func _process(_dt):
 	if caller_checked or not playing:return
 	caller_checked=true
@@ -17,7 +34,7 @@ func _process(_dt):
 	toggle.pressed=true
 	hunt_input(toggle)
 	if not caller_open or gear!=0 or u.gear!=0:errors.append("raise caller")
-	device.advance(.5,elapsed,0.,0.,caller_open)
+	check_screen(errors,33)
 	var raised_y=device.position.y
 	var click=InputEventMouseButton.new()
 	click.pressed=true
@@ -32,6 +49,11 @@ func _process(_dt):
 	if not caller_open or r.get("calls_heard",[]).size()!=2 or not consumed_click:errors.append("call input")
 	hunt_input(toggle)
 	if caller_open or gear!=1 or u.ammo!=ammo or not projectiles.is_empty():errors.append("restore weapon")
+	check_screen(errors,30)
+	if device.lift!=0.:errors.append("finish stowing")
+	hunt_input(toggle)
+	check_screen(errors,33)
+	hunt_input(toggle)
 	device.advance(.10,elapsed,0.,0.,caller_open)
 	var midway=device.lift
 	if midway<=0. or midway>=1. or device.position.y>=raised_y:errors.append("lower caller gradually")
@@ -41,7 +63,7 @@ func _process(_dt):
 	if device.lift<=midway or device.lift>=1.:errors.append("reverse caller motion")
 	hunt_input(toggle)
 	device.advance(.5,elapsed,0.,0.,caller_open)
-	if device.lift!=0.:errors.append("finish stowing")
+	if device.lift!=0. or device.power!=0.:errors.append("finish interrupted stow")
 	var start=valley.walk(Vector3(-940,0,-385))
 	var source=start+Vector3.RIGHT*94.
 	var replied=0
@@ -77,4 +99,6 @@ func _process(_dt):
 		if d.has("reply") or d.has("detour") or d.hunt.mode!="rush":errors.append("threat priority")
 	if not walked or not replied or not ran or ran==40:errors.append("variety")
 	print("caller walk ",walked," reply only ",replied," flee ",ran," errors ",errors)
+	# Let the audio server release the final power-down cue before teardown.
+	await get_tree().create_timer(.25).timeout
 	get_tree().quit(0 if errors.is_empty() else 1)

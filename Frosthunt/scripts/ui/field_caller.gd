@@ -9,6 +9,13 @@ var direction := 1
 var scroll_time := 0.
 var press_time := 0.
 var lift := 0.
+var power := 0.
+var pixel_mode := false
+var powering_up := false
+var cue := AudioStreamPlayer.new()
+var effects_rng := RandomNumberGenerator.new()
+const POWER_ON = [preload("res://audio/lcd_sweep_on.wav"), preload("res://audio/lcd_pixels_on.wav")]
+const POWER_OFF = [preload("res://audio/lcd_sweep_off.wav"), preload("res://audio/lcd_pixels_off.wav")]
 
 # Extrude the face outline. The front texture carries all shallow detail.
 func part(size: Vector2, depth: float, at: Vector3, ink: Color, texture = null, round_key := false):
@@ -68,9 +75,11 @@ func _ready():
 	screen.mesh = QuadMesh.new()
 	screen.mesh.size = Vector2(.884,.504)
 	screen.position = Vector3(0,-.035,.004)
-	var lcd = StandardMaterial3D.new()
-	lcd.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lcd.albedo_texture = SPECIES[selected]
+	var lcd = ShaderMaterial.new()
+	lcd.shader = preload("res://shaders/caller_lcd.gdshader")
+	lcd.set_shader_parameter("display", SPECIES[selected])
+	cue.volume_db = -17.
+	add_child(cue)
 	screen.material_override = lcd
 	add_child(screen)
 	add_child(hands)
@@ -79,11 +88,30 @@ func _ready():
 func cycle(step: int):
 	direction = step
 	selected = posmod(selected+step,SPECIES.size())
-	screen.material_override.albedo_texture = SPECIES[selected]
+	screen.material_override.set_shader_parameter("display", SPECIES[selected])
 	scroll_time = .28
+
+func reset_screen():
+	lift = 0.
+	power = 0.
+	powering_up = false
+	cue.stop()
+
+func animate_screen(dt, equipped):
+	# Delay startup until the glass clears the bottom of the frame.
+	var active = equipped and lift >= .64
+	if powering_up != active:
+		powering_up = active
+		pixel_mode = effects_rng.randf() < .5
+		screen.material_override.set_shader_parameter("pixels",pixel_mode)
+		cue.stream = (POWER_ON if active else POWER_OFF)[int(pixel_mode)]
+		cue.play()
+	power = move_toward(power,1. if active else 0.,dt / (.24 if active else .15))
+	screen.material_override.set_shader_parameter("power",power)
 
 func advance(dt,now,stride,moving,equipped):
 	lift = move_toward(lift,1. if equipped else 0.,dt*4.)
+	animate_screen(dt,equipped)
 	position = Vector3(.46+.035*sin(stride*.5)*moving,-.62+.018*cos(stride)*moving+.009*sin(now*2.)-1.8*(1.-lift)**2,-2.21)
 	rotation = Vector3(-.17-.38*(1.-lift),-.14,.025+.009*sin(now*1.6))
 	scroll_time = maxf(0.,scroll_time-dt)
@@ -94,4 +122,4 @@ func advance(dt,now,stride,moving,equipped):
 	keys[0].position.z = .05-(.028*scroll**4 if direction<0 else 0.)
 	keys[1].position.z = .05-(.028*scroll**4 if direction>0 else 0.)
 	keys[2].position.z = .06-.035*press**4
-	screen.material_override.albedo_color = Color(1.,1.,1.).darkened(.19*scroll)
+	screen.material_override.set_shader_parameter("dim",1.-.19*scroll)

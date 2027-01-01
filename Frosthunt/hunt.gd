@@ -3321,7 +3321,7 @@ func _physics_process(dt):
 		if overlay.opened:toggle_map(false)
 	if u.hp<=0 or last_hp<=0:
 		caller_open=false
-		device.lift=0.
+		device.reset_screen()
 		shell_count=0
 		gear=0
 		previous_gear=0
