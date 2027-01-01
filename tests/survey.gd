@@ -68,5 +68,18 @@ func _process(_dt):
 		tested=true
 		break
 	if not tested:errors.append("no ferns")
+	# No sightline is required, including while a hunter reads the tablet.
+	toggle_map(true)
+	sightings.dwell.clear()
+	sightings.pins[1]=pack[1].p
+	sightings.estimates.erase(1)
+	for slot_id in [0,1]:
+		die(pack[slot_id],1,"Blood loss")
+		if sightings.estimates.has(slot_id) or sightings.pins.has(slot_id):errors.append(["dead marker",slot_id])
+	var late=preload("res://scripts/ui/sightings.gd").new()
+	late.load_survey(survey.points,trails.owners)
+	if late.estimates.size()!=pack.size()-2 or late.estimates.has(0) or late.estimates.has(1):
+		errors.append("late join markers")
+	if not sightings.estimates.has(2):errors.append("unrelated marker removed")
 	print("sites ",index+1," signs ",survey.prints.size()/trails.STRIDE," errors ",errors.slice(0,5))
 	get_tree().quit(0 if errors.is_empty() else 1)

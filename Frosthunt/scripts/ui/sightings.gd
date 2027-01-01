@@ -2,9 +2,10 @@ extends RefCounted
 # Local to the hunter. The map gets value copies, never pack references.
 var pins={}
 var estimates={}
-func load_survey(points):
+func load_survey(points,owners):
+	# The original survey only describes the first animal in each slot.
 	for i in points.size():
-		if not pins.has(i):estimates[i]=points[i]
+		if owners[i]==i and not pins.has(i):estimates[i]=points[i]
 
 func clear_marker(index):
 	pins.erase(index)
@@ -22,9 +23,6 @@ func in_lens(game,point):
 	if game.glass.visible:return Vector2(absf(px.x)-211.,px.y).length()<309.
 	# A peripheral glimpse is not enough to establish a location.
 	return Vector2(px.x/365.,px.y/237.).length_squared()<1.
-
-func clear(game,p):
-	return visibility(game,p)>0.
 
 func visibility(game,p):
 	if not in_lens(game,p):return 0.

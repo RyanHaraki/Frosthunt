@@ -668,10 +668,9 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl):
 	else:rag.set_physics_process(false)
 	remains.append({serial=serial,model=r,rag=rag,wounds=wounds,cause=cause,ttl=ttl,index=index})
 	if vel!=null:
-		# Losing sight before a kill must not reveal where it fell.
-		if sightings.dwell.has(index) and not overlay.opened and not exam.visible and sightings.clear(self,r.get_node("Core").global_position):
-			sightings.clear_marker(index)
-		sightings.dwell.erase(index)
+		# The reliable death event retires this life for every hunter.
+		# Replayed bodies (null velocity) may share a slot with a new animal.
+		sightings.clear_marker(index)
 		trails.retire(index)
 		pack[index].hp=0.
 		models[index].hide()
@@ -948,11 +947,11 @@ var survey=preload("res://scripts/world/survey.gd").new()
 @rpc("authority","call_remote","reliable")
 func initial_survey(index:int,anchors:PackedVector2Array,points:PackedVector3Array,prints:PackedFloat32Array,owners:PackedInt32Array):
 	if not valley.RESERVES.has(index):return
-	if not trails.survey_marks.is_empty() or points.size()!=anchors.size() or anchors.size()!=valley.SETTINGS.get(index,[2000.,24,12])[1]:return
+	if owners.size()!=points.size() or not trails.survey_marks.is_empty() or points.size()!=anchors.size() or anchors.size()!=valley.SETTINGS.get(index,[2000.,24,12])[1]:return
 	if not multiplayer.is_server():set_reserve(index,anchors)
 	survey.points=points
 	survey.prints=prints
-	sightings.load_survey(points)
+	sightings.load_survey(points,owners)
 	trails.owners=owners.duplicate()
 	trails.load_survey(prints)
 	territories.place_remains(points)
@@ -1277,7 +1276,6 @@ func _input(event):
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and practice.handle(event):return
 	if nearest and not overlay.opened and last_hp>0 and event is InputEventKey and event.keycode==KEY_E and event.pressed and not event.echo:
 		Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-		sightings.clear_marker(nearest.index)
 		exam.open(nearest)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_M:
