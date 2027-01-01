@@ -13,8 +13,9 @@ void vertex(){
  VERTEX.y+=height_at(w.xz)-w.y+.009+min(.016,range_m*.00064);
  mark=INSTANCE_CUSTOM;
  pulse=0.;
- if(mark.x<-.5 && sweep.w>0.){
-  pulse=sweep.w*smoothstep(-.24,0.,sweep.z-distance(MODEL_MATRIX[3].xyz,vec3(sweep.x,sweep_height,sweep.y)));
+ if(mark.x<.5 && sweep.w>0.){
+  float dist=distance(MODEL_MATRIX[3].xyz,vec3(sweep.x,sweep_height,sweep.y));
+  pulse=sweep.w*smoothstep(-.24,0.,sweep.z-dist);
   VERTEX.xz*=1.+pulse*smoothstep(14.,95.,range_m)*2.8;
  }
 }

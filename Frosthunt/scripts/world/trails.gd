@@ -136,10 +136,10 @@ func refresh(pos,now):
 	var count=0
 	var nearby=marks_in_area(pos,now,46.)
 	sign_reader.rebuild(land,pos,nearby,now)
-	# Only submit distant marks that the last scan actually reached.
+	# Add distant prints from the scan without duplicating local decals.
 	if scanner!=null and not scanner.visible_hits.is_empty():
-		for hit in scanner.hits:
-			var e=hit[1]
+		for e in scanner.visible_hits:
+			if is_finite(e[6]) and now-e[6]>=LIFE:continue
 			if absf(e[0]-pos.x)>46. or absf(e[1]-pos.z)>46.:nearby.append(e)
 	if nearby.size()>multimesh.instance_count:multimesh.instance_count=nearest_po2(nearby.size())
 	for e in nearby:
@@ -149,8 +149,6 @@ func refresh(pos,now):
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
 		var variant=e[5]/63. if e[4]==0. else e[5]
 		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
-		var kind=e[4]
-		if kind==0. and scanner!=null and active(e) and scanner.visible_hits.has(Vector2(e[0],e[1])):kind=-1.
-		multimesh.set_instance_custom_data(count,Color(kind,variant,1.-smoothstep(14.,LIFE,age),fade))
+		multimesh.set_instance_custom_data(count,Color(e[4],variant,1.-smoothstep(14.,LIFE,age),fade))
 		count+=1
 	multimesh.visible_instance_count=count

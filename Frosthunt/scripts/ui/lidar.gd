@@ -11,7 +11,8 @@ var age=LIFE
 var lift=0.
 var origin=Vector3.ZERO
 var hits=[]
-var visible_hits={}
+# All prints can glow. Only unobstructed live trails supply a bearing.
+var visible_hits=[]
 var direction=null
 var samples=0
 var dismissed=false
@@ -84,21 +85,19 @@ func collect(land,marks,eye,now):
 	hits.clear()
 	visible_hits.clear()
 	for e in marks:
-		if e[4]!=0. or not records.active(e) or (is_finite(e[6]) and now-e[6]>PRINT_LIFE):continue
+		if e[4]!=0. or (is_finite(e[6]) and now-e[6]>=PRINT_LIFE):continue
 		var offset=Vector2(e[0]-origin.x,e[1]-origin.z)
 		if offset.length_squared()>RANGE*RANGE:continue
 		var ground=land.ground(e[0],e[1])
 		if ground.distance_to(origin)>RANGE:continue
-		pending.append([ground.distance_to(origin),e,ground])
+		visible_hits.append(e)
+		if records.active(e):pending.append([ground.distance_to(origin),e,ground])
 	pending.sort_custom(func(a,b):return a[0]>b[0])
 	check_returns(land)
 
 func forget_retired():
 	pending=pending.filter(func(hit):return records.active(hit[1]))
 	hits=hits.filter(func(hit):return records.active(hit[1]))
-	visible_hits.clear()
-	if age<LIFE:
-		for hit in hits:visible_hits[Vector2(hit[1][0],hit[1][1])]=true
 	resolve(sweep_radius())
 
 func sweep_radius():
@@ -113,7 +112,6 @@ func check_returns(land):
 		var hit=pending.pop_back()
 		if land.clear_line(scan_eye,hit[2]+Vector3.UP*.07):
 			hits.append(hit)
-			visible_hits[Vector2(hit[1][0],hit[1][1])]=true
 		if Time.get_ticks_usec()>=deadline:break
 
 # Use the closest print as the lead. Do not average crossing trails.
@@ -198,6 +196,7 @@ func advance(game,live,dt):
 		mat.set_shader_parameter("reach",RANGE)
 		mat.set_shader_parameter("strength",intensity)
 	traces.set_shader_parameter("sweep",sweep)
+	if game.snow_tracks:game.snow_tracks.set_sweep(origin,radius,reveal)
 	if not game.overlay.opened and Input.is_mouse_button_pressed(2):dismiss()
 	var up=live and not dismissed and game.gear!=2 and (held or age<SWEEP+.75)
 	lift=move_toward(lift,1. if up else 0.,dt*4.8)

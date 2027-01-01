@@ -37,13 +37,15 @@ func _process(_dt):
 		if scanner.samples!=i:errors.append(["confidence",i])
 		if i==0 and scanner.direction!=null:errors.append("empty")
 		if i>0 and absf(angle_difference(PI,scanner.direction))>.05:errors.append("bearing")
-	# A death during the sweep removes queued and confirmed returns.
+	# The glow covers both crossing trails even when only one supplies guidance.
+	if scanner.visible_hits.size()!=6 or not scanner.visible_hits.has(marks[5]):errors.append("visual coverage")
+	# A death during the sweep removes guidance but leaves physical marks.
 	scanner.age=1.
 	tracking.candidate=marks[0]
 	tracking.track(pos)
 	scanner.pending.append([3.,marks[0],Vector3.ZERO])
 	trails.retire(0)
-	if scanner.samples or scanner.direction!=null or scanner.hits or scanner.pending or scanner.visible_hits:
+	if scanner.samples or scanner.direction!=null or scanner.hits or scanner.pending or scanner.visible_hits.size()!=6:
 		errors.append("retired scan")
 	if tracking.bearing!=null or trails.active(tracking.starts[survey.points[0]]):errors.append("retired survey")
 	tracking.track(pos)
@@ -62,7 +64,11 @@ func _process(_dt):
 	tracking.track(pos)
 	var replacement=marks[1].duplicate()
 	replacement[7]=pack.size()
+	replacement[0]=6.
+	tracking.candidate=replacement
+	tracking.track(pos)
 	scanner.collect(TestLand.new(),marks+[replacement],UP,25.)
+	if scanner.visible_hits.size()!=7 or not scanner.visible_hits.has(replacement):errors.append("highlight all while tracking")
 	while not scanner.pending.is_empty():scanner.check_returns(TestLand.new())
 	if scanner.hits.size()!=1 or scanner.hits[0][1]!=replacement:errors.append("old prints revived")
 	var distant=[-120.,0.,.85,.43,0.,0.,10.,1]

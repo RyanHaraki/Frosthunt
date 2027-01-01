@@ -1,5 +1,5 @@
 extends MultiMeshInstance3D
-# Transient local impressions. Only raptor evidence enters the tracking scanner.
+# Wildlife prints light up with the sweep but never steer the raptor bearing.
 const LIMIT=192
 var cursor=0
 var clock=0.
@@ -17,6 +17,11 @@ func _ready():
 	multimesh.instance_count=LIMIT
 	multimesh.visible_instance_count=0
 	cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func set_sweep(origin:Vector3,radius:float,reveal:float):
+	var mat=multimesh.mesh.material
+	mat.set_shader_parameter("sweep",Vector4(origin.x,origin.z,radius,reveal))
+	mat.set_shader_parameter("sweep_height",origin.y)
 
 func advance(fauna,viewer,dt):
 	clock+=dt
