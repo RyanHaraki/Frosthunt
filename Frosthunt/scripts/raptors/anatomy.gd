@@ -54,7 +54,46 @@ func organ_crossing(part,pose,p,ray):
 	var det=b*b-a*(delta.length_squared()-1.)
 	if det<=0:return Vector2(INF,INF)
 	return Vector2((-b-sqrt(det))/a,(-b+sqrt(det))/a)
+# Closest point on a posed organ ellipsoid. Solve for the normal through
+# the heat source, so a long narrow organ does not get a spherical hitbox.
+func organ_distance(part,pose,source):
+	var delta=pose[part[1]].affine_inverse()*source-part[2]
+	var radii=part[3]
+	if (delta/radii).length_squared()<=1.:return 0.
+	var squared=radii*radii
+	var lo=0.
+	var hi=delta.length()*radii[radii.max_axis_index()]
+	for i in 14:
+		var mid=(lo+hi)*.5
+		if (delta*radii/(squared+Vector3.ONE*mid)).length_squared()>1.:lo=mid
+		else:hi=mid
+	return delta.distance_to(delta*squared/(squared+Vector3.ONE*hi))
+
+func burn(t,metres,owner,profile):
+	var source=t.p+t.ray*t.start
+	var radius=profile.burn_radius
+	var region=t.spans[0][2]
+	var regions=["Torso" if region=="Core" else region]
+	var names=[]
+	var power=sqrt(profile.wound_power())
+	var damage=power*(15. if region=="Tail" else 28.)
+	for part in t.get("organs",ORGANS):
+		var distance=organ_distance(part,t.pose,source)
+		if distance>=radius:continue
+		var heat=1.-smoothstep(0.,radius,distance)
+		if heat*power*part[5]<.5:continue
+		names.append(part[0])
+		var label="Torso" if part[1]=="Core" else part[1]
+		if label not in regions:regions.append(label)
+		damage+=part[5]*heat*power
+	# The bolt deposits its energy at the skin. There is no projectile
+	# channel, retained round, exit or ongoing blood loss.
+	return {transfer=1.,pose=t.pose,entry=source,burn_radius=radius,normal=-t.ray.normalized(),
+		parts=regions,organs=names,damage=clampi(roundi(damage),1,100),bleed=0.,lost=0.,
+		age=0.,distance=metres,owner=owner}
+
 func wound(t,metres,owner,profile):
+	if profile.energy_bolt:return burn(t,metres,owner,profile)
 	var power=profile.wound_power()
 	var penetration=profile.penetration
 	var budget=maxf(.005,penetration*sqrt(power)*lerp(.82,.38,smoothstep(9.,78.,metres)))

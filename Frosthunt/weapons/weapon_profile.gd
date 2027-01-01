@@ -117,6 +117,8 @@ func fresh_ammo()->int:
 @export_group("Impact and effects")
 @export_range(.1,3.,.05) var impact_gain=1.
 @export var energy_bolt=false
+## Radius of thermal damage around first contact, in metres.
+@export_range(.01,1.,.01) var burn_radius=.16
 @export var gravity_scale=1.
 @export var bleed_scale=1.
 ## Tissue damage can be tuned independently of depth and organ bonuses.

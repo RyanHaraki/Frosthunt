@@ -54,6 +54,10 @@ Keep all node names and origins when you change the meshes. Godot animates them 
 - Use Barrels, HullL and HullR for the shotgun. Test firing one barrel before reloading.
 - Adjust the wrist offsets in fit_sleeves if the glove geometry changes. Check the sleeve ends at full recoil and during weapon changes.
 
+## Plasma burns
+
+Energy bolts deposit heat at first contact on the struck target. Set Burn Radius in metres on each profile. Standard shots use 16 cm. Charged shots use 29 cm. Organ damage falls off with the distance to the closest point on each organ. Burns cause no bleeding. The inspector shows the heat distribution on tissue and a scorch on the skin.
+
 ## Plasma kills
 
 The host records the shot that reduces health to zero. A lethal plasma hit replaces the physical body with a brief green silhouette and particles. Charged shots emit more sparks. A later kill with a conventional weapon still creates a ragdoll.

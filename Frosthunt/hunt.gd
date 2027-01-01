@@ -745,6 +745,7 @@ func blood_loss(d,dt):
 	var killer=0
 	for w in d.wounds:
 		w.age+=dt
+		if w.has("burn_radius"):continue
 		var rate=w.bleed
 		if w.organs.is_empty():rate*=1.-smoothstep(3.,14.,w.age)
 		var lost=minf(d.hp,rate*dt)
@@ -759,7 +760,6 @@ func blood_loss(d,dt):
 		weighted_side+=w.entry.x*lost*external
 		w.lost+=lost
 		d.hp-=lost
-		if lost>0. and d.hp<=0 and w.get("plasma",0):d.vapor=w.plasma
 		if rate>worst:
 			worst=rate
 			killer=w.owner
@@ -1982,9 +1982,7 @@ func plasma_level(b):
 	return (2 if b.charged else 1) if b.profile.energy_bolt else 0
 
 func apply_injury(hit,w,plasma=0):
-	if plasma:
-		w.plasma=plasma
-		if hit.hp>0 and hit.hp<=w.damage:hit.vapor=plasma
+	if plasma and hit.hp>0 and hit.hp<=w.damage:hit.vapor=plasma
 	hit.wounds.append(w)
 	hit.hp-=w.damage
 	if "Spine" in w.organs:hit.mobility=minf(hit.mobility,.49)
@@ -2160,14 +2158,15 @@ func ballistics(dt):
 		if hit.has("vapor"):
 			die(hit,id,"Disintegration")
 			continue
-		var entry=models[index].global_transform*w.entry
-		var severity=clampf(sqrt(w.bleed)*.20+w.damage*.004,0.,1.)
-		var incoming=impulses[index].normalized()
-		trails.put(entry,atan2(incoming.x,incoming.z),lerpf(.88,1.48,severity),2.,trails.rng.randf(),elapsed)
-		hunt_event(blood_spray,entry,incoming,severity)
-		if hit.hp>0:
-			hit.last_drop=hit.p
-			hit.drop_gap=trails.rng.randf_range(2.1,3.6)
+		if not w.has("burn_radius"):
+			var entry=models[index].global_transform*w.entry
+			var severity=clampf(sqrt(w.bleed)*.20+w.damage*.004,0.,1.)
+			var incoming=impulses[index].normalized()
+			trails.put(entry,atan2(incoming.x,incoming.z),lerpf(.88,1.48,severity),2.,trails.rng.randf(),elapsed)
+			hunt_event(blood_spray,entry,incoming,severity)
+			if hit.hp>0:
+				hit.last_drop=hit.p
+				hit.drop_gap=trails.rng.randf_range(2.1,3.6)
 		if hit.hp<=0:die(hit,id,"Brain injury" if "Brain" in w.organs else "Impact trauma")
 		elif players.has(id):
 			hunt_event(recoil_pose,index,impulses[index])

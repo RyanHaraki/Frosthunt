@@ -51,7 +51,10 @@ func open(body):
 	outfit=body.get("outfit",-1)
 	wounds=body.wounds
 	angle=.49 if wounds[-1].entry.x>=0 else PI-.49
-	if outfit>=0:
+	if wounds[-1].has("burn_radius"):
+		var facing=wounds[-1].normal
+		angle=atan2(facing.z,facing.x)+.32
+	elif outfit>=0:
 		# Look toward the entry, slightly off axis to separate the endpoints.
 		var incoming=wounds[-1].entry-wounds[-1].stop
 		angle=atan2(incoming.z,incoming.x)+.63
@@ -109,6 +112,7 @@ func rebuild():
 	endpoints.clear()
 	var w=wounds[selected]
 	var specimen=specimen_for(w)
+	var heated=[]
 	if ghost:
 		var skin=StandardMaterial3D.new()
 		skin.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -132,8 +136,23 @@ func rebuild():
 			m.albedo_color.a=.73 if part[0] in w.organs else .27
 			m.render_priority=2
 			if part[0] in w.organs:
+				if w.has("burn_radius"):
+					heated.append(organ)
+					continue
 				m.emission_enabled=true
 				m.emission=Color(part[4])*.48
+	if w.has("burn_radius"):
+		var burn=ShaderMaterial.new()
+		burn.shader=preload("res://scripts/ui/burn.gdshader")
+		burn.set_shader_parameter("contact",w.entry)
+		burn.set_shader_parameter("radius",w.burn_radius)
+		burn.set_shader_parameter("xray",ghost)
+		burn.render_priority=3
+		heated.append_array(specimen.find_children("*","MeshInstance3D",true,false))
+		for mesh in heated:mesh.material_overlay=burn
+		orbit()
+		queue_redraw()
+		return
 	if ghost and w.pellet:
 		for other in wounds:
 			if other.group!=w.group or other.pellet==w.pellet:continue
@@ -161,12 +180,13 @@ func rebuild():
 	queue_redraw()
 func orbit():
 	var w=wounds[selected]
-	pivot=(w.entry+w.stop)*.5 if focus else Vector3(0,1.28,.42)
+	pivot=Vector3(0,1.28,.42)
+	if focus:pivot=w.entry if w.has("burn_radius") else (w.entry+w.stop)*.5
 	if outfit>=0 and not focus:
 		pivot=Vector3(0,w.pose.Skull.origin.y*.5+.08,0)
 	lens.position=pivot+Vector3(cos(angle)*cos(elevation),sin(elevation),sin(angle)*cos(elevation))*distance
 	lens.look_at(pivot)
-	if outfit>=0 and not ghost:
+	if not endpoints.is_empty() and not ghost:
 		# Never project a buried round or a rear exit onto the front of the coat.
 		var incoming=lens.basis.z.dot(w.stop-w.entry)<=0.
 		endpoints[0].visible=incoming
@@ -219,11 +239,19 @@ func _draw():
 	txt(929,48,"IMPACT    %02d   /   %02d" % [selected+1,wounds.size()],22,GOLD)
 	var shooter="You" if w.owner==multiplayer.get_unique_id() else ("Host" if w.owner==1 else "Hunter "+str(w.owner).right(4))
 	txt(930,75,shooter+"   /   "+w.weapon+("   /   Pellet "+str(w.pellet) if w.pellet else ""),14,MUTE)
-	for i in 2:
-		draw_circle(Vector2(534+153*i,56),6,Color("6ff5d8") if i==0 else Color("ff9e51"))
-	txt(549,62,"Entry")
-	txt(702,62,"Exit" if w.exit else "Stopped")
-	var rows=[["TARGET STATUS" if game.practice else "CAUSE OF DEATH",fatal],["IMPACT   /   %.1f m" % w.distance,", ".join(w.parts).replace("ArmR","Right arm").replace("ArmL","Left arm").replace("ThighL","Left thigh").replace("ThighR","Right thigh").replace("ShinL","Left shin").replace("ShinR","Right shin").replace("FootR","Right foot").replace("FootL","Left foot")],["ORGANS",", ".join(w.organs) if w.organs else "No organ hit"],["TISSUE TRAVERSED","%.1f cm   /   %s" % [100*w.depth,"Exit" if w.exit else "Retained"]],["IMPACT DAMAGE","%d HP" % w.damage],["BLOOD LOSS   /   INITIAL RATE","%.1f HP   /   %.1f HP per sec" % [w.lost,w.bleed]]]
+	if w.has("burn_radius"):
+		draw_circle(Vector2(534,56),6,Color("ff8938"))
+		txt(549,62,"Thermal burn")
+	else:
+		for i in 2:
+			draw_circle(Vector2(534+153*i,56),6,Color("6ff5d8") if i==0 else Color("ff9e51"))
+		txt(549,62,"Entry")
+		txt(702,62,"Exit" if w.exit else "Stopped")
+	var rows=[["TARGET STATUS" if game.practice else "CAUSE OF DEATH",fatal],["IMPACT   /   %.1f m" % w.distance,", ".join(w.parts).replace("ArmR","Right arm").replace("ArmL","Left arm").replace("ThighL","Left thigh").replace("ThighR","Right thigh").replace("ShinL","Left shin").replace("ShinR","Right shin").replace("FootR","Right foot").replace("FootL","Left foot")],["ORGANS",", ".join(w.organs) if w.organs else "No organ hit"]]
+	if w.has("burn_radius"):
+		rows.append_array([["BURN RADIUS","%.0f cm"%(100*w.burn_radius)],["THERMAL DAMAGE","%d HP"%w.damage]])
+	else:
+		rows.append_array([["TISSUE TRAVERSED","%.1f cm   /   %s" % [100*w.depth,"Exit" if w.exit else "Retained"]],["IMPACT DAMAGE","%d HP" % w.damage],["BLOOD LOSS   /   INITIAL RATE","%.1f HP   /   %.1f HP per sec" % [w.lost,w.bleed]]])
 	for i in rows.size():
 		var y=138+i*85
 		txt(931,y,rows[i][0],14,MUTE)

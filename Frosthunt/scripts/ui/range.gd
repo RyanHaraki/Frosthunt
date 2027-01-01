@@ -189,6 +189,7 @@ func resolved(id,wound=null):
 	if group.strikes==0:hits+=1
 	group.strikes+=1
 	group.damage+=wound.damage
+	if wound.has("burn_radius"):group.burn_radius=wound.burn_radius
 	for organ in wound.organs:
 		if not group.organs.has(organ):group.organs.append(organ)
 	for part in wound.parts:
@@ -221,7 +222,8 @@ func _draw():
 		text_at(1149,124,result,15,GOLD)
 		var regions=", ".join(g.organs if g.organs else g.parts)
 		text_at(x,147,regions if regions else "—",13,MUTE)
-		text_at(x,170,"Blood loss   %.1f HP"%loss,13)
+		if g.has("burn_radius"):text_at(x,170,"Burn radius   %.0f cm"%(100*g.burn_radius),13)
+		else:text_at(x,170,"Blood loss   %.1f HP"%loss,13)
 		if g.count>1:text_at(1137,170,"%d/%d pellets"%[g.strikes,g.count],13,GOLD)
 	else:
 		text_at(x,128,"Ready",16)

@@ -4,6 +4,29 @@ func _process(_dt):
 	range_checked=true
 	var errors=[]
 	var u=players[1]
+	# Neither organ crosses the projectile axis. The near one should still
+	# take heat, while the far one is only in range of a charged shot.
+	var bolt=weapons[5]
+	var path={pose={Core=Transform3D.IDENTITY},p=Vector3.BACK,ray=Vector3.FORWARD,start=1.,
+		spans=[[1.,1.4,"Core"]],organs=[]}
+	for offset in [.08,.21]:
+		path.organs.append([str(offset),"Core",Vector3(offset,0.,-.04),Vector3.ONE*.03,"",14,4.5])
+	var burn=anatomy.wound(path,5.,1,bolt)
+	var surge=anatomy.wound(path,5.,1,bolt.charge_profile)
+	if burn.organs.size()!=1 or surge.organs.size()!=2 or surge.damage<=burn.damage:
+		errors.append("thermal spread")
+	if burn.has("stop") or burn.has("exit") or burn.bleed!=0.:errors.append("ballistic burn")
+	var dummy={wounds=[],hp=100.,mobility=1.}
+	apply_injury(dummy,burn,1)
+	var after=dummy.hp
+	blood_loss(dummy,5.)
+	if dummy.hp!=after or dummy.bleeding or dummy.has("vapor"):errors.append("nonfatal burn")
+	path.organs[0][2].x=.14
+	if anatomy.wound(path,5.,1,bolt).damage>=burn.damage:errors.append("thermal falloff")
+	var slug=anatomy.wound(path,5.,1,weapons[0])
+	dummy.hp=1.
+	apply_injury(dummy,slug)
+	if dummy.has("vapor") or not slug.has("stop"):errors.append("bullet after plasma")
 	var jump_key=InputEventKey.new()
 	jump_key.pressed=true
 	jump_key.keycode=KEY_SPACE
@@ -156,6 +179,22 @@ func _process(_dt):
 		elif push.dot(Vector3.FORWARD)<=4. or push.length()<=pistol_kick:
 			errors.append(["shotgun knockback",push,pistol_kick])
 	practice.spawn()
+	for slot in [5,3]:
+		draw_gear(1,slot)
+		u.cd=0.
+		u.ammo=weapons[slot].fresh_ammo()
+		if slot==3:practice.hunter.hp=1.
+		fire(1,(practice.hunter.p+UP*1.3-u.p-UP*1.67).normalized(),false)
+		for frame in 15:server(1./60.)
+		if slot==5 and (practice.hunter.hp<=0 or practice.hunter.hp>=100):errors.append("nonlethal plasma hit")
+	if not practice.actor.rag or practice.hunter.wounds.size()!=2:errors.append("mixed ragdoll")
+	practice.handle(jump_key)
+	exam.select(-1)
+	if exam.endpoints or not exam.wounds[exam.selected].has("burn_radius"):errors.append("mixed burn report")
+	exam.select(1)
+	if exam.endpoints.size()!=2:errors.append("mixed bullet report")
+	close_exam()
+	practice.spawn()
 	draw_gear(1,5)
 	u.ammo=100
 	u.cd=0.
@@ -167,6 +206,12 @@ func _process(_dt):
 	for frame in 20:server(1./60.)
 	if practice.hunter.get("vapor")!=2 or practice.actor.visible or practice.actor.rag:
 		errors.append("charged hunter disintegration")
+	jump_key.keycode=KEY_E
+	practice.handle(jump_key)
+	if not exam.visible or not exam.endpoints.is_empty():errors.append("burn inspection")
+	exam.toggle_skin()
+	exam.toggle_focus()
+	close_exam()
 	jump_key.keycode=KEY_G
 	practice.handle(jump_key)
 	if not practice.actor.visible:errors.append("hunter still hidden")
