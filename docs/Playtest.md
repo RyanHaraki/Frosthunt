@@ -100,10 +100,10 @@ Press a number key to draw a weapon. Press the same key again to stow it. Switch
 | Key | Weapon | Capacity | Time to aim | Action |
 |---|---|---|---|---|
 | 1 | Rifle | 5 | 0.28 s | Bolt action with iron sights. Reload individual rounds. |
-| 2 | Barrett .50 | 5 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
-| 3 | Double 12G | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
+| 2 | Sniper | 5 | 0.47 s | Semi-automatic. Hold right mouse for the 5× scope. |
+| 3 | DB Shotgun | 2 | 0.22 s | Break action. Fire one barrel per click. Each shell contains nine pellets. |
 | 4 | Pistol | 10 | 0.13 s | One shot per click. Quick draw. A well-placed broadside shot can reach the near lung. Maximum tissue depth is 12 cm. |
-| 5 | Thompson | 30 | 0.28 s | One three-round burst per click. Later rounds climb. A short magazine fires only the remaining rounds. |
+| 5 | Tommy Gun | 30 | 0.28 s | One three-round burst per click. Later rounds climb. A short magazine fires only the remaining rounds. |
 | 6 | Plasma | 100 energy | 0.19 s | Tap for a 5-unit bolt. Hold for 1.4 seconds and release for a 25-unit surge. |
 
 The plasma pistol points straight ahead at rest. Hold the trigger to build charge inside the coil. Aim through the coil to move the glow to its rim. A full surge makes a larger flash. Other hunters can see the charge and flash.
@@ -260,7 +260,7 @@ Each raptor hears the shot separately. An animal that cannot identify the shoote
 
 Watch the feet. A raptor can leap early, make a low intercept or slow down before a rush. Change direction as it commits. It cannot steer during the leap.
 
-The pistol and Thompson both penetrate up to 12 cm of tissue. Their rounds stop at the skull and can wound one organ each. Blood loss stops at 28 HP per pistol hit or 14 HP per Thompson hit. Each round in a burst can cause a separate wound.
+The pistol and Tommy Gun both penetrate up to 12 cm of tissue. Their rounds stop at the skull and can wound one organ each. Blood loss stops at 28 HP per pistol hit or 14 HP per Tommy Gun hit. Each round in a burst can cause a separate wound.
 
 Each raptor starts with 100 HP. Each kill gives you one point. A brain hit kills immediately. A hit elsewhere on the head can leave the animal able to attack. A heart wound causes rapid blood loss. A wounded raptor can still bite before it dies. Lung, spine and leg wounds can slow it down.
 

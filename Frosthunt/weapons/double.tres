@@ -11,7 +11,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Double 12G"
+title = "DB Shotgun"
 view_model = ExtResource("2")
 world_model = ExtResource("3")
 model_scale = 0.85

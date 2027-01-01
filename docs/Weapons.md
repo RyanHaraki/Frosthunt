@@ -39,7 +39,7 @@ The game uses 350 kg for the full ragdoll. This is a tuning choice. A hit away f
 
 Run `python3 art/blender/finish46.py` with Pillow and NumPy to build the 512 × 512 atlas. Run `blender -b --python-exit-code 1 --python art/blender/field_models.py` with Blender 5.3. The generator uses the pivots and arm rigs from Models-17. It exports twelve GLBs for six weapons. Import the project in Godot after both steps.
 
-Keep the Field46 material on the weapon surfaces. The atlas supplies grooves, worn edges, wood grain and sight markings. The unshaded finish.gdshader uses local normals for fixed shading. Keep the silhouettes and moving parts in the mesh. The rifle uses 808 triangles, the Barrett uses 748 and the shotgun uses 692. The pistol uses 500 triangles, the Thompson uses 676 and the plasma pistol uses 852. Arc53 applies the plasma finish. Counts exclude arms and the loose rifle cartridge.
+Keep the Field46 material on the weapon surfaces. The atlas supplies grooves, worn edges, wood grain and sight markings. The unshaded finish.gdshader uses local normals for fixed shading. Keep the silhouettes and moving parts in the mesh. The rifle uses 808 triangles, the Sniper uses 748 and the shotgun uses 692. The pistol uses 500 triangles, the Tommy Gun uses 676 and the plasma pistol uses 852. Arc53 applies the plasma finish. Counts exclude arms and the loose rifle cartridge.
 
 ## Animation
 
@@ -48,6 +48,6 @@ Keep all node names and origins when you change the meshes. Godot animates them 
 - Use Grip for the right hand and Hand for the support hand.
 - Keep LeftArm and RightArm separate. Their local positive Z axes in Godot point from the wrist to the elbow.
 - Use Round and Bolt for the rifle. Set Reload First to include the initial bolt movement. Set Reload Next for each additional cartridge.
-- Use Magazine and Bolt for the Barrett. Test both an empty and a partial reload.
+- Use Magazine and Bolt for the Sniper. Test both an empty and a partial reload.
 - Use Barrels, HullL and HullR for the shotgun. Test firing one barrel before reloading.
 - Adjust the wrist offsets in fit_sleeves if the glove geometry changes. Check the sleeve ends at full recoil and during weapon changes.

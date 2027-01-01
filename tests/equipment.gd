@@ -35,7 +35,7 @@ func _process(_dt):
 	hunt_input(mouse)
 	if not consumed_click or slot!=4 or gear!=1 or not projectiles.is_empty():errors.append("equip")
 	raised=1.
-	u.cd=0. # Start with the Thompson fully drawn.
+	u.cd=0. # Start with the Tommy Gun fully drawn.
 	mouse.pressed=false
 	_input(mouse)
 	mouse.pressed=true

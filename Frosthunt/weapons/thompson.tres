@@ -8,7 +8,7 @@
 
 [resource]
 script = ExtResource("1")
-title = "Thompson"
+title = "Tommy Gun"
 view_model = ExtResource("2")
 world_model = ExtResource("3")
 model_scale = 0.79
