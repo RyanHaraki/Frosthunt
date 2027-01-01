@@ -178,6 +178,18 @@ func disintegrate(model:Node3D,charged:bool):
 	var bounds=AABB(faces[0],Vector3.ZERO)
 	for point in faces:bounds=bounds.expand(point)
 	var center=bounds.get_center()
+	# Keep the sound independent of the shell so the charged tail can finish.
+	var sound=AudioStreamPlayer3D.new()
+	sound.stream=preload("res://audio/weapons/disintegrate.wav")
+	sound.unit_size=9.
+	sound.max_distance=90.
+	sound.volume_db=-5. if charged else -7.
+	sound.pitch_scale=.86 if charged else 1.
+	sound.set_meta("plasma_remains",true)
+	add_child(sound)
+	sound.global_position=center
+	sound.finished.connect(sound.queue_free)
+	sound.play()
 	faces=Transform3D(Basis.IDENTITY,-center)*faces
 	var size=clampf(bounds.get_longest_axis_size()*.5,.18,1.35)
 	var shell=MeshInstance3D.new()
