@@ -138,7 +138,7 @@ void fragment(){
   sheet=sheet*.66+floor(detail*8.)*.018;
   float dust=smoothstep(.56,.72,k.r+.16*(n.g-.51));
   sheet=mix(sheet,drift,dust);
-  EMISSION=glaze*(1.-dust)*(.07+.26*sheen)*alpine_view(reflection);
+  EMISSION=glaze*(1.-dust)*(.07+.26*sheen)*alpine_view(reflection).rgb;
   // Project the glacier onto the floor in XZ. Cliff UVs collapse at constant height.
   vec2 cave=p+vec2(550.,280.);
   float gallery=max(abs(cave.y)-26.,abs(cave.x)-10.);

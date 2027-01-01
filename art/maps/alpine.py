@@ -23,12 +23,15 @@ image=blend(np.array([117,144,192]),[253,190,163],h*2.25+.08*cloud)
 image=blend(image,[245,204,195],(cloud-.15)*.24*np.sin(h*5.))
 # Walk from the back ridge to the near foothills. The angular coordinate
 # wraps before interpolation so both sides of the panorama share slopes.
+# Alpha is the fraction of open sky, independent of the snow colour.
+skyline=np.full(W,H)
 def ridge(line,relief,dark,snow,haze):
     t=np.arange(160)[:,None]/160
     heights=np.zeros((len(t),W))
     for scale,weight in [(8,.37),(23,.31),(43,.21),(97,.09),(168,.033)]:
         heights+=weight*field(x+.026*t+.002*np.sin(t*16+x*132*np.pi),t*.24+.007*np.sin(122*np.pi*x),scale,scale//3+2)
     peaks=line+relief*(heights*1.27-2.85*(t-.3)**2)
+    np.minimum(skyline,H*.75-peaks.max(axis=0),out=skyline,casting="unsafe")
     across=(np.roll(peaks,1,1)-np.roll(peaks,-1,1))*.5
     slope=-np.gradient(peaks,axis=0)*1.6
     lit=(.65*across+.76)/(1+across**2+slope**2)**.5
@@ -53,4 +56,5 @@ ridge(115,88,[65,82,119],[231,199,185],[139,151,180])
 ridge(69,49,[64,80,106],[152,157,178],[140,150,178])
 image=blend(image,[141,151,176],(h-.56)*6)
 image=gaussian_filter(image,(.72,.72,0),mode='wrap')
-Image.fromarray(image.astype('uint8')).save(Path(__file__).resolve().parents[2]/'Frosthunt/textures/maps/frontier/alpine.png')
+sky=gaussian_filter((y<skyline).astype(float),(.72,.72),mode=('nearest','wrap'))
+Image.fromarray(np.dstack((image,255*sky)).astype('uint8')).save(Path(__file__).resolve().parents[2]/'Frosthunt/textures/maps/frontier/alpine.png')

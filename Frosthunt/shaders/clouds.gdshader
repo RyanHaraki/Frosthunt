@@ -38,5 +38,8 @@ void sky(){
  }
  float g=max(a,0.);
  COLOR=base*tint+vec3(1.,.74,.39)*(.31*pow(g,12.)+.44*pow(g,160.)+1.2*smoothstep(.9994,.99975,g));
- if(winter) COLOR=mix(winter_horizon(e,conditions),COLOR,smoothstep(.35,.64,h));
+ if(winter){
+  vec4 panorama=alpine_view(e);
+  COLOR=mix(winter_horizon(e,conditions,panorama),COLOR,panorama.a*smoothstep(.35,.64,h));
+ }
 }
