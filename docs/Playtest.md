@@ -190,7 +190,7 @@ Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all dire
 
 Hold **T** to study the last scan. The top of the dial points forward. The amber fan shows the estimated direction of travel. Each bar represents one matching footprint, up to three. One print gives a wide estimate. Two or three matching prints narrow it. The scanner starts with the closest print. At a crossing, check the age and size of the prints before you follow them.
 
-Open the map during or after a sweep. Each amber dot marks where the wave detected a living raptor or other animal. Solid obstacles block detection. Dots stay fixed until the next scan is ready or the animal dies. Only the hunter who scans sees these dots.
+Look for amber dots on the handheld LiDAR dial. Each dot marks where the sweep detected a living raptor or other animal. Solid obstacles block detection. The dial rotates as you turn. Each dot shows the last detected position until the next scan is ready or the animal dies. These dots appear only on your scanner.
 
 Only live raptor tracks give a bearing. Wildlife tracks in snow also light up. Prints from dead raptors stay on the ground without a highlight. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
 

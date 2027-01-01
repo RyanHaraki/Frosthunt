@@ -7,6 +7,18 @@ func _process(_dt):
 	if checked or not playing:return
 	checked=true
 	var errors=[]
+	var dial=preload("res://scripts/ui/lidar_screen.gd")
+	var viewer=Vector3(42.,25.,-130.)
+	var contact=viewer+Vector3(0.,16.,-60.)
+	if not dial.contact_offset(contact,viewer,0.,120.).is_equal_approx(Vector2(0.,-40.)):
+		errors.append("contact horizontal range")
+	# Facing west puts a northern contact on the right.
+	if not dial.contact_offset(contact,viewer,PI/2.,120.).is_equal_approx(Vector2(40.,0.)):
+		errors.append("contact rotation")
+	if not dial.contact_offset(contact,viewer+Vector3.FORWARD*30.,0.,120.).is_equal_approx(Vector2(0.,-20.)):
+		errors.append("contact after moving")
+	if not dial.contact_offset(viewer+Vector3(90.,0.,120.),viewer,0.,120.).is_equal_approx(Vector2(48.,64.)):
+		errors.append("contact clamped to dial rim")
 	var previous=null
 	for cycle in 8:
 		var heard=[]

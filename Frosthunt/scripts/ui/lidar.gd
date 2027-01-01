@@ -216,6 +216,7 @@ func advance(game,live,dt):
 	display_clock-=dt
 	if display_clock<=0.:
 		display_clock=.04
+		screen.viewer=game.pos
 		screen.yaw=game.yaw
 		screen.radius=radius
 		screen.queue_redraw()
