@@ -3231,7 +3231,7 @@ func _physics_process(dt):
 	# The map owns the cursor and weapon controls, but leaves movement active.
 	var can_move=u.hp>0 and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
 	var live=can_move and not overlay.opened
-	scanner.advance(self,live,dt)
+	scanner.advance(self,can_move,dt)
 	update_charge_ui(u,live,dt)
 	tracking.update(self,live,dt)
 	var manual_crouch=crouched and u.hp>0

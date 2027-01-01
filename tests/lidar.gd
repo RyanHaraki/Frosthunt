@@ -81,6 +81,16 @@ func _process(_dt):
 	scanner.dismissed=false
 	scanner.advance(self,true,.1)
 	if not scanner.cloud.visible:errors.append("missing wave")
+	var start_radius=scanner.sweep_radius()
+	var cooldown=scanner.ready_at
+	scanner.held=true
+	toggle_map(true)
+	_physics_process(.016)
+	if scanner.visible or not scanner.held or not scanner.cloud.visible or scanner.sweep_radius()<=start_radius:
+		errors.append("map interrupted scan")
+	toggle_map(false)
+	scanner.advance(self,true,.016)
+	if not scanner.visible or scanner.ready_at!=cooldown:errors.append("map lost handheld or reset cooldown")
 	scanner.dismiss()
 	var before=scanner.cloud.material_override.get_shader_parameter("radius")
 	scanner.advance(self,true,.3)

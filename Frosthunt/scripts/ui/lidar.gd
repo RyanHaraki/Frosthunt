@@ -198,10 +198,10 @@ func advance(game,live,dt):
 		mat.set_shader_parameter("reach",RANGE)
 		mat.set_shader_parameter("strength",intensity)
 	traces.set_shader_parameter("sweep",sweep)
-	if Input.is_mouse_button_pressed(2):dismiss()
+	if not game.overlay.opened and Input.is_mouse_button_pressed(2):dismiss()
 	var up=live and not dismissed and game.gear!=2 and (held or age<SWEEP+.75)
 	lift=move_toward(lift,1. if up else 0.,dt*4.8)
-	visible=lift>0. and live and game.gear!=2
+	visible=lift>0. and live and not game.overlay.opened and game.gear!=2
 	if not visible or screen==null:return
 	var blend=smoothstep(0.,1.,lift)
 	var bob=game.moving*.007*sin(game.step)
