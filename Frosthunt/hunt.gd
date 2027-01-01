@@ -379,6 +379,7 @@ var death_menu=ColorRect.new()
 var again_button:TextureButton
 var death_title:Label
 var death_score:Label
+var inspect_button:Button
 var join_status:Label
 var connect_button:TextureButton
 
@@ -609,6 +610,12 @@ func lobby():
 		copy.hide()
 		copy.pressed.connect(copy_invite)
 		invite_buttons.append(copy)
+	inspect_button=invite_buttons.back().duplicate(0)
+	death_menu.add_child(inspect_button)
+	inspect_button.name="Inspect"
+	inspect_button.position.y=537
+	inspect_button.text="E    Inspect wounds"
+	inspect_button.pressed.connect(inspect_own_wounds)
 	add_child(rim)
 	rim.position=valley.ground(1.,11.)+UP*3.4
 	rim.light_color=Color("ffc989")
@@ -623,10 +630,23 @@ var remains=[]
 var fall_serial=0
 const TACTICS=preload("res://scripts/raptors/tactics.gd")
 var nearest
+# Snapshots replace the player dictionary. Keep final reports separately.
+var hunter_reports={}
+
+@rpc("authority","reliable")
+func hunter_report(id,report):
+	if not closing and not replay_offered:hunter_reports[id]=report
+
+func inspect_own_wounds():
+	var report=hunter_reports.get(multiplayer.get_unique_id())
+	if not report or not death_menu.visible or replay_offered:return
+	ui.move_child(exam,-1)
+	exam.open(report)
+
 var sounds=[preload("res://audio/movement/foot0.wav"),preload("res://audio/movement/foot1.wav"),preload("res://audio/movement/foot2.wav")]
 func close_exam():
 	exam.hide()
-	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if death_menu.visible else Input.MOUSE_MODE_CAPTURED
 func update_bodies(dt):
 	nearest=null
 	var near=3.5
@@ -644,6 +664,15 @@ func update_bodies(dt):
 		if body.rag.is_physics_processing():fold_jaw(r)
 		if dist<near:
 			nearest=body
+			near=dist
+	for id in hunter_reports:
+		if id==multiplayer.get_unique_id() or not players.has(id) or players[id].hp>0:continue
+		var actor=others.get(id)
+		if not actor or not actor.rag:continue
+		var hips=actor.sk.global_transform*actor.sk.get_bone_global_pose(actor.bones.Hips).origin
+		var dist=pos.distance_to(hips)
+		if dist<near:
+			nearest=hunter_reports[id]
 			near=dist
 func fold_jaw(r):
 	r.get_node("Cinder").sync()
@@ -700,7 +729,7 @@ func bleed(d,dt):
 func bleed_hunter(u,dt):
 	if u.hp<=0 or u.wounds.is_empty():return
 	blood_loss(u,dt)
-	if u.hp<=0:down_hunter(u,Vector3.BACK.rotated(UP,u.a))
+	if u.hp<=0:down_hunter(u,Vector3.BACK.rotated(UP,u.a),"Blood loss")
 
 func blood_loss(d,dt):
 	var worst=0.
@@ -1076,11 +1105,14 @@ func connected(id):
 		if players.has(id):return
 		var outfit=free_outfit()
 		if outfit<0:return
+		hunter_reports.erase(id)
 		players[id]={outfit=outfit,p=spawn_point(),a=0.,hp=100.,wounds=[],mobility=1.,drip=.16,since_drop=1.,last_drop=Vector3.INF,drop_gap=0.,score=0,gear=0,slot=0,reserve=stock(),ammo=weapons[0].fresh_ammo(),cd=0.,reload=0.,fall_yaw=0.,life=0,noise=0.,low=false,stamp=Time.get_ticks_msec()}
 		print("Hunter count ",players.size())
 		if id!=1:
 			initial_survey.rpc_id(id,valley.reserve,dens,survey.points,survey.prints,trails.owners)
 			send_history(id)
+			for peer in hunter_reports:
+				if players.has(peer):hunter_report.rpc_id(id,peer,hunter_reports[peer])
 			for body in remains:
 				var pose={}
 				for part in body.model.get_children():pose[str(part.name)]=part.transform
@@ -1136,6 +1168,8 @@ func hunt_again():
 func offer_replay():
 	if closing:return
 	replay_offered=true
+	inspect_button.hide()
+	if exam.visible:close_exam()
 	if replay_requested:
 		reload_hunt()
 		return
@@ -1296,11 +1330,12 @@ func _input(event):
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
 		consumed_click=false
 	var me=players.get(multiplayer.get_unique_id())
-	if me and me.hp<=0:
-		return
 	if exam.visible:
 		if event is InputEventKey and event.echo:return
 		exam.handle(event)
+		return
+	if me and me.hp<=0:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:inspect_own_wounds()
 		return
 	if debug_panel.handle(event):
 		if debug_panel.opened and caller_open:stow_caller()
@@ -1920,7 +1955,16 @@ func apply_injury(hit,w):
 	elif w.parts.any(func(region):return region.begins_with("Thigh") or region.begins_with("Shin")):
 		hit.mobility=minf(hit.mobility,.85)
 
-func down_hunter(u,incoming):
+func hit_hunter(u,b,trace,dist,dir):
+	var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
+	w.weapon=b.profile.title
+	w.group=b.volley
+	w.pellet=b.pellet+1 if b.profile.projectiles>1 else 0
+	apply_injury(u,w)
+	if u.hp<=0:down_hunter(u,dir,"Brain injury" if "Brain" in w.organs else "Impact trauma")
+	return w
+
+func down_hunter(u,incoming,cause="Raptor attack"):
 	u.hp=0
 	u.noise=0.
 	u.reload=0.
@@ -1928,6 +1972,16 @@ func down_hunter(u,incoming):
 	u.crunch=null
 	# Reuse the player snapshot's unused death field for the fall direction.
 	u.fall_yaw=atan2(incoming.x,incoming.z)
+	if practice:
+		practice.cause=cause
+		u.death_impulse=incoming*1.85
+		return
+	if u.wounds.is_empty():return
+	var id=players.find_key(u)
+	if id==null:return
+	var report={outfit=u.outfit,cause=cause,wounds=u.wounds}
+	hunter_report(id,report)
+	if not multiplayer.get_peers().is_empty():guest_event(hunter_report,id,report)
 
 func ballistics(dt):
 	var struck={}
@@ -1960,7 +2014,13 @@ func ballistics(dt):
 		var animal=wildlife.trace(b.p,dir,dist) if wildlife else null
 		if animal:dist=animal[1]
 		var victim=null
-		if friendly_fire:
+		if practice and practice.hunter and practice.hunter.hp>0:
+			var contact=hunter_trace(practice.hunter,b.p,dir,dist)
+			if contact:
+				victim=practice.hunter
+				dist=contact.start
+				trace=contact
+		elif friendly_fire:
 			for peer in players:
 				if peer==b.owner or players[peer].hp<=0:continue
 				var contact=hunter_trace(players[peer],b.p,dir,dist)
@@ -1983,12 +2043,10 @@ func ballistics(dt):
 			finish_projectile(i)
 		elif victim!=null:
 			passing_shot(b,endpoint)
-			var w=anatomy.wound(trace,b.limit-b.left+dist,b.owner,b.profile)
-			apply_injury(victim,w)
-			if victim.hp<=0:down_hunter(victim,dir)
+			var w=hit_hunter(victim,b,trace,dist,dir)
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
 			hunt_event(blood_spray,endpoint,dir,minf(1.,w.damage/100.))
-			finish_projectile(i)
+			finish_projectile(i,w)
 		elif animal:
 			var a=wildlife.animals[animal[0]]
 			var offset=endpoint-a.node.position
@@ -3191,7 +3249,7 @@ func server(dt):
 			# waits for venting and broadcasts the cue for every hunter.
 			fire(hunter_id,Vector3.FORWARD,true)
 	if practice:
-		if pack[0].hp>0.:bleed(pack[0],dt)
+		practice.advance(dt)
 		trails.pending.clear()
 		return
 	for d in pack:
@@ -3511,7 +3569,7 @@ func _physics_process(dt):
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
 	update_bodies(dt)
-	if u.hp<=0 and exam.visible:close_exam()
+	if u.hp<=0 and exam.visible and not death_menu.visible:close_exam()
 	if last_hp>u.hp:
 		# Let the flash fade between hits even while blood loss continues.
 		if u.hp<=0 or last_hp-u.hp>=4. or elapsed>=next_damage_flash:
@@ -3613,11 +3671,13 @@ func _physics_process(dt):
 			ui.move_child(death_menu,-1)
 			death_menu.show()
 			Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+		inspect_button.visible=hunter_reports.has(id)
+		inspect_button.position.y=537 if death_menu.get_node("Invite").visible else 477
 		again_button.visible=not replay_requested and (not multiplayer.is_server() or not survivors)
 		death_title.text="WAITING FOR HOST" if replay_requested else ("YOU'RE OUT" if survivors else "HUNT OVER")
 		death_score.text="KILLS    %d" % u.score
 	elif overlay.opened or debug_panel.opened:center.text=""
-	elif nearest and live:center.text="E    Examine Utahraptor"
+	elif nearest and live:center.text="E    Examine "+(HUNTER.NAMES[nearest.outfit] if nearest.has("outfit") else "Utahraptor")
 	elif tracking.reading!=null or tracking.candidate!=null:center.text=""
 	animate(dt)
 	valley.bend_grass(pack,pos)

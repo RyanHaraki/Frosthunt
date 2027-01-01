@@ -275,9 +275,13 @@ The game calculates the shot path through the moving mesh. Range, tissue depth a
 
 Raptors approach in a shallow arc. They can change course to avoid trees and rocks. Its partner can flank you. Sprint sideways when the raptor starts its final lunge. Keep a second shot ready.
 
+## Shooting range
+
+Press **H** to switch between the Scout and the Utahraptor. Use the left and right arrows to change distance. Use the up and down arrows to rotate the target. Press **E** after a hit to inspect it. Press **G** for a fresh target.
+
 ## Examine a kill
 
-Approach within 3.5 m of the body. Press E when the prompt appears. The hunt continues during inspection. Bodies stay for three minutes or longer if a hunter stays nearby.
+Approach within 3.5 m of the body. Press E when the prompt appears. The hunt continues during inspection. Raptor bodies stay for three minutes or longer if a hunter stays nearby.
 
 | Input | Action |
 |---|---|
@@ -288,7 +292,9 @@ Approach within 3.5 m of the body. Press E when the prompt appears. The hunt con
 | X | Switch between skin and internal anatomy |
 | E or Esc | Return to the hunt |
 
-Each impact restores the animal’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole animal.
+After friendly fire, approach the fallen hunter and press **E**. Select **Inspect wounds** on your own death screen to review shots that hit you. These options appear only for hunters with bullet or weapon impacts. The hunter view uses the recorded torso and head angles. Limb positions are approximate.
+
+Each impact restores the target’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole target.
 
 Guests start near a living teammate when safe ground is available. Hunters block each other. Move diagonally to slide past. The gun lowers near solid cover and other hunters.
 

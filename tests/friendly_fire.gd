@@ -51,6 +51,15 @@ func _process(_dt):
 	fire(1,Vector3.FORWARD,false)
 	ballistics(.016)
 	if behind.hp!=0 or behind.wounds.is_empty() or "Brain" not in behind.wounds[0].organs:errors.append("brain")
+	if not hunter_reports.has(2) or hunter_reports[2].cause!="Blood loss":errors.append("bleed report")
+	if not hunter_reports.has(3) or hunter_reports[3].cause!="Brain injury":errors.append("brain report")
+	else:
+		var report=bytes_to_var(var_to_bytes(hunter_reports[3]))
+		exam.open(report)
+		if not exam.visible or exam.outfit!=2 or exam.wounds[0].weapon!=weapons[0].title:errors.append("hunter inspection")
+		exam.toggle_skin()
+		exam.toggle_focus()
+		close_exam()
 	if shooter.score!=0:errors.append("friendly kill score")
 	var crouching=shooter.duplicate(true)
 	crouching.low=true

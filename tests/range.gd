@@ -102,5 +102,39 @@ func _process(_dt):
 	if projectiles.is_empty():errors.append("missing bolt")
 	practice.spawn()
 	if not projectiles.is_empty() or not remains.is_empty() or practice.shots or pack[0].hp!=100 or not plasma_fx.bolts.is_empty():errors.append("reset")
+	jump_key.keycode=KEY_H
+	practice.handle(jump_key)
+	if players.size()!=1 or not practice.hunter or models[0].visible or pack[0].hp>0:errors.append("hunter switch")
+	draw_gear(1,0)
+	for i in practice.DISTANCES.size():
+		practice.lane=i
+		practice.spawn()
+		var point=practice.hunter.p+Vector3(.035,1.3,0.)
+		var metres=practice.DISTANCES[i]
+		point.y+=4.905*weapon.gravity_scale*metres*(metres-weapon.zero_distance)/pow(weapon.projectile_speed,2)
+		u.cd=0.
+		u.ammo=5
+		fire(1,(point-u.p-UP*1.67).normalized(),false)
+		for frame in 40:server(1./60.)
+		if practice.hits!=1 or not practice.hunter.wounds or not "Heart" in practice.hunter.wounds[0].organs:
+			errors.append("hunter shot at %d m"%metres)
+	jump_key.keycode=KEY_E
+	practice.handle(jump_key)
+	if not exam.visible or exam.outfit!=practice.hunter.outfit:errors.append("hunter exam")
+	close_exam()
+	for frame in 300:server(1./60.)
+	if practice.hunter.hp!=0 or not practice.actor.rag or practice.cause!="Blood loss" or u.score!=0:errors.append("hunter death")
+	practice.handle(jump_key)
+	if not exam.visible or exam.fatal!="Blood loss":errors.append("hunter death exam")
+	close_exam()
+	jump_key.keycode=KEY_G
+	practice.handle(jump_key)
+	if practice.hunter.hp!=100 or practice.hunter.wounds or practice.actor.rag or practice.hits:errors.append("hunter reset")
+	jump_key.keycode=KEY_UP
+	practice.handle(jump_key)
+	if not is_equal_approx(practice.hunter.a,PI*1.25) or not practice.actor.basis.is_equal_approx(Basis(UP,practice.hunter.a)):errors.append("hunter rotation")
+	jump_key.keycode=KEY_H
+	practice.handle(jump_key)
+	if practice.hunter or practice.actor or not models[0].visible or pack[0].hp!=100:errors.append("raptor switch")
 	print("Range errors ",errors)
 	get_tree().quit(int(not errors.is_empty()))

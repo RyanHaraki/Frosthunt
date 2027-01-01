@@ -8,6 +8,8 @@ const MUTE=Color("c2cbb8")
 var game
 var lane=2
 var facing=2
+var hunter=null
+var actor=null
 var groups={}
 var shots=0
 var hits=0
@@ -76,6 +78,16 @@ func marker(metres,side):
 	sign.modulate=CREAM
 	game.add_child(sign)
 
+func target():
+	return hunter if hunter else game.pack[0]
+
+func advance(dt):
+	if hunter:
+		game.bleed_hunter(hunter,dt)
+		actor.step_pose(dt,hunter,game.weapons[0],game.valley)
+	elif game.pack[0].hp>0.:
+		game.bleed(game.pack[0],dt)
+
 func spawn():
 	game.hold_charge(false)
 	var u=game.players[1]
@@ -97,13 +109,26 @@ func spawn():
 	game.pos=LINE
 	u.p=LINE
 	game.yaw=0.
-	game.pitch=-atan(.18/DISTANCES[lane])
-	var d=game.beast(0)
-	d.p=LINE+Vector3.FORWARD*DISTANCES[lane]
-	d.a=facing*PI/4.
-	d.home=d.p
-	game.pack[0]=d
-	game.models[0].show()
+	var point=LINE+Vector3.FORWARD*DISTANCES[lane]
+	game.pitch=-atan((.37 if actor else .18)/DISTANCES[lane])
+	if actor:
+		# Disable the raptor's hit proxy as well as its visible mesh.
+		game.pack[0].hp=0.
+		game.pack[0].dead=INF
+		game.models[0].hide()
+		hunter={outfit=actor.skin_id,p=point,a=facing*PI/4.,hp=100.,gear=0,low=false,reload=0.,
+			mobility=1.,wounds=[],drip=.16,since_drop=1.,last_drop=Vector3.INF,drop_gap=0.}
+		actor.position=point
+		actor.rotation.y=hunter.a
+		actor.previous=point
+		actor.step_pose(0.,hunter,game.weapons[0],game.valley)
+	else:
+		var d=game.beast(0)
+		d.p=point
+		d.a=facing*PI/4.
+		d.home=d.p
+		game.pack[0]=d
+		game.models[0].show()
 	game.animate(0.)
 	groups.clear()
 	shots=0
@@ -120,21 +145,38 @@ func handle(event):
 			spawn()
 		KEY_UP,KEY_DOWN:
 			facing=posmod(facing+(1 if event.keycode==KEY_UP else -1),8)
-			if game.pack[0].hp<=0.:spawn()
+			if target().hp<=0.:spawn()
+			elif hunter:
+				hunter.a=facing*PI/4.
+				actor.rotation.y=hunter.a
 			else:
 				game.pack[0].a=facing*PI/4.
 				game.animate(0.)
+		KEY_H:
+			if hunter:
+				actor.queue_free()
+				actor=null
+				hunter=null
+				facing=2
+			else:
+				actor=game.HUNTER.new()
+				game.add_child(actor)
+				actor.setup(1)
+				facing=4
+			spawn()
 		KEY_G:spawn()
 		KEY_E:
-			var wounds=game.pack[0].wounds
+			var wounds=target().wounds
 			if not wounds.is_empty():
 				Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
-				game.exam.open({wounds=wounds,cause=cause if cause else "Target alive"})
+				var report={wounds=wounds,cause=cause if cause else "Target alive"}
+				if hunter:report.outfit=hunter.outfit
+				game.exam.open(report)
 		_:return false
 	return true
 
 func fired(id,profile):
-	if game.pack[0].hp<=0.:return
+	if target().hp<=0.:return
 	shots+=1
 	last=id
 	groups[id]={count=profile.projectiles,strikes=0,pending=profile.projectiles,damage=0,organs=[],parts=[],weapon=profile.title}
@@ -157,7 +199,7 @@ func text_at(x,y,s,pt=14,color=CREAM):
 
 func _draw():
 	if game.exam.visible or game.debug_panel.opened:return
-	var d=game.pack[0]
+	var d=target()
 	var at=Vector2(956,26)
 	var frame=Rect2(at,Vector2(298,254))
 	draw_rect(frame,Color("121a17ed"))
@@ -187,5 +229,6 @@ func _draw():
 	draw_line(Vector2(x,184),Vector2(1236,184),Color("706045"))
 	text_at(x,207,"← →   Distance      ↑ ↓   Rotate",14)
 	text_at(x,232,"G   Fresh target",14)
+	text_at(1112,232,"H   "+("Raptor" if hunter else "Hunter"),14,GOLD)
 	text_at(x,257,"E   Inspect hits",14,GOLD if d.wounds else MUTE)
 	text_at(1112,257,"1–7   Gear",13,MUTE)

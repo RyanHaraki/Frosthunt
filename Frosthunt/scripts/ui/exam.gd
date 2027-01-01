@@ -15,6 +15,8 @@ var ghost=true
 var dragging=false
 var focus=false
 var fatal=""
+var outfit=-1
+var endpoints=[]
 func setup(host):
 	game=host
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -45,15 +47,21 @@ func setup(host):
 	vp.add_child(stage)
 	hide()
 func open(body):
+	if body.wounds.is_empty():return
+	outfit=body.get("outfit",-1)
 	wounds=body.wounds
 	angle=.49 if wounds[-1].entry.x>=0 else PI-.49
+	if outfit>=0:
+		# Look toward the entry, slightly off axis to separate the endpoints.
+		var incoming=wounds[-1].entry-wounds[-1].stop
+		angle=atan2(incoming.z,incoming.x)+.63
 	elevation=.16
 	fatal=body.cause
 	selected=wounds.size()-1
 	dragging=false
 	focus=false
 	ghost=true
-	distance=5.38
+	distance=full_distance()
 	show()
 	rebuild()
 func ball(pos,radius,tint):
@@ -70,14 +78,37 @@ func ball(pos,radius,tint):
 	n.material_override=m
 	stage.add_child(n)
 	return n
-func rebuild():
-	for child in stage.get_children():child.queue_free()
-	var w=wounds[selected]
+func full_distance():
+	if outfit<0:return 5.38
+	return 2.32 if wounds[selected].pose.Core.origin.y<.8 else 3.12
+
+func specimen_for(w):
+	if outfit>=0:
+		# The wound uses the hunter's local frame at impact, before ragdoll.
+		var hunter=game.HUNTER.new()
+		stage.add_child(hunter)
+		hunter.setup(outfit)
+		var core=w.pose.Core
+		var low=core.origin.y<.8
+		hunter.crouch=float(low)
+		hunter.look=w.pose.Skull.basis.get_euler().x
+		hunter.step_pose(0.,{hp=100,low=low,gear=0,reload=0.},game.weapons[0])
+		hunter.sk.set_bone_pose_position(hunter.bones.Hips,core.origin-Vector3.UP*.085)
+		hunter.sk.set_bone_pose_rotation(hunter.bones.Spine,core.basis.get_rotation_quaternion())
+		hunter.sk.set_bone_pose_rotation(hunter.bones.Head,(core.basis.inverse()*w.pose.Skull.basis).get_rotation_quaternion())
+		return hunter.model
 	var specimen=game.raptor(stage)
 	for n in specimen.get_children():
 		if not w.pose.has(str(n.name)):continue
 		n.transform=w.pose[str(n.name)]
 	game.fold_jaw(specimen)
+	return specimen
+
+func rebuild():
+	for child in stage.get_children():child.queue_free()
+	endpoints.clear()
+	var w=wounds[selected]
+	var specimen=specimen_for(w)
 	if ghost:
 		var skin=StandardMaterial3D.new()
 		skin.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -85,9 +116,14 @@ func rebuild():
 		skin.rim_enabled=true
 		skin.rim=.97
 		skin.rim_tint=.35
+		if outfit>=0:
+			skin.emission_enabled=true
+			skin.albedo_color=Color(.66,.84,.79,.44)
+			skin.emission=Color(.22,.36,.37)
 		for mesh in specimen.find_children("*","MeshInstance3D",true,false):
 			mesh.material_override=skin
-		for part in game.anatomy.ORGANS:
+		var organs=game.hunter_anatomy.organs if outfit>=0 else game.anatomy.ORGANS
+		for part in organs:
 			var t=w.pose[part[1]]
 			var organ=ball(t*part[2],part[3],Color(part[4]))
 			organ.basis=t.basis.scaled_local(part[3])
@@ -109,7 +145,15 @@ func rebuild():
 	var line=ball((w.entry+w.stop)*.5,Vector3.ONE,GOLD)
 	line.basis=Basis(Quaternion(Vector3.UP,v.normalized())).scaled_local(Vector3(.014,v.length()*.5,.014))
 	line.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	line.visible=ghost or outfit<0
 	for marker in [ball(w.entry,Vector3.ONE*.034,Color("6ff5d8")),ball(w.stop,Vector3.ONE*.029,Color("ff9e51"))]:
+		if outfit>=0:
+			endpoints.append(marker)
+			# Clothing can extend outside the injury volume.
+			marker.scale*=.76
+			marker.material_override.no_depth_test=true
+			marker.material_override.render_priority=4
+			marker.material_override.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
 		marker.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		marker.material_override.emission_enabled=true
 		marker.material_override.emission=marker.material_override.albedo_color
@@ -118,8 +162,15 @@ func rebuild():
 func orbit():
 	var w=wounds[selected]
 	pivot=(w.entry+w.stop)*.5 if focus else Vector3(0,1.28,.42)
+	if outfit>=0 and not focus:
+		pivot=Vector3(0,w.pose.Skull.origin.y*.5+.08,0)
 	lens.position=pivot+Vector3(cos(angle)*cos(elevation),sin(elevation),sin(angle)*cos(elevation))*distance
 	lens.look_at(pivot)
+	if outfit>=0 and not ghost:
+		# Never project a buried round or a rear exit onto the front of the coat.
+		var incoming=lens.basis.z.dot(w.stop-w.entry)<=0.
+		endpoints[0].visible=incoming
+		endpoints[1].visible=w.exit and not incoming
 func handle(e):
 	if e is InputEventMouseMotion and dragging:
 		angle-=e.relative.x*.009
@@ -145,10 +196,11 @@ func handle(e):
 			KEY_F:toggle_focus()
 func select(delta):
 	selected=posmod(selected+delta,wounds.size())
+	if outfit>=0 and not focus:distance=full_distance()
 	rebuild()
 func toggle_focus():
 	focus=not focus
-	distance=1.38 if focus else 5.38
+	distance=1.38 if focus else full_distance()
 	orbit()
 	queue_redraw()
 func toggle_skin():
@@ -163,7 +215,7 @@ func _draw():
 	draw_rect(Rect2(904,96,376,535),Color("172724"))
 	for y in [95,631]:draw_line(Vector2(36,y),Vector2(1244,y),Color("577063"))
 	txt(44,39,"FROSTHUNT    /    FIELD EXAMINATION",15,GOLD)
-	txt(43,76,"Utahraptor",30)
+	txt(43,76,game.HUNTER.NAMES[outfit] if outfit>=0 else "Utahraptor",30)
 	txt(929,48,"IMPACT    %02d   /   %02d" % [selected+1,wounds.size()],22,GOLD)
 	var shooter="You" if w.owner==multiplayer.get_unique_id() else ("Host" if w.owner==1 else "Hunter "+str(w.owner).right(4))
 	txt(930,75,shooter+"   /   "+w.weapon+("   /   Pellet "+str(w.pellet) if w.pellet else ""),14,MUTE)
