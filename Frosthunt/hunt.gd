@@ -2,6 +2,21 @@ extends Node3D
 var practice
 const R=preload("res://models/raptor/cinder/model.glb")
 const PORT=28462
+const InvitePeer=preload("res://scripts/invite_peer.gd")
+const RELAY="wss://frosthunt-relay.ryanharaki1.workers.dev"
+var lan_only=CheckBox.new()
+var invite_notice:Label
+var notice_timer=Timer.new()
+var copy_timer=Timer.new()
+var invite_buttons=[]
+var invite_code=""
+var join_failure=""
+
+func relay_url():
+	if OS.is_debug_build() and OS.has_environment("FROSTHUNT_RELAY"):
+		return OS.get_environment("FROSTHUNT_RELAY")
+	return RELAY
+
 const UP=Vector3.UP
 const PROJECTILE_RANGE=200.
 var valley=preload("res://scripts/world/valley.gd").new()
@@ -327,7 +342,8 @@ func show_section(section):
 		ip.grab_focus()
 
 func back():
-	if multiplayer.multiplayer_peer is ENetMultiplayerPeer and not playing:
+	if not playing and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		multiplayer.multiplayer_peer.close()
 		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
 	set_connecting(false)
 	show_section(network_menu if join_panel.visible or (reserves.visible and hunt_mode==1) else commands)
@@ -357,11 +373,11 @@ func join_form():
 	heading.texture=preload("res://textures/ui/command2.png")
 	heading.position=plate.position
 	join_panel.add_child(heading)
-	label(join_panel,"HOST IP ADDRESS",95,293,14,AMBER)
+	label(join_panel,"INVITE CODE OR LOCAL IP",95,293,14,AMBER)
 	join_panel.add_child(ip)
 	ip.position=Vector2(95,319)
 	ip.size=Vector2(344,48)
-	ip.placeholder_text="192.168.1.10"
+	ip.placeholder_text="K7M4RX"
 	ip.add_theme_font_size_override("font_size",21)
 	ip.add_theme_color_override("font_color",Color("ffedc0"))
 	ip.add_theme_color_override("font_placeholder_color",Color("95856c"))
@@ -449,6 +465,11 @@ func lobby():
 	command(network_menu,preload("res://textures/ui/command1.png"),"Host hunt",72,216,select_reserve.bind(1))
 	command(network_menu,preload("res://textures/ui/command2.png"),"Join hunt",72,285,show_section.bind(join_panel))
 	command(network_menu,preload("res://textures/ui/back.png"),"Back",72,354,back)
+	network_menu.add_child(lan_only)
+	lan_only.position=Vector2(83,430)
+	lan_only.text="Host on local network only"
+	lan_only.add_theme_color_override("font_color",AMBER)
+	lan_only.add_theme_font_size_override("font_size",17)
 	join_form()
 	reserve_list()
 	var frame=Panel.new()
@@ -488,6 +509,33 @@ func lobby():
 		line.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	again_button=command(death_menu,preload("res://textures/ui/hunt_again.png"),"Hunt again",445,316,hunt_again)
 	command(death_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,394,leave)
+	invite_notice=label(ui,"",0,68,22,AMBER)
+	invite_notice.size.x=1280
+	invite_notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	invite_notice.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for timer in [notice_timer,copy_timer]:
+		timer.one_shot=true
+		add_child(timer)
+	notice_timer.timeout.connect(func():invite_notice.text="")
+	copy_timer.timeout.connect(func():update_invite("INVITE    %s      •      Copy code" % invite_code))
+	for sheet in [pause_menu,death_menu]:
+		sheet.visibility_changed.connect(func():invite_notice.visible=not pause_menu.visible and not death_menu.visible)
+		var copy=Button.new()
+		sheet.add_child(copy)
+		copy.name="Invite"
+		copy.position=Vector2(445,219 if sheet==pause_menu else 477)
+		copy.size=Vector2(390,48)
+		copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		copy.add_theme_font_size_override("font_size",19)
+		copy.add_theme_color_override("font_color",AMBER)
+		for state in ["normal","hover","pressed","disabled"]:
+			var style=StyleBoxTexture.new()
+			style.texture=preload("res://textures/ui/plate.png")
+			style.modulate_color=Color(.6,.56,.5) if state!="hover" else Color.WHITE
+			copy.add_theme_stylebox_override(state,style)
+		copy.hide()
+		copy.pressed.connect(copy_invite)
+		invite_buttons.append(copy)
 	add_child(rim)
 	rim.position=valley.ground(1.,11.)+UP*3.4
 	rim.light_color=Color("ffc989")
@@ -685,7 +733,7 @@ func _ready():
 	multiplayer.connection_failed.connect(func():
 		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
 		set_connecting(false)
-		join_status.text="Connection failed. Check the host address."
+		join_status.text=join_failure if join_failure else "No response from host."
 	)
 	spawn_pack()
 	anatomy.prepare(models[0])
@@ -696,6 +744,8 @@ func _ready():
 	exam.setup(self)
 	pack[0].p=valley.floor_at(Vector3(2.28,0,11.7))
 	pack[0].a=2.025
+	if multiplayer.multiplayer_peer is InvitePeer:
+		watch_invite(multiplayer.multiplayer_peer)
 	if get_tree().has_meta("replay_map"):
 		var reserve=get_tree().get_meta("replay_map")
 		get_tree().remove_meta("replay_map")
@@ -710,10 +760,16 @@ func _ready():
 			center.text="Starting hunt…"
 			replay_ready.rpc_id(1)
 		return
+	if get_tree().has_meta("invite_end"):
+		show_section(join_panel)
+		join_status.text=get_tree().get_meta("invite_end")
+		get_tree().remove_meta("invite_end")
 	if get_tree().has_meta("started"):return
 	get_tree().set_meta("started",true)
 	if "range" in args:start_range()
-	elif "host" in args:start(1,launch_reserve())
+	elif "host" in args:
+		lan_only.button_pressed=true
+		start(1,launch_reserve())
 	elif "join" in args:
 		ip.text="127.0.0.1"
 		start(2)
@@ -855,20 +911,65 @@ func start_range():
 	practice.setup(self)
 	draw_gear(1,0)
 
+func watch_invite(net):
+	net.failed.connect(invite_failed)
+	if multiplayer.is_server():
+		net.invite_ready.connect(show_invite)
+		if net.is_ready():show_invite(net.code)
+		else:update_invite("Connecting…")
+
+func update_invite(text):
+	for button in invite_buttons:
+		button.visible=true
+		button.disabled=invite_code.is_empty()
+		button.text=text
+
+func show_invite(value):
+	invite_code=value
+	update_invite("INVITE    %s      •      Copy code" % value)
+	invite_notice.text="INVITE    %s      •      Esc for menu" % value
+	notice_timer.start(9.)
+
+func copy_invite():
+	if invite_code.is_empty():return
+	DisplayServer.clipboard_set(invite_code)
+	update_invite("INVITE    %s      •      Copied" % invite_code)
+	copy_timer.start(1.4)
+
+func invite_failed(reason):
+	if multiplayer.is_server():
+		invite_code=""
+		update_invite(reason)
+		invite_notice.text=reason
+		copy_timer.stop()
+		notice_timer.start(7.)
+	else:
+		join_failure=reason
+		if playing:get_tree().set_meta("invite_end",reason)
+
 func start(mode,index=0):
 	if playing or (mode==2 and connect_button.disabled):return
 	if mode!=0:
-		var net=ENetMultiplayerPeer.new()
-		if mode==2 and not ip.text.strip_edges().is_valid_ip_address():
-			join_status.text="Enter a valid host IP address."
-			ip.grab_focus()
-			return
-		var err=net.create_server(PORT,3) if mode==1 else net.create_client(ip.text.strip_edges(),PORT)
+		var net
+		var err
+		var address=ip.text.strip_edges()
+		join_failure=""
+		if (mode==1 and lan_only.button_pressed) or (mode==2 and address.is_valid_ip_address()):
+			net=ENetMultiplayerPeer.new()
+			err=net.create_server(PORT,3) if mode==1 else net.create_client(address,PORT)
+		else:
+			if mode==2 and not InvitePeer.valid_code(address.to_upper()):
+				join_status.text="Enter a six-character code or local IP."
+				ip.grab_focus()
+				return
+			net=InvitePeer.new()
+			err=net.host(relay_url()) if mode==1 else net.join(relay_url(),address)
 		if err!=OK:
 			if mode==2:join_status.text=error_string(err)
 			else:info.text=error_string(err)
 			return
 		multiplayer.multiplayer_peer=net
+		if net is InvitePeer:watch_invite(net)
 		if mode==2:
 			set_connecting(true)
 			join_status.text="Connecting…"
@@ -930,6 +1031,7 @@ func leave():
 	get_tree().paused=false
 	closing=true
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	if multiplayer.multiplayer_peer is InvitePeer:multiplayer.multiplayer_peer.close()
 	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
 	return_to_menu.call_deferred()
 func return_to_menu():
@@ -2756,8 +2858,11 @@ func server(dt):
 			if d.id%6==5 or d.id==pack.size()-1:
 				data.append(float(states))
 				states=0
+		var net=multiplayer.multiplayer_peer
 		for peer in multiplayer.get_peers():
-			if players.has(peer) and multiplayer.multiplayer_peer.get_peer(peer).get_state()==ENetPacketPeer.STATE_CONNECTED:
+			if not players.has(peer):continue
+			var online=net.has_peer(peer) if net is InvitePeer else net.get_peer(peer).get_state()==ENetPacketPeer.STATE_CONNECTED
+			if online:
 				snapshot.rpc_id(peer,PackedInt64Array(players.keys()),data)
 const RUN_STEPS=[preload("res://audio/raptors/stride0.wav"),preload("res://audio/raptors/stride1.wav"),preload("res://audio/raptors/stride2.wav")]
 const RUN_REACH=78.

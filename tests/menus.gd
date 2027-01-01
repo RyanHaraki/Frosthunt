@@ -7,9 +7,10 @@ func _process(_dt):
 	commands.get_node("Multiplayer").pressed.emit()
 	if not network_menu.visible or commands.visible:errors.append("multiplayer")
 	network_menu.get_node("Join hunt").pressed.emit()
+	if lan_only.button_pressed or not InvitePeer.valid_code("K7M4RX") or InvitePeer.valid_code("000000"):errors.append("invite defaults")
 	ip.text="invalid"
 	connect_button.pressed.emit()
-	if playing or join_status.text.is_empty():errors.append("IP validation")
+	if playing or join_status.text.is_empty():errors.append("invite validation")
 	back()
 	if not network_menu.visible:errors.append("back from join")
 	network_menu.get_node("Host hunt").pressed.emit()

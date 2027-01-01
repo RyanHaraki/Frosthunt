@@ -81,7 +81,17 @@ Both travel modes check footing, headroom and a walking route out and back. Trav
 
 Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**. Choose a reserve. Press **Esc** for **Resume** or **Main menu**. Multiplayer stays live.
 
-For multiplayer, use the same build on a trusted local network. Select **Multiplayer → Host hunt** and choose a reserve. Have each friend select **Multiplayer → Join hunt** and enter the host’s local IPv4 address. Keep the host session open until everyone finishes.
+Use version 79 on all computers. The host can invite up to three friends.
+
+1. Select **Multiplayer → Host hunt** and choose a reserve.
+2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
+3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
+
+The host runs the hunt. The game connects to the Frosthunt relay over secure WebSockets. Anyone with the code can join an open seat. The code expires when the host leaves. Keep hosting after a fatal hit so the other hunters can finish.
+
+For an offline LAN, select **Host on local network only** before hosting. Guests enter the host’s local IP address in the same field. This mode uses UDP 28462.
+
+See [relay setup and tests](relay/README.md) for development.
 
 The host wears Ranger’s brimmed hat. Look for Scout’s orange cap, Veteran’s blue jacket and Tracker’s green hood. Hold **Tab** to check names and scores.
 

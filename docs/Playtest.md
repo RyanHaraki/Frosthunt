@@ -1,6 +1,6 @@
-# Frosthunt 78 · Cinder
+# Frosthunt 79 · Invite codes
 
-Use this build on all four computers. Open Frosthunt-78.app on Mac or Frosthunt-78.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-79.app on Mac or Frosthunt-79.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Connected guests join automatically. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
@@ -81,15 +81,15 @@ Face a tree shadow about six metres ahead. Sprint across it, then back up. Check
 
 ## Play together
 
-Use one local network for this test. The host counts as one of four players.
+Use version 79 on all computers. The host can invite up to three friends.
 
-1. Select **Multiplayer → Host hunt**. Choose a reserve.
-2. Give your friends the host computer’s local IPv4 address.
-3. Select **Multiplayer → Join hunt** on each other computer.
-4. Enter the host address.
-5. Select **Connect**. The host supplies the reserve and tracking data.
+1. Select **Multiplayer → Host hunt** and choose a reserve.
+2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
+3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
 
-The game uses direct ENet connections on UDP 28462. It has no lobby service or authentication. Use a trusted network. The hunt starts immediately. If the host leaves, the session ends. Keep hosting after a fatal hit so the other hunters can finish.
+The host runs the hunt. The game connects to the Frosthunt relay over secure WebSockets. Anyone with the code can join an open seat. The code expires when the host leaves. Keep hosting after a fatal hit so the other hunters can finish.
+
+For an offline LAN, select **Host on local network only** before hosting. Guests enter the host’s local IP address in the same field. This mode uses UDP 28462.
 
 ## Equipment
 
@@ -285,7 +285,7 @@ Each impact restores the animal’s pose. Cyan lines show other pellet hits from
 
 The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Check your hands with a weapon or the scanner. Ranger has bare forearms. Scout wears orange sleeves, Veteran wears blue and Tracker wears olive. Each hunter has matching gloves in both views. Outfits do not change hunter abilities.
 
-Use version 68 on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
+Use the same version on every computer. The host calculates the wounds and shares the results. The host sends each impact point and impulse. Each computer simulates the fall locally. A later shot can move the body again. It does not change the kill report or score. Final body positions can differ slightly.
 
 ## Field recordings
 
