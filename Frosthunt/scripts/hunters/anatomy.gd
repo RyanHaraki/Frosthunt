@@ -43,6 +43,13 @@ func trace(u,src,dir,limit):
 	var torso=Transform3D(Basis(Vector3.RIGHT,lean),waist)
 	var head=Basis(Vector3.RIGHT,clampf(look,lean-.60,lean+.82))
 	var skull=Transform3D(head,torso*Vector3(0,.55,-.014)+head*Vector3(0,.086,-.038))
+	# Keep friendly shots above a fallen hunter clear of the standing hitbox.
+	var prone=smoothstep(0.,.29,u.get("pin",0.))
+	if u.has("recovery"):prone=1.-smoothstep(.29,1.,u.recovery)
+	var fall=Transform3D(Basis(Vector3.RIGHT,PI*.5),Vector3(0,.25,-.91))
+	var pose=Transform3D.IDENTITY.interpolate_with(fall,prone)
+	torso=pose*torso
+	skull=pose*skull
 	var path={p=(src-feet).rotated(Vector3.UP,-u.a),ray=dir.rotated(Vector3.UP,-u.a),
 		pose={Core=torso,Skull=skull},spans=[],organs=organs}
 	span(path,"Skull",Vector3.ZERO,Vector3(.139,.172,.16))
@@ -54,8 +61,8 @@ func trace(u,src,dir,limit):
 		span(path,"Arm"+suffix,Vector3(side*.241,.234,0),Vector3(.078,.22,.093))
 		var thigh="Thigh"+suffix
 		var shin="Shin"+suffix
-		path.pose[thigh]=Transform3D.IDENTITY
-		path.pose[shin]=Transform3D.IDENTITY
+		path.pose[thigh]=pose
+		path.pose[shin]=pose
 		if u.low:
 			span(path,thigh,Vector3(side*.12,.41,-.064),Vector3(.115,.138,.28))
 			span(path,shin,Vector3(side*.12,.206,-.127),Vector3(.101,.235,.161))

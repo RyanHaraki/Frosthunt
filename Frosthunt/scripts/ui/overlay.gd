@@ -118,6 +118,10 @@ func _draw():
 	if not game.playing:return
 	var me=game.players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:return
+	if me and game.restrained(me):
+		draw_rect(Rect2(528,642,224,12),DARK)
+		draw_rect(Rect2(530,644,220*me.hp/100.,8),Color("de573d"))
+		return
 	if game.radio_on:
 		draw_texture_rect(preload("res://textures/ui/radio.svg"),Rect2(1212,552,36,36),false,Color(1,1,1,.72))
 	if opened:

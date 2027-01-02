@@ -229,6 +229,7 @@ func animate_pose(dt,u,w,land,blocked):
 	var lean=-.055-.49*crouch-.27*run+.36*look
 	var spine=Quaternion(UP,twist)*Quaternion(RIGHT,lean)
 	var head=Quaternion(RIGHT,clampf(look-.075*scan_pose-.22*call_pose,lean-.60,lean+.82))*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
+	sk.set_bone_pose_rotation(bones.Hips,Quaternion.IDENTITY)
 	sk.set_bone_pose_position(bones.Hips,hips)
 	sk.set_bone_pose_rotation(bones.Spine,spine)
 	sk.set_bone_pose_rotation(bones.Head,spine.inverse()*head)
@@ -338,6 +339,48 @@ func animate_pose(dt,u,w,land,blocked):
 			amount=maxf(amount,hand_grip)
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)
+
+# Solve in a frame facing the attacker. Keep the hunter's own yaw intact,
+# so a death here can start the ragdoll from the last struggle pose.
+func pin(elapsed:float,facing:float,recovery:float):
+	var fall=smoothstep(0.,.29,elapsed)
+	var rise=smoothstep(.29,1.,recovery)
+	var weight=fall*(1.-rise)
+	if weight<=0.:return
+	for prop in [get_node_or_null("Held"),optics,scanner,caller,handset]:
+		if prop:prop.hide()
+	var sit=smoothstep(0.,.54,recovery)
+	var brace=sin(PI*smoothstep(0.,.82,recovery))
+	var struggle=1.-sit
+	var beat=TAU*(elapsed-.4)/.75
+	var bite=pow(maxf(0.,cos(beat)),6.)*struggle
+	var heave=sin(beat)*struggle
+	var turn=Quaternion(UP,wrapf(facing+PI-rotation.y,-PI,PI)*smoothstep(0.,.23,elapsed)*(1.-smoothstep(.5,1.,recovery)))
+	var upright=sk.get_bone_pose_position(bones.Hips)
+	var hips=upright.lerp(Vector3(.03*heave,.174+.027*bite,.12+.08*brace),weight)
+	var pelvis=Quaternion(RIGHT,.91*weight*(1.-sit))
+	var spine=Quaternion(RIGHT,(1.42+.068*heave+.086*bite)*weight*(1.-sit)-.44*brace)
+	spine*=Quaternion(UP,.15*heave*weight-.27*brace)
+	var waist=hips+pelvis*(UP*.085)
+	sk.set_bone_pose_position(bones.Hips,turn*hips)
+	sk.set_bone_pose_rotation(bones.Hips,turn*pelvis)
+	sk.set_bone_pose_rotation(bones.Spine,pelvis.inverse()*spine)
+	sk.set_bone_pose_rotation(bones.Head,Quaternion(RIGHT,(-.33+.24*bite)*weight)*Quaternion(UP,.36*heave*weight))
+	for s in [-1,1]:
+		var k="R" if s==1 else "L"
+		var kick=.5+.5*sin(elapsed*11.+s*1.67)
+		var foot=Vector3(.16*s,.09,.055*s)
+		foot=foot.lerp(Vector3(.25*s,.102+.11*kick,-.665+.22*kick),weight*struggle)
+		foot+=Vector3(.07*s,0.,.13*s-.14)*brace
+		var ankle=Quaternion(RIGHT,(.72-.41*kick)*weight*struggle)
+		limb("Thigh"+k,"Shin"+k,"Foot"+k,hips+pelvis*Vector3(s*.103,-.025,0),foot,Vector3(.4*s,weight,-1.),.42,.42,pelvis,ankle)
+		var root=waist+spine*Vector3(SHOULDER[skin_id]*s,.355,0)
+		var push=Vector3(s*(.21+.065*heave),.72+.12*sin(beat+s)-.155*bite,.21+.095*s*heave)
+		var plant=Vector3(.39*s,.085,.24) if s<0 else root+Vector3(.11,-.16,-.46)
+		var hand=(root+Vector3(.08*s,-.55,-.09)).lerp(push,weight)
+		hand=hand.lerp(plant,brace)
+		var palm=Quaternion(RIGHT,(2.62*struggle+1.22*brace)*weight)
+		limb("Arm"+k,"Fore"+k,"Hand"+k,root,hand,Vector3(s,-.28,.35),.30,.28,spine,palm)
 
 const IMPACT=preload("res://scripts/impact.gd")
 var skin_hits=[]

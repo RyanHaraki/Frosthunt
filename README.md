@@ -1,7 +1,7 @@
 ![Frosthunt — a Utahraptor on the shore of Frostpine Valley](docs/frosthunt.png)
 
 <p align="center">
-  <b>1–4 hunters &nbsp; · &nbsp; 4 reserves from 2.56 to 16 km² &nbsp; · &nbsp; One hit ends your hunt</b><br>
+  <b>1–4 hunters &nbsp; · &nbsp; 4 reserves from 2.56 to 16 km² &nbsp; · &nbsp; 3 seconds to save a teammate</b><br>
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Mac.zip">Download for Mac</a> &nbsp; · &nbsp;
   <a href="https://github.com/RyanHaraki/Frosthunt/releases/latest/download/Frosthunt-Windows.zip">Download for Windows</a> &nbsp; · &nbsp;
   <a href="docs/Playtest.md">Field guide</a>

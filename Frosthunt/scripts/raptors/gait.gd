@@ -19,10 +19,20 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var run=smoothstep(2.,13.,d.speed)
 	var retreat=d.cool>.75
 	var stride=1. if retreat else smoothstep(.05,1.3,d.speed)
-	var jump=sin(PI*clampf(d.lunge/.53,0.,1.))
+	# Carry the airborne pose through impact, then brace for each bite.
+	var pin=d.has("maul")
+	var time=d.get("maul",0.)
+	var cycle_time=fposmod(time,.75)
+	var drive=smoothstep(.15,.40,cycle_time)*(1.-smoothstep(.46,.71,cycle_time)) if pin else 0.
+	var jump=1.-smoothstep(0.,.19,time) if pin else sin(PI*clampf(d.lunge*d.get("mobility",1.)/.53,0.,1.))
+	if pin:
+		low=0.
+		peek=0.
+		run=0.
+		stride=0.
 	var snap=jump if d.attack==1 else 0.
 	var coil=sin(PI*clampf(d.check/.10,0.,1.)) if d.charge>0 else 0.
-	jump-=snap*.9
+	if not pin:jump-=snap*.15
 	var bite=clampf((d.cool-.83)/.31,0.,1.)
 	var dip=move_toward(d.get("dip",0.),1. if feeding else 0.,.055)
 	d.dip=dip
@@ -33,13 +43,18 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var roll=.045*cos(beat)*stride
 	var twist=.085*sin(d.phase+.3)*stride
 	pitch+=.022*sin(2.*beat)*stride
+	if pin:
+		pitch=tilt*1.48-.31-.24*drive+.26*jump
 	r.rotation=Vector3(pitch,d.a,bank+roll)
 	var bounce=(-.065*cos(2.*beat))*stride
 	r.position=base+Vector3.UP*(bounce-.15*d.sneak-.42*low+.08*abs(peek)+.25*jump-.15*coil-.095*run+.014*sin(clock*2.3)*(1.-run))
+	if pin:
+		r.position=base+Vector3.UP*(.51*jump-.19-.07*drive)
 	# Rotate the chest, shoulder sockets and neck together around the hips.
 	var core=r.get_node("Core")
 	core.rotation=Vector3(-.091*low,.49*peek+.19*h.head_yaw*(1.-absf(peek)),-.12*peek)
 	core.rotation.y+=twist
+	if pin:core.rotation.y=.052*sin((time-.40)*TAU/1.5)
 	var sweep=step_length*stance
 	var root_shift=Vector3(0.,1.48,0.)-r.basis*Vector3(0.,1.48,0.)
 	var heading=Basis(Vector3.UP,d.a)
@@ -58,6 +73,8 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		thigh.position=core.position+core.basis*Vector3(-.29*signum,-.02,0.)
 		# Plant in the horizontal heading frame, independent of pitch and bank.
 		var target=base+heading*Vector3(-.22*signum,0,-.11-extension*stride)
+		if pin:
+			target=base+heading*Vector3(-.39*signum,0,-.51-.22*signum)
 		var pad=local*valley.floor_at(target)
 		# Lift the heel past the hips, fold the ankle, then cast the foot forward.
 		var gather=smoothstep(.0,.40,lift)*(1.-smoothstep(.40,.71,lift))
@@ -108,10 +125,14 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		arm.rotation.y=.49*peek+twist
 		arm.rotation.x=.48*low+signum*.20*sin(d.phase+.38)*stride+.47*run+.82*jump+.42*bite
 		arm.rotation.z=-signum*(.055+.15*run+.19*jump)
+		if pin:
+			arm.rotation.x=.66+.18*drive+.43*jump
+			arm.rotation.z=-signum*.25
 	var tail=r.get_node("Tail")
 	tail.position=core.position+core.basis*Vector3(0,0,.50)
 	tail.rotation.y=-.31*peek+.095*sin(d.phase-1.22)*stride-bank*1.84
 	tail.rotation.x=.012*cos(2.*beat-.4)-pitch*.84+.15*jump
+	if pin:tail.rotation.y=-.16*sin(time*TAU/1.5)
 	var skull=r.get_node("Skull")
 	skull.position=core.position+core.basis*Vector3(0,.54,-1.39)
 	skull.rotation.y=h.head_yaw
@@ -120,8 +141,15 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	# Keep the horizontal bearing exact when the body banks on a slope.
 	var angles=skull.global_rotation
 	angles.y=d.a+h.head_yaw
+	if pin:
+		angles.x=tilt-.40-.67*drive+.26*jump
+		angles.y=d.a+.14*sin((time-.40)*TAU/1.5)
+		angles.z=.14*sin(time*TAU/1.5)
 	skull.global_rotation=angles
 	var jaw=r.get_node("Jaw")
 	jaw.position=skull.position+skull.basis*Vector3(0,-.10,-.15)
 	var gape=.035+.027*sin(clock*3.)+.1*run+.22*float(d.charge>0)+.29*jump+.31*snap
+	if pin:
+		var open=(1.-smoothstep(.29,.40,cycle_time))+smoothstep(.55,.75,cycle_time)
+		gape=.065+.54*open
 	jaw.basis=skull.basis*Basis(Vector3.RIGHT,-gape*(1.-bite))

@@ -4,7 +4,7 @@ Use this build on all four computers. Open Frosthunt-Fieldtest.app on Mac or Fro
 
 The host can enable **Allow friendly fire** before selecting **Host hunt**. It starts off. **Hunt again** keeps the setting. Friendly hits use the same penetration, organ damage and blood loss rules as raptor wounds. Brain hits kill immediately. Injuries to the spine, lungs or legs slow movement. Blood loss can kill a hunter after the shot. They do not count as hunting kills.
 
-A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
+There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
 ## Reserve security
 
@@ -266,6 +266,8 @@ Listen for a rolling trill or a two-part call beyond the fog. Face the sound and
 Listen for a low, rattling roar when a raptor commits to a rush. A distant attacker gives the warning within 78 m. Running footsteps get louder as it closes. Listen for the direction of each footfall, especially behind you. A fleeing raptor also makes heavy footsteps.
 
 ## Survive a charge
+
+A raptor roars, runs at you and leaps. If it pins you, the camera pulls back. Watch the red bar as your health drains over three seconds. You cannot move or fire. Teammates can see the struggle and hear each bite. Kill the raptor before the bar empties to save the hunter. The hunter gets up with the remaining health. If the hunter dies, the raptor runs away.
 
 Expect little warning when an exposed animal starts a charge. Move behind cover before the animal identifies you. Listen for movement on either side. A raptor can approach through brush, wait behind a trunk or rock, and rush when you turn away. Close encounters can still trigger an immediate attack.
 

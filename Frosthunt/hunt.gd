@@ -362,7 +362,7 @@ func queue_travel(id,w):
 	if not players.has(id) or not w.is_finite() or abs(w.x)>valley.extent or abs(w.y)>valley.extent:return
 	if valley.in_crater(w):return
 	var u=players[id]
-	if u.hp<=0 or u.has("journey"):return
+	if u.hp<=0 or restrained(u) or u.has("journey"):return
 	u.journey={destination=w,until=elapsed+TRAVEL_DELAY,life=u.life}
 
 func update_travel(u,id=1):
@@ -757,6 +757,7 @@ func fold_jaw(r):
 func die(d,owner,cause):
 	if d.dead>0:return
 	d.hp=0.
+	if d.has("maul"):release_pin(d)
 	d.dead=42.
 	if not d.wounds.is_empty() and not d.has("vapor"):
 		trails.put(d.p,d.a,clampf(.29+sqrt(d.wounds[-1].bleed)*.13,.32,.86),1.,trails.rng.randf(),elapsed)
@@ -1377,7 +1378,7 @@ func radio_request(life:int):
 const STATIC_RANGE=18.
 func switch_radio(id,life):
 	var u=players.get(id)
-	if not u or u.hp<=0 or u.life!=life or u.gear!=0 or elapsed<u.get("switch_ready",0.):return
+	if not u or u.hp<=0 or restrained(u) or u.life!=life or u.gear!=0 or elapsed<u.get("switch_ready",0.):return
 	u.switch_ready=elapsed+.16
 	u.radio=not u.get("radio",false)
 	u.switch_noise={origin=u.p,until=elapsed+.24,life=life,listeners={},radius=STATIC_RANGE}
@@ -1489,7 +1490,7 @@ func stock():
 func set_gear(id,next,index):
 	if not players.has(id) or next<0 or next>2 or index<0 or index>=weapons.size():return
 	var u=players[id]
-	if u.hp<=0 or (u.gear==next and index==u.slot):return
+	if u.hp<=0 or restrained(u) or (u.gear==next and index==u.slot):return
 	if u.has("actions") and u.actions.has(u.slot):
 		if u.actions[u.slot].started>=0.:set_charge(id,u.slot,false)
 		u.actions[u.slot].cancel()
@@ -1588,6 +1589,7 @@ func _input(event):
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:inspect_own_wounds()
 		return
 	if me and chat_input(event):return
+	if me and restrained(me):return
 	if debug_panel.handle(event):
 		if debug_panel.opened and caller_open:stow_caller()
 		return
@@ -1652,7 +1654,7 @@ func start_jump(state):
 func jump_request(life:int):
 	if not multiplayer.is_server():return
 	var u=players.get(multiplayer.get_remote_sender_id())
-	if u and u.hp>0 and u.life==life:start_jump(u)
+	if u and u.hp>0 and not restrained(u) and u.life==life:start_jump(u)
 
 func jump_tick(state,ground,dt):
 	if not state.has("rise"):return false
@@ -1837,7 +1839,7 @@ func set_charge(id,index,on):
 		state.sounding=false
 		state.started=-1.
 		return
-	if state.started>=0. or u.hp<=0 or u.reload>0 or state.vent>0:return
+	if restrained(u) or state.started>=0. or u.hp<=0 or u.reload>0 or state.vent>0:return
 	if u.ammo<w.ammo_cost:
 		fire(id,Vector3.FORWARD,true)
 		return
@@ -1930,7 +1932,7 @@ func update_charge_ui(u,live,dt):
 func fire(id,dir,reload,continuation=false):
 	if not players.has(id):return
 	var u=players[id]
-	if u.hp<=0 or u.gear!=1:return
+	if u.hp<=0 or restrained(u) or u.gear!=1:return
 	var base=weapons[u.slot]
 	if u.cd>0:
 		if base.charge_profile:set_charge(id,u.slot,false)
@@ -2135,7 +2137,7 @@ func identified(d,id):
 
 func startled(d,id,incoming,shot,wounded):
 	if practice:return
-	if d.hp<=0 or d.lunge>0:return
+	if d.hp<=0 or d.lunge>0 or d.has("maul"):return
 	if identified(d,id):
 		d.hunt.mode="rush"
 		d.hunt.quarry=true
@@ -2567,6 +2569,10 @@ func play_due():
 @rpc("authority","call_local","reliable")
 func cue(key,p,id,index=0,rounds=0):
 	var own=id==multiplayer.get_unique_id()
+	if key=="pounce" or key=="bite":
+		var clip=BITES[index] if key=="bite" else preload("res://audio/raptors/pounce.wav")
+		sample_sound(clip,p,own,-4.,randf_range(.94,1.06),45.,false,true)
+		return
 	if key=="rush":
 		sample_sound(clips.roar,p,false,-3.,randf_range(.96,1.09),112.,false,true)
 		return
@@ -2656,7 +2662,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	var id=multiplayer.get_remote_sender_id()
 	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
-	if u.hp<=0 or life!=u.life:return
+	if u.hp<=0 or restrained(u) or life!=u.life:return
 	var now=Time.get_ticks_msec()
 	var before=u.p
 	var flat=Vector3(p.x,before.y,p.z)
@@ -2679,6 +2685,9 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 	for id in ids:
 		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=data[j+4],score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],death_impulse=unpack_push(int(data[j+8])) if data[j+4]<=0 and data[j+8]>=0 else Vector3.ZERO,mobility=data[j+8] if data[j+4]>0 and data[j+8]>0 else 1.,life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
 		if data[j+4]<=0 and data[j+8]<0:players[id].vapor=-int(data[j+8])
+		if data[j+4]>0:
+			if data[j+8]<=-5.:players[id].recovery=-5.-data[j+8]
+			elif data[j+8]<=-1.:players[id].pin=-1.-data[j+8]
 		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
 	for d in pack:
@@ -2695,7 +2704,12 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 		d.charge=absf(signal9)
 		d.hunt.posture=0
 		d.activity=0
-		if signal9>=13.:
+		d.erase("maul")
+		if signal9>=32.:
+			d.maul=signal9-32.
+			d.charge=0.
+			d.check=0.
+		elif signal9>=13.:
 			d.activity=roundi(signal9)-12
 			d.attack=-1
 			d.charge=0.
@@ -2727,7 +2741,7 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array):
 		pos=players[multiplayer.get_unique_id()].p
 		begin()
 func alert(d,id,duration,wounded):
-	if not players.has(id) or d.hp<=0:return
+	if not players.has(id) or d.hp<=0 or d.has("maul"):return
 	if not wounded and d.fury>0 and d.prey!=id:return
 	if wounded:d.hunt.sound_only=false
 	if d.prey!=id or d.life!=players[id].life or d.mem<=0:
@@ -2762,7 +2776,7 @@ func scanner_sound(id:int,source:Vector3,burst:int):
 func record_scan(id,life,burst):
 	if burst<0 or burst>=scanner.BURSTS.size():return
 	var u=players.get(id)
-	if u==null or u.hp<=0 or u.life!=life:return
+	if u==null or u.hp<=0 or restrained(u) or u.life!=life:return
 	# The host owns the position and range. Keep this separate from footfalls.
 	if elapsed<u.get("scan_ready",0.):return
 	u.scan_ready=elapsed+scanner.COOLDOWN
@@ -3144,7 +3158,7 @@ func request_call(life:int):
 
 func use_caller(id,life):
 	var u=players.get(id)
-	if practice or not u or u.life!=life or u.hp<=0:return
+	if practice or not u or u.life!=life or u.hp<=0 or restrained(u):return
 	# Choose once on the host so every hunter hears the same take.
 	if not u.has("call_bag") or u.call_bag.is_empty():
 		u.call_bag=range(CALLER_SOUNDS.size())
@@ -3217,11 +3231,73 @@ func rush_warning(d,closing):
 		d.warned=false
 		return
 	# A long pursuit can start outside audible range. Keep the warning
-	# pending until it carries to the target and any wound call has ended.
-	if not d.get("warned",false) and d.cry<=0. and d.p.distance_to(d.goal)<=RUN_REACH:
+	# pending until it carries to the target, even after a wound call.
+	if not d.get("warned",false) and d.p.distance_to(d.goal)<=RUN_REACH:
 		hunt_event(cue,"rush",d.p,0)
 		d.cry=3.
 		d.warned=true
+		d.warn_until=elapsed+.38
+
+const MAUL_TIME=3.
+const GET_UP=.85
+const BITES=[preload("res://audio/raptors/bite0.wav"),preload("res://audio/raptors/bite1.wav"),preload("res://audio/raptors/bite2.wav")]
+
+func pounce(d,id):
+	var u=players[id]
+	var to=u.p-d.p
+	to.y=0.
+	var landing=raptor_move(d.p,u.p-to.normalized()*1.34)
+	if not bite_clear(landing,u) or landing.distance_to(u.p)>1.85:return false
+	d.a=atan2(-to.x,-to.z)
+	d.p=landing
+	d.prey=id
+	d.life=u.life
+	d.hunt.quarry=true
+	d.maul=0.
+	d.damage_rate=u.hp/MAUL_TIME
+	d.lunge=0.
+	d.speed=0.
+	d.charge=0.
+	d.check=0.
+	set_gear(id,0,u.slot)
+	reset_jump(u)
+	u.erase("journey")
+	u.noise=0.
+	u.low=false
+	u.calling=false
+	u.radio_held=false
+	u.a=d.a+PI
+	u.pin=0.
+	hunt_event(cue,"pounce",u.p,id)
+	return true
+
+func release_pin(d):
+	var u=players.get(d.prey)
+	if u and u.life==d.life and u.has("pin"):
+		u.erase("pin")
+		if u.hp>0.:u.recovery=0.
+	d.erase("maul")
+	d.erase("damage_rate")
+	if d.hp>0.:
+		d.hunt.flee_from(d,valley,Vector3.BACK.rotated(UP,d.a),null,false)
+
+func maul_tick(d,dt):
+	var u=players.get(d.prey)
+	if not u or u.life!=d.life or u.hp<=0. or not u.has("pin") or d.hp<=0.:
+		release_pin(d)
+		return
+	var previous=d.maul
+	d.maul+=dt
+	u.pin=d.maul
+	for i in 4:
+		var contact=.4+.75*i
+		if previous<contact and d.maul>=contact:
+			hunt_event(cue,"bite",u.p,d.prey,i%3)
+	u.hp-=d.damage_rate*dt
+	if d.maul>=MAUL_TIME-.00001 or u.hp<=0.:
+		down_hunter(u,Vector3.ZERO)
+		release_pin(d)
+
 func think(d,dt):
 	move_raptor(d,dt)
 	if d.hp>0.:turn_head(d,dt)
@@ -3304,6 +3380,10 @@ func move_raptor(d,dt):
 	# A stopped animal has no active waypoint, even if a previous plan remains.
 	d.waypoint=d.p
 	d.steering=Vector3.ZERO
+	if d.has("maul"):
+		if d.hp>0:bleed(d,dt)
+		if d.has("maul"):maul_tick(d,dt)
+		return
 	if d.hp<=0:
 		d.dead-=dt
 		if d.dead<=0 and players.values().all(func(u):return u.p.distance_to(d.home)>valley.sight+85.):pack[d.id]=beast(d.id)
@@ -3344,6 +3424,11 @@ func move_raptor(d,dt):
 	if valley.district and follow_structure(d,dt):return
 	var tactical=d.hunt.plan(d,valley,dt)
 	rush_warning(d,tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0)
+	if d.get("warned",false) and elapsed<d.get("warn_until",0.) and d.p.distance_to(d.goal)<5.:
+		# Give point-blank encounters a visible windup before the leap.
+		d.speed=0.
+		d.a=rotate_toward(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z),dt*7.)
+		return
 	if d.hunt.stopped:
 		d.speed=0.
 		return
@@ -3493,18 +3578,14 @@ func move_raptor(d,dt):
 		next=raptor_move(d.p,d.p+d.steering*dt*d.speed)
 	d.phase+=dt*gait.phase(minf(d.speed,next.distance_to(d.p)/dt))
 	d.p=next
-	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0:
-		for u in players.values():
-			if u.hp>0 and (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*1.37).distance_to(u.p)<1.56 and bite_clear(d.p,u):
-				down_hunter(u,forward*1.85)
-				d.lunge=0.
-				d.speed=0.
-				d.cool=1.14
-				d.charge=0.
-				d.side*=-1
-				if d.cry<=0.:hunt_event(cue,"roar",d.p,0)
-				break
+	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0 and d.get("warned",false) and elapsed>=d.warn_until:
+		for id in players:
+			var u=players[id]
+			if u.hp<=0 or restrained(u):continue
+			if (u.p-d.p).normalized().dot(forward)>.56 and (d.p+forward*.96).distance_to(u.p)<1.13 and bite_clear(d.p,u):
+				if pounce(d,id):break
 func attack_pose(d):
+	if d.has("maul"):return 32.+d.maul
 	if d.activity>0:return 12.+d.activity
 	if d.hunt.mode=="stalk" and d.hunt.posture!=0:return 8.+d.hunt.posture
 	if d.charge<=0:return 0.
@@ -3559,6 +3640,17 @@ func check_perimeter(id,u):
 		hunt_event(airstrike,id,u.p,Vector3.FORWARD.rotated(UP,u.a))
 		down_hunter(u,Vector3.ZERO,"Reserve security")
 
+func restrained(u):
+	return u.has("pin") or u.has("recovery")
+
+# Living hunters cannot move during the pin or rise. Use negative mobility
+# values for the two clocks without expanding the unreliable snapshot.
+func hunter_state(u):
+	if u.hp<=0:return death_state(u)
+	if u.has("pin"):return -1.-u.pin
+	if u.has("recovery"):return -5.-u.recovery
+	return u.mobility
+
 func server(dt):
 	if practice and exam.visible:return
 	ballistics(dt)
@@ -3566,6 +3658,9 @@ func server(dt):
 	else:propagate(dt)
 	for hunter_id in players:
 		var u=players[hunter_id]
+		if u.has("recovery"):
+			u.recovery+=dt/GET_UP
+			if u.recovery>=1.:u.erase("recovery")
 		if friendly_fire:bleed_hunter(u,dt)
 		update_travel(u,hunter_id)
 		check_perimeter(hunter_id,u)
@@ -3607,7 +3702,7 @@ func server(dt):
 		var data=PackedFloat32Array()
 		# Slot 8 carries mobility while alive and the fall velocity after death.
 		for u in players.values():
-			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,death_state(u) if u.hp<=0 else u.mobility,u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
+			data.append_array(PackedFloat32Array([u.p.x,u.p.y,u.p.z,u.a,u.hp,u.score,u.ammo,u.reload,hunter_state(u),u.life,float(u.low)*2.+u.get("lift",0.),equipment_word(u)]))
 		for d in pack:
 			data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,attack_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 		# Six four-bit perception states fit exactly in one float32. Keep the
@@ -3712,7 +3807,11 @@ func animate(dt):
 			peer_windup.erase(id)
 	for id in players:
 		var u=players[id]
-		if id==multiplayer.get_unique_id() and u.hp>0:continue
+		if id==multiplayer.get_unique_id() and u.hp>0 and not restrained(u):
+			if others.has(id):
+				others[id].queue_free()
+				others.erase(id)
+			continue
 		if not others.has(id):
 			var n=HUNTER.new()
 			add_child(n)
@@ -3756,6 +3855,10 @@ func animate(dt):
 			other.recoil=0.
 		var swing=cos(other.cycle)
 		other.step_pose(dt,u,peer_profile,valley,gun_blocked.bind(id))
+		if restrained(u):
+			other.position=feet
+			other.pin(u.get("pin",MAUL_TIME),u.a-PI,u.get("recovery",0.))
+			continue
 		# Remote rigs alternate foot contact when the swing changes sign.
 		if signf(swing)!=signf(cos(other.cycle)) and feet.distance_squared_to(pos)<42.*42.:
 			remote_footstep(feet,u,other.velocity,signf(swing))
@@ -3780,6 +3883,37 @@ func update_ambience(dt):
 
 # Keep the fallen hunter in view without moving the camera through walls.
 var fall_camera=null
+var pin_camera=null
+func frame_pin(u):
+	var forward=Vector3.FORWARD.rotated(UP,u.a-PI)
+	var focus=u.p+UP*.72-forward*.28
+	var side=forward.cross(UP)
+	# Keep one angle throughout the struggle, including the rise.
+	if pin_camera==null:
+		var best=-INF
+		var sight=UP*.6
+		for angle in [-1.,1.]:
+			for height in [1.45,2.35]:
+				for along in [1.05,-.75]:
+					var offset=(side*angle*2.45+forward*along+UP*height).normalized()*3.15
+					if not valley.clear_line(focus,focus+offset*1.06):continue
+					var eye=focus+offset
+					var score=valley.foliage_visibility(u.p+UP*.4,eye)+valley.foliage_visibility(focus-forward,eye)
+					if score>best:
+						best=score
+						sight=offset
+		if best==-INF:
+			for i in range(10,1,-1):
+				var offset=(side+UP)*.21*i
+				if valley.clear_line(focus,focus+offset):
+					sight=offset
+					break
+		cam.position=focus+sight
+		cam.look_at(focus,forward if sight==UP*.6 else UP)
+		pin_camera=cam.transform
+	cam.transform=pin_camera
+	cam.fov=68.
+
 func frame_fall():
 	if fall_camera==null:
 		var focus=pos+UP*.8
@@ -3843,7 +3977,17 @@ func _physics_process(dt):
 		valley.update_view(pos)
 		pitch=0.
 		if overlay.opened:toggle_map(false)
-	if u.hp<=0 or last_hp<=0:
+	if restrained(u):
+		pos=u.p
+		local_jump.clear()
+		crouched=false
+		if exam.visible:close_exam()
+		if overlay.opened:toggle_map(false)
+		overlay.travel_until=0.
+		overlay.destination=null
+		overlay.inventory_until=0.
+		scanner.lower()
+	if u.hp<=0 or last_hp<=0 or restrained(u):
 		caller_open=false
 		device.reset_screen()
 		radio_held=false
@@ -3862,7 +4006,7 @@ func _physics_process(dt):
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	# The map owns the cursor and weapon controls, but leaves movement active.
 	if u.hp<=0 and chat.entry.visible:chat.close()
-	var can_move=u.hp>0 and not chat.entry.visible and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
+	var can_move=u.hp>0 and not restrained(u) and not chat.entry.visible and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
 	var live=can_move and not overlay.opened
 	scanner.advance(self,can_move,dt)
 	update_charge_ui(u,live,dt)
@@ -3903,7 +4047,7 @@ func _physics_process(dt):
 	if multiplayer.is_server():
 		var from_p=u.p
 		u.p=pos
-		u.a=yaw
+		if not restrained(u):u.a=yaw
 		u.pitch=pitch
 		u.aiming=can_aim
 		u.calling=caller_open and u.hp>0
@@ -3913,7 +4057,7 @@ func _physics_process(dt):
 		u.noise=noise
 		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
-	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open,radio_held)
+	elif u.hp>0 and not restrained(u) and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open,radio_held)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
@@ -3945,9 +4089,12 @@ func _physics_process(dt):
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
-	if u.hp<=0 and not perimeter.filming():
-		frame_fall()
-	if gear==2 and device.lift<=0. and handset.lift<=0.:
+	if restrained(u):
+		frame_pin(u)
+	else:
+		pin_camera=null
+		if u.hp<=0 and not perimeter.filming():frame_fall()
+	if gear==2 and not restrained(u) and device.lift<=0. and handset.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
 	kick=move_toward(kick,0.,dt*6.)
@@ -4004,10 +4151,10 @@ func _physics_process(dt):
 	if handheld:scanner.hide()
 	weapon_camera.fov=74. if handheld else cam.fov
 	flash.position=gun.transform*blink.position
-	glass.visible=gear==2 and not handheld and not overlay.opened
-	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
+	glass.visible=gear==2 and not restrained(u) and not handheld and not overlay.opened
+	optic.visible=gear==1 and not restrained(u) and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
-	gun.visible=u.hp>0 and not handheld and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
+	gun.visible=u.hp>0 and not restrained(u) and not handheld and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
 	hud.text=""
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)
