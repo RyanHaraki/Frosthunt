@@ -28,6 +28,24 @@ func _process(_dt):
 	hunt_input(keypress)
 	if gear!=0:errors.append("stow binoculars")
 	mouse.button_mask=0
+	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
+	hunt_input(mouse)
+	if preview!=7:errors.append("caller last")
+	hunt_input(mouse)
+	if preview!=6:errors.append("binoculars before caller")
+	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	hunt_input(mouse)
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	hunt_input(mouse)
+	if not caller_open or selected_item()!=7 or u.has("last_call"):errors.append("equip caller without calling")
+	mouse.pressed=false
+	_input(mouse)
+	keypress.keycode=KEY_7
+	hunt_input(keypress)
+	if caller_open or gear!=2:errors.append("switch to binoculars")
+	hunt_input(keypress)
+	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN
+	mouse.pressed=true
 	hunt_input(mouse)
 	if gear!=0 or preview!=0:errors.append("preview wrap")
 	for i in 4:hunt_input(mouse)

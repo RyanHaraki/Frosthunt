@@ -130,6 +130,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 |---|---|
 | 1–6 | Select or stow a weapon |
 | 7 or B | Use binoculars or return to the previous equipment |
+| 8 | Equip or stow the caller. Scroll to select a species. Left-click to call. |
 | Mouse wheel | Lower your sights or binoculars to highlight an item. Left-click within two seconds to equip it. Right-click to cancel and keep your current item. Number keys equip directly. |
 | Wheel with binoculars | Scroll up to zoom in and down to zoom out (3× to 8×). Press B or 7 to return to item selection. |
 | 0 | Stow all equipment |
@@ -146,7 +147,7 @@ Aim times start after you draw the weapon. Crouch to reduce recoil. General fog 
 | N | Open or close raptor debug controls |
 | Left click on map | Select a location. Click **Confirm Travel** to start the three-second countdown. |
 | Hold E | Crouch and inspect a print under the centre of the screen |
-| V | Equip or stow the caller. Scroll to select a species. Left-click to call. |
+| Hold V | Talk to nearby hunters in multiplayer. Release V to stop. |
 | T | Pulse the LiDAR scanner once every 10 seconds. The lower-right dial shows time remaining. Hold to keep the display up. |
 | X | Clear the compass bearing and lower the scanner |
 | E | Examine a nearby carcass |
@@ -185,7 +186,7 @@ You can walk, sprint, crouch and jump with the map open. The mouse controls the 
 
 ## Choose an approach
 
-Press **V** to raise the electronic caller. Watch the amber pixels light up as you raise the caller and fade as you lower it. Listen for rising beeps on startup and falling beeps on shutdown. You can call during startup. The amber screen shows the selected species. Only Raptor is available. Left-click or press **Enter** to call. Each press plays a new variation immediately. Press **V** or **Esc** to return to your previous gear. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
+Select the tool after binoculars or press **8** to raise the electronic caller. Watch the amber pixels light up as you raise the caller and fade as you lower it. Listen for rising beeps on startup and falling beeps on shutdown. You can call during startup. The amber screen shows the selected species. Only Raptor is available. Left-click or press **Enter** to call. Each press plays a new variation immediately. Press **8** or **Esc** to return to your previous gear. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
 
 Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. Grass can block sight in either direction. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
 
@@ -301,9 +302,11 @@ After friendly fire, approach the fallen hunter and press **E**. Select **Inspec
 
 Each impact restores the target’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole target.
 
+Hold **V** to speak. Allow microphone access when prompted. Check for **Talking** when you speak. Release **V** to stop. Your voice fades with distance. Hunters and raptors within 40 m can hear you. Test this with a stationary hunter behind a raptor. It can turn to investigate the sound without seeing you.
+
 Guests start near a living teammate when safe ground is available. Hunters block each other. Move diagonally to slide past. The gun lowers near solid cover and other hunters.
 
-During a multiplayer hunt, press **Enter** to type a message of up to 120 characters. Press **Enter** again to send it to the group. Press **Esc** to cancel. With the electronic caller up, **Enter** still plays the call. Lower it before you chat.
+During a multiplayer hunt, press **Enter** to type a message of up to 120 characters. Press **Enter** again to send it to the group. Press **Esc** to cancel. With the electronic caller up, **Enter** still plays the call. Lower it with **8** before you chat.
 
 Each message makes a soft pop. Other hunters see the text above your head. The last three messages appear briefly above the controls, even when the speaker is out of sight. Typing stops your movement, but the hunt continues.
 

@@ -1,0 +1,158 @@
+extends Node
+
+signal packet(data: PackedByteArray)
+
+const RANGE_METERS := 40.0
+const RATE := 16000
+const FRAME_MS := 40
+const PACKET_SIZE := RATE * FRAME_MS / 1000 # One μ-law byte per mono sample.
+const GATE := 0.004
+
+var transmitting := false
+var unavailable := false
+var _mic: AudioStreamPlayer
+var _capture: AudioEffectCapture
+var _speakers := {}
+var _held := false
+var _last_input := 0
+var _tail := 0
+var _levels := PackedVector2Array()
+
+func _ready() -> void:
+	# Expand the 256 possible μ-law values once for all listeners.
+	for code in 256:
+		var sample := signi(code - 128) * (pow(256.0, absf(code - 128) / 127.0) - 1.0) / 255.0
+		_levels.append(Vector2.ONE * clampf(sample, -1.0, 1.0))
+
+func _setup_input() -> void:
+	# Capture before the mute, so the player never hears their own microphone.
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, "Microphone")
+	AudioServer.set_bus_mute(index, true)
+	_capture = AudioEffectCapture.new()
+	_capture.buffer_length = 0.2
+	AudioServer.add_bus_effect(index, _capture)
+	_mic = AudioStreamPlayer.new()
+	_mic.stream = AudioStreamMicrophone.new()
+	_mic.bus = AudioServer.get_bus_name(index)
+	add_child(_mic)
+
+func talk(active: bool) -> void:
+	if not active:
+		if _held:
+			_mic.stop()
+			_capture.clear_buffer()
+			_held = false
+			transmitting = false
+			unavailable = false
+			_tail = 0
+		return
+	if not _held:
+		if not _mic:
+			_setup_input()
+		_held = true
+		_last_input = Time.get_ticks_msec()
+		_capture.clear_buffer()
+		_mic.play()
+		return
+	var count := roundi(AudioServer.get_mix_rate() * PACKET_SIZE / RATE)
+	# Discard old audio after a stall instead of bursting stale speech onto the network.
+	var excess := _capture.get_frames_available() - count * 2
+	if excess > 0:
+		_capture.get_buffer(excess)
+	while _capture.can_get_buffer(count):
+		_send_frame(_capture.get_buffer(count))
+	unavailable = Time.get_ticks_msec() - _last_input > 1500
+	if unavailable:
+		transmitting = false
+
+func _send_frame(frames: PackedVector2Array) -> void:
+	var mono := PackedFloat32Array()
+	mono.resize(PACKET_SIZE)
+	var energy := 0.0
+	var start := 0
+	for i in PACKET_SIZE:
+		var end := roundi((i + 1) * frames.size() / float(PACKET_SIZE))
+		var sample := 0.0
+		for j in range(start, end):
+			sample += frames[j].x + frames[j].y
+		sample /= 2 * (end - start)
+		mono[i] = sample
+		energy += sample * sample
+		start = end
+	if energy > 0.0:
+		_last_input = Time.get_ticks_msec()
+	# Keep quiet consonants for 120 ms after speech falls below the gate.
+	if energy >= GATE * GATE * PACKET_SIZE:
+		_tail = 3
+	elif _tail > 0 and energy > 0.0:
+		_tail -= 1
+	else:
+		_tail = 0
+		transmitting = false
+		return
+	var data := PackedByteArray()
+	data.resize(PACKET_SIZE)
+	for i in PACKET_SIZE:
+		var sample := clampf(mono[i], -1.0, 1.0)
+		data[i] = 128 + roundi(signf(sample) * log(1.0 + 255.0 * absf(sample)) * 127.0 / log(256.0))
+	transmitting = true
+	packet.emit(data)
+
+func hear(id: int, position: Vector3, data: PackedByteArray) -> void:
+	if data.size() != PACKET_SIZE:
+		return
+	var speaker: AudioStreamPlayer3D = _speakers.get(id)
+	if not speaker:
+		speaker = AudioStreamPlayer3D.new()
+		speaker.max_distance = RANGE_METERS
+		speaker.unit_size = 7.0
+		speaker.max_db = 6.0
+		var stream := AudioStreamGenerator.new()
+		stream.mix_rate = RATE
+		stream.buffer_length = 0.16
+		speaker.stream = stream
+		add_child(speaker)
+		_speakers[id] = speaker
+	speaker.global_position = position
+	var now := Time.get_ticks_msec()
+	var fresh := not speaker.has_stream_playback()
+	if fresh:
+		speaker.play()
+	var playback := speaker.get_stream_playback() as AudioStreamGeneratorPlayback
+	# One packet of lead time absorbs normal network and frame timing variation.
+	var prefill := fresh or now - int(speaker.get_meta("last_packet", 0)) > 100
+	var frames := PackedVector2Array()
+	if prefill:
+		frames.resize(PACKET_SIZE)
+	if not playback.can_push_buffer(PACKET_SIZE + frames.size()):
+		return
+	speaker.set_meta("last_packet", now)
+	for code in data:
+		frames.append(_levels[code])
+	playback.push_buffer(frames)
+
+func move_speaker(id: int, position: Vector3) -> void:
+	var speaker: AudioStreamPlayer3D = _speakers.get(id)
+	if speaker:
+		if Time.get_ticks_msec() - int(speaker.get_meta("last_packet", 0)) > 300:
+			remove_speaker(id)
+		else:
+			speaker.global_position = position
+
+func remove_speaker(id: int) -> void:
+	if _speakers.has(id):
+		_speakers[id].stop()
+		_speakers[id].queue_free()
+		_speakers.erase(id)
+
+func reset() -> void:
+	talk(false)
+	for id in _speakers.keys():
+		remove_speaker(id)
+
+func _exit_tree() -> void:
+	reset()
+	if _mic:
+		AudioServer.remove_bus(AudioServer.get_bus_index(_mic.bus))

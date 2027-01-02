@@ -559,7 +559,7 @@ func lobby():
 	frame.add_theme_stylebox_override("panel",panel)
 	page.add_child(guide)
 	label(guide,"FIELD GUIDE",93,256,23,AMBER)
-	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Caller / select / call","V / Wheel / Left click"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
+	var list=[["Move / sprint / jump","WASD / Shift / Space"],["Toggle crouch","C" if OS.has_feature("macos") else "C / Ctrl"],["Draw / stow weapon","1" if weapons.size()==1 else "1 – "+str(weapons.size())],["Binoculars",str(weapons.size()+1)+" / B"],["Caller / select / call",str(weapons.size()+2)+" / Wheel / Left click"],["Cycle / equip","Wheel / Left click"],["Zoom binoculars","Wheel"],["LiDAR (10 s)","T"],["Voice (multiplayer)","Hold V"],["Aim / fire","Right / left click"],["Steady aim","Hold Shift"],["Reload","R"],["Map / travel","M / Pick / Confirm"],["Examine body","E"],["Scores / pause","Tab / Esc"]]
 	if weapons.size()<=6:
 		list.remove_at(2)
 		for k in range(weapons.size()-1,-1,-1):list.insert(2,[weapons[k].title.left(17),str(k+1)])
@@ -854,6 +854,9 @@ func _ready():
 	optic.hide()
 	ui.add_child(overlay)
 	ui.add_child(chat)
+	var voice=preload("res://scripts/proximity_chat.gd").new()
+	voice.name="Voice"
+	add_child(voice)
 	cue_rng.randomize()
 	add_child(wind)
 	var sound=preload("res://audio/ambient/forest.wav")
@@ -1284,7 +1287,11 @@ var preview=-1
 var consumed_click=false
 var consumed_aim=false
 var crouched=false
+func item_count():
+	return weapons.size()+(1 if practice else 2)
+
 func selected_item():
+	if caller_open:return weapons.size()+1
 	if preview>=0 and elapsed<overlay.inventory_until:return preview
 	var mode=pending_gear if pending_gear>=0 else gear
 	if mode==2:return weapons.size()
@@ -1293,13 +1300,31 @@ func selected_item():
 
 func cycle_item(step):
 	var current=selected_item()
-	preview=posmod(current+step,weapons.size()+1) if current>=0 else (0 if step>0 else weapons.size())
+	preview=posmod(current+step,item_count()) if current>=0 else (0 if step>0 else item_count()-1)
 	overlay.inventory_until=elapsed+2.
 	hold_charge(false)
 	sample_sound(preload("res://audio/scroll.wav"),pos,true,-10.,1.+preview*.025)
 
 func choose_item(index,toggle=true):
-	if index<0 or index>weapons.size():return
+	if index<0 or index>=item_count():return
+	if index==weapons.size()+1:
+		if caller_open:
+			stow_caller()
+			return
+		hold_charge(false)
+		scanner.dismiss()
+		tracking.reading=null
+		pending_gear=-1
+		caller_previous=gear
+		draw_gear(0,slot)
+		device.press_time=0.
+		device.scroll_time=0.
+		caller_open=true
+		sample_sound(preload("res://audio/equip.wav"),pos,true,-10.,1.)
+		preview=-1
+		overlay.inventory_until=0.
+		return
+	if caller_open:stow_caller(false)
 	preview=-1
 	if toggle and selected_item()==index:
 		equip((previous_gear if gear==2 else gear) if index==weapons.size() else 0)
@@ -1471,7 +1496,7 @@ func _input(event):
 				return
 			if event.keycode in [KEY_M,KEY_T,KEY_E]:
 				stow_caller()
-			elif event.keycode==KEY_B or (event.keycode>=KEY_0 and event.keycode<=KEY_9):
+			elif event.keycode==KEY_0:
 				stow_caller(false)
 	if practice:
 		if event is InputEventKey and event.keycode==KEY_M:return
@@ -1560,23 +1585,6 @@ func hunt_input(event):
 			return
 		if event.keycode==KEY_E and tracking.candidate!=null and not nearest:
 			tracking.reading=tracking.candidate
-			return
-		if event.keycode==KEY_V and not practice:
-			if caller_open:
-				stow_caller()
-				return
-			hold_charge(false)
-			scanner.dismiss()
-			tracking.reading=null
-			pending_gear=-1
-			caller_previous=gear
-			draw_gear(0,slot)
-			device.press_time=0.
-			device.scroll_time=0.
-			caller_open=true
-			sample_sound(preload("res://audio/equip.wav"),pos,true,-10.,1.)
-			preview=-1
-			overlay.inventory_until=0.
 			return
 		if event.keycode==KEY_T:
 			hold_charge(false)
@@ -2865,9 +2873,9 @@ func sense(d):
 			watch=evidence
 			clue=source
 			sound_clue=heard
-		# Scans and charge sounds each give one fixed clue. They add no visual
+		# Scans, charge sounds and speech give fixed clues. They add no visual
 		# evidence and cannot trigger the close sprint attack.
-		for pulse in [u.get("scan_noise"),u.get("charge_noise")]:
+		for pulse in [u.get("scan_noise"),u.get("charge_noise"),u.get("voice_noise")]:
 			if pulse!=null and pulse.life==u.life and elapsed<pulse.until and not fleeing and not pulse.listeners.has(d.id):
 				if d.p.distance_squared_to(pulse.origin)<=pow(pulse.get("radius",SCAN_HEARING),2):
 					pulse.listeners[d.id]=true

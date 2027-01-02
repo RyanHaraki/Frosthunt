@@ -8,6 +8,7 @@ const ICONS={
 	"pistol":preload("res://textures/ui/gear/pistol.png"),
 	"thompson":preload("res://textures/ui/gear/thompson.png"),
 	"plasma":preload("res://textures/ui/gear/plasma.png"),
+	"caller":preload("res://art_caller.png"),
 	"binoculars":preload("res://textures/ui/gear/binoculars.png"),
 }
 var inventory_until=0.
@@ -220,9 +221,12 @@ func instrument(u):
 	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
 	draw_line(Vector2(149,644),Vector2(149,681),Color("766043"),1.)
-	if game.gear==0:
-		txt(46,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.weapons.size(),12,cream)
-		txt(46,676,"7/B   BINOCS",12,cream)
+	if game.caller_open:
+		txt(46,657,"%d   CALLER" % game.item_count(),12,cream)
+		txt(46,676,"LMB   CALL",12,cream)
+	elif game.gear==0:
+		txt(46,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.item_count(),12,cream)
+		txt(46,676,"%d/B   BINOCS" % (game.weapons.size()+1),12,cream)
 	var capacity=game.weapon.capacity
 	if game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
 		var title=game.weapon.title.to_upper()
@@ -301,8 +305,8 @@ func field_plate(panel,fade):
 
 func inventory():
 	var fade=smoothstep(0.,.25,inventory_until-game.elapsed)
-	var total=game.weapons.size()+1
-	var stride=floorf(minf(86.,602./total))
+	var total=game.item_count()
+	var stride=floorf(minf(86.,688./total))
 	var panel=Rect2(635-total*stride*.5,15,total*stride+10,78)
 	field_plate(panel,fade)
 	var active=game.selected_item()
@@ -318,8 +322,9 @@ func inventory():
 			draw_colored_polygon(PackedVector2Array([tip+Vector2(-6,0),tip+Vector2(6,0),tip+Vector2(0,6)]),brass)
 		elif i>0 and i!=active+1:
 			draw_line(rect.position+Vector2(0,5),rect.position+Vector2(0,63),Color(Color("766043"),fade))
-		var bino=i==total-1
-		var name_key="binoculars" if bino else game.weapons[i].resource_path.get_basename().get_file()
+		var tool=i>=game.weapons.size()
+		var title=("Binoculars" if i==game.weapons.size() else "Caller") if tool else game.weapons[i].title
+		var name_key=title.to_lower() if tool else game.weapons[i].resource_path.get_basename().get_file()
 		var icon=ICONS.get(name_key)
 		if icon:
 			var size=icon.get_size()
@@ -329,5 +334,4 @@ func inventory():
 			var light=1.6 if selected else 1.23
 			draw_texture_rect(icon,Rect2(pos,size),false,Color(light,light,light,fade))
 		txt(rect.position.x+5,32,str(i+1),11,brass if selected else cream)
-		var title="Binoculars" if bino else game.weapons[i].title
 		centered(Rect2(rect.position+Vector2(0,48),Vector2(stride,18)),title.to_upper(),11,brass if selected else cream)

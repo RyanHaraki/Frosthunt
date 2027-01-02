@@ -13,3 +13,6 @@ textures/vram_compression/import_etc2_astc=true
 
 [physics]
 3d/physics_engine="Jolt Physics"
+
+[audio]
+driver/enable_input=true

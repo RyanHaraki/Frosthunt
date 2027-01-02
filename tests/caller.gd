@@ -34,6 +34,9 @@ func _process(_dt):
 	toggle.keycode=KEY_V
 	toggle.pressed=true
 	hunt_input(toggle)
+	if caller_open or gear!=1:errors.append("voice key changed gear")
+	toggle.keycode=KEY_8
+	hunt_input(toggle)
 	if not caller_open or gear!=0 or u.gear!=0:errors.append("raise caller")
 	check_screen(errors,33)
 	var raised_y=device.position.y
