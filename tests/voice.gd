@@ -17,6 +17,18 @@ func run():
 	create_timer(24).timeout.connect(func():quit(1))
 	while game.players.size()<3 or game.others.size()<2:await process_frame
 	var voice=game.get_node("Voice")
+	var icon=voice.indicator
+	assert(icon is TextureRect and icon.texture and not icon.visible)
+	assert(not icon.get_rect().intersects(Rect2(1208,640,44,44)))
+	# Test the HUD without requesting access to a physical microphone.
+	voice._setup_input()
+	voice._mic.stream=AudioStreamGenerator.new()
+	press(true)
+	voice._physics_process(0.)
+	assert(icon.visible and icon.modulate.a>0. and icon.modulate.a<1.)
+	press(false)
+	voice._physics_process(0.)
+	assert(not icon.visible)
 	var id=game.multiplayer.get_unique_id()
 	var u=game.players[id]
 	game.chat.open()

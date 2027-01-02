@@ -2,15 +2,18 @@ extends "res://scripts/voice.gd"
 
 var hunt
 var held=false
-var indicator:Label
+var indicator=TextureRect.new()
 var listening={}
 
 func _ready() -> void:
 	super._ready()
 	hunt=get_parent()
-	indicator=hunt.label(hunt.ui,"",0,652,16)
-	indicator.size.x=1280
-	indicator.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	indicator.texture=preload("res://textures/ui/microphone.svg")
+	indicator.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	indicator.position=Vector2(1212,596)
+	indicator.size=Vector2(36,36)
+	indicator.draw.connect(draw_mic_status)
+	hunt.ui.add_child(indicator)
 	indicator.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	indicator.hide()
 	packet.connect(send_voice)
@@ -33,13 +36,18 @@ func _physics_process(_dt):
 	talk(held)
 	indicator.visible=held
 	if held:
-		indicator.text="Microphone unavailable" if unavailable else ("Talking" if transmitting else "Mic on")
-		indicator.modulate=Color("deba75") if transmitting and not unavailable else Color("f6e9cf")
+		indicator.modulate.a=.72 if transmitting or unavailable else .48
+		indicator.queue_redraw()
 	for id in listening.keys():
 		if hunt.closing or not _speakers.has(id) or not audible(id,listening[id]):
 			remove_speaker(id)
 			listening.erase(id)
 		else:move_speaker(id,mouth(hunt.players[id]))
+
+func draw_mic_status():
+	if unavailable:
+		indicator.draw_line(Vector2(5,5),Vector2(31,31),Color("18160e"),5.,true)
+		indicator.draw_line(Vector2(5,5),Vector2(31,31),Color("fff1c9"),2.5,true)
 
 func mouth(u):
 	return u.p+Vector3.UP*(1. if u.low else 1.6)
