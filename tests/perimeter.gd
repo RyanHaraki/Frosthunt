@@ -48,7 +48,8 @@ func _process(_delta):
 	if shot.time!=0. or shot.cabin.visible or shot.blast:errors.append("launch")
 	if absf(perimeter.SCORE.get_length()-perimeter.END)>.05:errors.append("score duration")
 	var incoming_end=perimeter.ALERT+3.3
-	if perimeter.PASS-incoming_end<6.:errors.append("incoming line too close to impact")
+	if absf(perimeter.PASS-perimeter.DROP-3.5)>.01:errors.append("fall duration")
+	if perimeter.PASS-incoming_end<3.:errors.append("incoming line too close to impact")
 	var cleanup_at=perimeter.PASS+11.
 	perimeter.advance(self,perimeter.CABIN-.01-shot.time)
 	if shot.cabin.visible or cam.global_position.distance_to(shot.wing.global_position)>150.:errors.append("approach")

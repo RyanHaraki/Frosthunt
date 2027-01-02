@@ -17,7 +17,8 @@ const BAY=17.5
 const ALERT=18.
 const DROP=21.
 const LOOK_UP=DROP+.92
-const PASS=28.
+const PASS=DROP+3.5
+const JET_CUE=22.4
 const END=PASS+11.
 var lens=ColorRect.new()
 var soundtrack=AudioStreamPlayer.new()
@@ -113,9 +114,13 @@ func advance(game,dt):
 		var fly:float
 		if t<BAY:fly=-2.+(t-BAY)*.6
 		elif t<DROP:fly=-2.+2.*(t-BAY)/(DROP-BAY)
-		else:fly=t-DROP
+		elif t<LOOK_UP:fly=t-DROP
+		else:
+			# Compress the descent at the camera cut. Preserve rack clearance.
+			var progress=(t-LOOK_UP)/(PASS-LOOK_UP)
+			fly=lerpf(LOOK_UP-DROP,Bomber.IMPACT,progress)
 		if fly<8.:s.wing.advance(fly,s.at)
-		if not s.local and prev<24.1 and t>=24.1:sound(JET,-12.,s.at)
+		if not s.local and prev<JET_CUE and t>=JET_CUE:sound(JET,-12.,s.at)
 		if t>=PASS:
 			if not s.blast:
 				s.blast=Blast.new()
