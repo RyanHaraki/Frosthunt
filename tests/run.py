@@ -14,6 +14,8 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(args + ["--import"], check=True, timeout=180)
     for mode in ("herd_only", "mixed"):
         subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
+    for mode in ("spino_only", "mixed"):
+        subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/spinosaurus.gd"), "--", mode], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/grass_sight.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/peek.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/obstacles.gd")], check=True, timeout=45)
@@ -43,4 +45,5 @@ with tempfile.TemporaryDirectory() as tmp:
     script.write_text(source)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/raptor_fall.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/para_fall.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/spino_fall.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/limb_clearance.gd")], check=True, timeout=45)

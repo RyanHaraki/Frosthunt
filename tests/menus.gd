@@ -34,7 +34,11 @@ func _process(_dt):
 	if valley.RESERVES.keys()!=[0,4,5,6] or reserves.get_child_count()!=5:errors.append("reserve list")
 	for place in ["Blackwater Basin","The Frozen Frontier","The Ashlands"]:
 		reserves.get_node(place).pressed.emit()
-		if not quarry.visible or quarry.mask!=1 or quarry.rows.get_child_count()!=1:errors.append(place+" animal list")
+		if place=="Blackwater Basin":
+			if not quarry.visible or quarry.mask!=5 or quarry.rows.get_child_count()!=2:errors.append("Basin animal list")
+			quarry.rows.get_node("Utahraptor").button_pressed=false
+			if quarry.mask!=4 or quarry.launch.disabled:errors.append("Spinosaurus alone")
+		elif not quarry.visible or quarry.mask!=1 or quarry.rows.get_child_count()!=1:errors.append(place+" animal list")
 		if place!="The Ashlands":back()
 	quarry.launch.pressed.emit()
 	if not playing or valley.reserve!=valley.ASHLANDS:errors.append("launch Ashlands")

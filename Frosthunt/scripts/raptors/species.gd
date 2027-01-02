@@ -257,3 +257,7 @@ func decode_pose(d,signal9):
 		d.attack=-1
 		d.charge=0.
 		d.check=0.
+
+func intimidate(game,d,source):
+	if d.has("maul") or d.hunt.mode=="escape" or d.lunge>0.:return
+	d.hunt.flee_from(d,game.valley,d.p-source,null,false)

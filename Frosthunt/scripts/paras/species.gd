@@ -1,4 +1,4 @@
-extends "res://scripts/animals/species.gd"
+extends "res://scripts/animals/skinned_species.gd"
 const Limbs=preload("res://scripts/paras/limbs.gd")
 const FRONT_PRINT=128
 const FRONT_SCALE=.54
@@ -6,7 +6,6 @@ const SURVEY_SPEED=1.64
 const Entity=preload("res://scripts/animals/entity.gd")
 const State=preload("res://scripts/animals/state.gd")
 const Model=preload("res://scripts/paras/model.gd")
-const Impact=preload("res://scripts/impact.gd")
 const Anatomy=preload("res://scripts/paras/anatomy.gd")
 var herd=preload("res://scripts/paras/herd.gd").new()
 
@@ -95,43 +94,11 @@ func play_call(game,at,kind,_listener,take,pitch):
 func hear_caller(game,d,source):
 	herd.hear_caller(game,d,source)
 
-func landmarks(r):
-	return [center(r),r.head.global_position]
-func center(r):
-	return r.global_transform*(r.body_frame*Model.CENTER)
-func marks(r,hits):
-	r.set_meta("hits",hits)
-	upload(r,hits)
-func upload(r,hits):
-	var mapped=[]
-	for hit in hits:
-		var joint=Anatomy.BONES.find(hit[0])
-		if joint>=0:mapped.append([r.get_bone_name(joint),hit[1],hit[2],hit[3]])
-	Impact.upload(r.coat,mapped,r)
-
 func new_ragdoll():
 	return preload("res://scripts/paras/fall.gd").new()
 
-func capture(r):
-	if not r.has_meta("ragdoll"):return r.get_meta("pose",{})
-	var bones=[]
-	for i in r.get_bone_count():bones.append(r.get_bone_pose(i))
-	return {bones=bones}
-
-func restore(r,pose):
-	if pose.has("bones"):
-		for i in pose.bones.size():r.set_bone_pose(i,pose.bones[i])
-		r.set_meta("ragdoll",true)
-		r.hide_mesh.extra_cull_margin=16.
-		r.body_frame=pose.bones[0]
-		r.head.transform=pose.bones[3].translated_local(Model.HEAD)
-	else:
-		r.set_meta("pose",pose)
-		r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.),pose.get("wade",0.),pose.get("swim",0.),pose.get("tail_lift",0.))
-	if r.has_meta("hits"):upload(r,r.get_meta("hits"))
-
-func update_body(body,_dt):
-	if body.rag.is_physics_processing() and body.marks:upload(body.model,body.marks)
+func apply_pose(r,pose):
+	r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.),pose.get("wade",0.),pose.get("swim",0.),pose.get("tail_lift",0.))
 
 func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	r.position=base
@@ -162,3 +129,6 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 		var rate=game.cue_rng.randf_range(.51,.66)*(1.25 if fore else 1.)
 		if not game.splash(plant,false,gain,rate,84.,true,false,slope,.8 if fore else 1.8):
 			game.sample_sound(sounds.steps[(step[i]+i)%3],plant,false,gain,rate,84.,true,true)
+
+func intimidate(game,d,source):
+	if d.herd.flight<=0.:herd.alarm(game,d,source)

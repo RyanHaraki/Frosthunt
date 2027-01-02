@@ -10,14 +10,19 @@ func run():
 	current_scene=game
 	await process_frame
 	seed(9182)
-	# Spawn both rigs from their normal roster. Exercise them on the Basin
+	# Spawn the Valley rigs and add the Basin species. Exercise them on the Basin
 	# terrain without changing which animals a hunter can select there.
 	game.start(0,0,3)
 	game.set_physics_process(false)
 	var land=game.valley
 	land.load_ground(4)
 	var falls=[]
-	for slot in [0,24]:
+	var spino=game.kinds[&"spinosaurus"]
+	spino.configure({key=&"spinosaurus",title="Spinosaurus",count=1},game.slots.size())
+	game.slots.append(spino)
+	game.dens.append(Vector2(1,190))
+	game.models.append(spino.model(game,4,true))
+	for slot in [0,24,spino.first]:
 		for direction in [1.,-1.]:
 			var d=game.beast(slot)
 			game.pack=[d]
@@ -30,6 +35,8 @@ func run():
 			if slot==0:
 				d.mem=45.
 				d.hunt.mode="rush"
+			elif slot==spino.first:
+				d.hunt.enter(d,d.hunt.RETREAT,30.)
 			else:
 				d.herd.flight=45.
 				d.herd.trip=d.goal
@@ -56,7 +63,7 @@ func run():
 				errors.append([d.species,"crossing",waded,paddled,peak,d.p,d.goal])
 		var animal=game.beast(slot)
 		var rig=game.models[slot]
-		animal.p=land.ground(15.+slot*.45,190.)
+		animal.p=land.ground(20. if slot==spino.first else 12.+slot*.67,190.)
 		Water.sample(land,animal)
 		animal.kind.animate(game,animal,rig,animal.p,0.,0.,Vector3.FORWARD,10.,.016)
 		var rag=animal.kind.new_ragdoll()

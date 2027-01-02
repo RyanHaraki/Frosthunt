@@ -1,4 +1,4 @@
-extends "res://scripts/animals/wounds.gd"
+extends "res://scripts/animals/skinned_anatomy.gd"
 const Limbs=preload("res://scripts/paras/limbs.gd")
 # Skeleton transforms map bind-space points directly into model space.
 const BONES=["Core","Neck","Throat","Skull","Jaw","Tail","Tail tip",
@@ -12,11 +12,8 @@ const VITALS=[
 	["Liver","Core",Vector3(0,1.46,-.29),Vector3(.39,.24,.36),"b36443",11,6.],
 	["Spine","Core",Vector3(0,2.44,-.07),Vector3(.097,.075,1.04),"dfce99",34,1.1],
 	["Gut","Core",Vector3(0,1.62,.43),Vector3(.44,.39,.47),"ae9176",5,1.3]]
-var volumes=[]
-func volume(i,point,radius):
-	volumes.append([null,BONES[i],point,radius])
 func _init():
-	organs=VITALS
+	super(BONES,VITALS)
 	volume(0,Vector3(0,1.86,.03),Vector3(.73,1.02,1.72))
 	volume(0,Vector3(0,1.83,-.88),Vector3(.58,.74,.88))
 	volume(1,Vector3(0,2.07,-1.71),Vector3(.41,.49,.61))
@@ -38,18 +35,3 @@ func _init():
 		volume(b+9,Vector3(side*Limbs.FRONT,.59,-1.),Vector3(.116,.42,.19))
 		volume(b+10,Vector3(side*Limbs.FRONT,.23,-1.17),Vector3(.11,.16,.13))
 		volume(b+11,Vector3(side*Limbs.FRONT,.094,-1.24),Vector3(.12,.098,.2))
-
-func trace(model,origin,dir,limit):
-	var inv=model.global_transform.affine_inverse()
-	var p=inv*origin
-	var ray=inv.basis*dir
-	var pose={animation=model.get_meta("pose",{})}
-	for i in BONES.size():pose[BONES[i]]=model.get_bone_pose(i)
-	var spans=[]
-	for part in volumes:
-		var hit=organ_crossing(part,pose,p,ray)
-		if hit.x<INF and hit.y>0.:spans.append([maxf(0.,hit.x),hit.y,part[1]])
-	if spans.is_empty():return {}
-	spans.sort_custom(func(a,b):return a[0]<b[0])
-	if spans[0][0]>limit:return {}
-	return {start=spans[0][0],spans=spans,p=p,ray=ray,pose=pose}

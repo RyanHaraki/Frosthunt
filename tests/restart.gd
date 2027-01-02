@@ -43,7 +43,7 @@ func run():
 	hosting=args[0]=="create"
 	var lan=args[2]=="lan"
 	var mode=args[3] if args.size()>3 else "basin"
-	var mask={"basin":1,"mixed":3,"herd":2}[mode]
+	var mask={"basin":5,"mixed":3,"herd":2}[mode]
 	var reserve=4 if mode=="basin" else 0
 	var code=""
 	room=args[1]+"/"
@@ -73,6 +73,7 @@ func run():
 		game.connect_button.pressed.emit()
 
 	for round_id in 3:
+		if mode=="basin":mask=4 if round_id==1 else 5
 		if mode=="mixed":mask=2 if round_id==1 else 3
 		phase="starting hunt "+str(round_id)
 		while not alive() or current_scene.players.size()!=2:await process_frame
@@ -81,7 +82,9 @@ func run():
 			return fail("Wrong reserve or stale menu")
 		if game.selected_species!=mask or game.pack.size()!=game.Species.population(reserve,mask):
 			return fail("Wrong animal selection")
-		if mode!="basin":
+		if mode=="basin":
+			if game.pack[-1].species!=&"spinosaurus" or game.roster.size()!=(2 if mask==5 else 1):return fail("Wrong Basin roster")
+		else:
 			if game.pack[-1].species!=&"parasaurolophus" or game.roster.size()!=(2 if mask==3 else 1):
 				return fail("Wrong caller or population")
 			# Confirm that the second snapshot page updates on mixed hunts.
@@ -117,8 +120,8 @@ func run():
 			if not game.players.has(guest):return fail("Guest vanished")
 		else:
 			mark(ready)
-		if mode=="mixed" and round_id==0:
-			phase="synchronizing the fallen herd animal"
+		if mode in ["mixed","basin"] and round_id==0:
+			phase="synchronizing the fallen animal"
 			if hosting:game.die(game.pack[-1],1,"Blood loss")
 			while game.remains.is_empty():await process_frame
 			var body=game.remains[0]
@@ -148,11 +151,12 @@ func run():
 		while not game.death_menu.visible or game.players.values().any(func(u):return u.hp>0):
 			await process_frame
 		await process_frame
-		if hosting and mode=="mixed":
+		if hosting and mode in ["mixed","basin"]:
 			var row=game.quarry.rows.get_node("Utahraptor")
 			row.button_pressed=round_id==1
 			await process_frame
-			if game.quarry.mask!=(2 if round_id==0 else 3):return fail("Replay selector")
+			var bit=4 if mode=="basin" else 2
+			if game.quarry.mask!=bit+round_id:return fail("Replay selector")
 		if round_id==0:
 			# The host can play immediately. The guest must opt in.
 			if hosting:

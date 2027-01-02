@@ -43,7 +43,7 @@ The controller checks up to 32 m ahead. It tries curves around isolated obstacle
 
 ## Share wading and swimming
 
-Set `float_depth` in metres from the standing foot anchor to the swimming waterline. Set `swim_speed` in metres per second. The defaults are 1.60 m and 3.4 m/s. Parasaurolophus uses 2.05 m and 2.8 m/s.
+Set `float_depth` in metres from the standing foot anchor to the swimming waterline. Set `swim_speed` in metres per second. The defaults are 1.60 m and 3.4 m/s. Parasaurolophus uses 2.05 m and 2.8 m/s. Spinosaurus uses 2.65 m and 5.1 m/s.
 
 - Use [Water.pace](../Frosthunt/scripts/animals/water.gd) on the target speed before acceleration. Advance the normal gait phase during swimming.
 - Use the resolved position for deck crossings. The navigation controller limits descent to the float depth. The host and guests derive `d.wade` and `d.swim` from that same position.
@@ -94,4 +94,12 @@ Add a case in `tests/limb_clearance.gd` for every catalog entry. Check each leg 
 
 Add a solo and mixed case in `tests/species.gd`. Check the model, caller, tracks, wound path, score and body cleanup. Check late joins and both replay orders. Verify that an excluded species has no live slots or caller entry.
 
-For a local smoke test, use `godot --path Frosthunt -- solo map=0 animals=3`. The current bits are 1 for Utahraptor and 2 for Parasaurolophus. The shooting range and lobby retain their Utahraptor specimen.
+For a local smoke test, use `godot --path Frosthunt -- solo map=0 animals=3`. The selection bits are 1 for Utahraptor, 2 for Parasaurolophus and 4 for Spinosaurus. The shooting range and lobby retain their Utahraptor specimen.
+
+## Spinosaurus
+
+Use [Spinosaurus](../Frosthunt/scripts/spino/species.gd) as a skinned predator example. The shared scripts in `scripts/animals` handle the species interface (`skinned_species.gd`), hit volumes (`skinned_anatomy.gd`) and ragdoll (`skinned_fall.gd`). For tracks, bit 128 without bit 64 selects a folded hand.
+
+The proportions follow [Ibrahim et al. (2014), figure 2A](https://d3qi0qp55mx5f5.cloudfront.net/paulsereno/i/docs/14-SCI-Spinosaurus.pdf#page=3). The four-legged gait and folded hands are artistic choices. [Sereno et al. (2022)](https://elifesciences.org/articles/80092) support a two-legged stance.
+
+Use `godot --path Frosthunt -- solo map=4 animals=4` for a single Spinosaurus. Use `animals=5` to include Utahraptors. Check encounters with `tests/spinosaurus.gd` and slope falls with `tests/spino_fall.gd`. Run `python3 tests/restart.py --lan --quarry basin` to check roster changes between hunts.

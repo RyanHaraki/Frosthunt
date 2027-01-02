@@ -106,7 +106,7 @@ func refresh():
 			mask|=animal.bit
 			total+=animal.count
 	if mask:choices[index]=mask
-	summary.text="%d animals selected" % total if mask else "Select at least one species."
+	summary.text="1 animal selected" if total==1 else ("%d animals selected" % total if mask else "Select at least one species.")
 	launch.disabled=mask==0
 	launch.self_modulate=Color.WHITE if mask else Color(.45,.45,.45)
 

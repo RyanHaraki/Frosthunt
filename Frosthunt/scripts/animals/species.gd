@@ -67,6 +67,7 @@ func survey_feet(survey,reader,land,d,p,yaw,side):
 
 func print_width(i):
 	return print_scale*(.39+.085*float((i*17+3)%24)/23.)
+func intimidate(_game,_d,_source):pass
 func hear_alarm(_d,_source):pass
 func bind_game(_game):pass
 func on_death(_d):pass

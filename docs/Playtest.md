@@ -14,6 +14,14 @@ Cross the reserve boundary to hear the company radio warning. Follow the arrow b
 
 Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species and counts for that reserve. Clear any species you want to exclude. Click the hunt button below the list. The host sets the selection for everyone. On the **Hunt over** screen, change the selection under **Next hunt** before you click **Hunt again**.
 
+### Spinosaurus in Blackwater Basin
+
+Select one Spinosaurus alone or with 12 Utahraptors. Search the banks near the three deep pools. Follow broad three-toed prints and smaller front prints. Watch the animal fish at the water’s edge and switch from wading to swimming.
+
+Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a reply. A paddle stroke can draw the animal toward you. Move sideways when it warns you and starts a charge.
+
+Press **E** near the body to check the wound path. A shot through the upper sail can miss the lungs. Watch for a wounded animal to retreat toward water. Check that the body floats after a kill in deep water.
+
 ### Parasaurolophus in Frostpine Valley
 
 Parasaurolophus can see a hunter up to 108.8 m away in clear air and 78.2 m away in thick mist. It can spot a nearby raptor within 37.4 m. Terrain and dense grass can block its view.
@@ -28,7 +36,7 @@ Press **8** to raise the caller. Scroll to **Parasaurolophus** and left-click. L
 
 ## Four hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km. Choose 24 Utahraptors, 12 Parasaurolophus, or both. The feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. Each selected Utahraptor starts on a separate feeding ground. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km. Choose 24 Utahraptors, 12 Parasaurolophus, or both. The feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|

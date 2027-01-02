@@ -70,6 +70,20 @@ void fragment(){
   if((bits&64)!=0){
    if((bits&128)!=0)d=foreprint(p);
    else d=hindprint(p,edge);
+  }else if((bits&128)!=0){
+   // The animal bears weight on folded fingers. The claw hooks stay clear.
+   d=length((p-vec2(.0,.074))*vec2(.76,1.))-.20;
+   for(int i=-1;i<=1;i++){
+    float j=float(i);
+    vec2 knuckle=p-vec2(.19*j,-.105+.055*j*j+.035*j);
+    d=join_pad(d,length(knuckle*vec2(1.,.83))-.114,.038);
+   }
+  }else if(length(MODEL_MATRIX[0].xyz)>.7){
+   // Broad toes and a long pad on the large theropod track.
+   d=length((p-vec2(.0,.18))*vec2(.94,.86))-.178;
+   d=join_pad(d,toe(p,vec2(-.088,.125),vec2(-.32,-.22),.092),.058);
+   d=join_pad(d,toe(p,vec2(.0,.118),vec2(.015,-.426),.108),.058);
+   d=join_pad(d,toe(p,vec2(.09,.12),vec2(.344,-.26),.103),.058);
   }else{
    d=length((p-vec2(.0,.19))*vec2(1.,.79))-.127;
    d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
