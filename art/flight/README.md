@@ -7,7 +7,8 @@ hunter sees the film. Other players see the live aircraft and impact.
 | Frames | Shot |
 | --- | --- |
 | 1–108 | Approach |
-| 109–300 | Two pilot close-ups, 96 frames each |
+| 109–204 | Both pilots in the shared flight deck |
+| 205–300 | Copilot response with the pilot at frame left |
 | 301–420 | Rear chase |
 | 421–526 | Bay opening and release at frame 505 |
 
@@ -23,6 +24,10 @@ Run these commands from the repository root. Use Blender 5.3 with Metal on Mac.
 The two render scripts load the editable Blender models. Each pilot wears an opaque
 wraparound visor. The visor reflects the sky and cockpit. Neither model
 uses a face mesh or a portrait texture.
+
+`Crew.blend` supplies the pilot model. `crewfilm.py` places two copies in one
+cabin and animates both heads on the same timeline. Keep the camera forward
+of the seats in both shots so the pilots face each other across the cut.
 
 ```sh
 blender -b --python-exit-code 1 -P art/flight/airfilm.py
