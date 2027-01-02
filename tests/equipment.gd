@@ -36,9 +36,14 @@ func _process(_dt):
 	if not radio_held or radio_on:errors.append("wheel select without switching on")
 	hunt_input(mouse)
 	if not radio_on or not consumed_click:errors.append("power on")
+	handset.advance(.12,elapsed,0.,0.,radio_held,radio_on)
+	if not is_equal_approx(handset.power,.5):errors.append("LCD opening")
+	handset.advance(.14,elapsed,0.,0.,radio_held,radio_on)
 	keypress.keycode=KEY_Z
 	hunt_input(keypress)
 	if radio_held or not radio_on:errors.append("stow powered radio")
+	handset.advance(.3,elapsed,0.,0.,radio_held,radio_on)
+	if handset.power!=1. or handset.lift!=0.:errors.append("LCD reset on stow")
 	keypress.keycode=KEY_1
 	hunt_input(keypress)
 	if not radio_on or gear!=1:errors.append("radio with weapon")
@@ -48,6 +53,10 @@ func _process(_dt):
 	elapsed+=.3
 	hunt_input(mouse)
 	if radio_on or not projectiles.is_empty():errors.append("power off")
+	handset.advance(.075,elapsed,0.,0.,radio_held,radio_on)
+	if not is_equal_approx(handset.power,.5):errors.append("LCD closing")
+	handset.advance(.1,elapsed,0.,0.,radio_held,radio_on)
+	if handset.power!=0.:errors.append("LCD off")
 	keypress.keycode=KEY_9
 	hunt_input(keypress)
 	if radio_held:errors.append("number stow")

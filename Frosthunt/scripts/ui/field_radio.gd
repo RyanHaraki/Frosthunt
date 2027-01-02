@@ -6,6 +6,7 @@ var lift := 0.
 var dial: MeshInstance3D
 var screen: MeshInstance3D
 var turn := 0.
+var power := 0.
 
 # Stack bevelled rings around the vertical axis. Paint the light into the
 # first-person view as the weapon viewport has no environment lighting.
@@ -115,10 +116,11 @@ func _ready():
 	if world_model:return
 	var plate = panel(Vector2(.424,.82),Vector3(0,-.028,.171),"ffffff")
 	plate.material_override.albedo_texture = ImageTexture.create_from_image(face())
-	panel(Vector2(.318,.142),Vector3(0,.236,.172),"5a5d50")
 	screen = panel(Vector2(.318,.142),Vector3(0,.236,.173),"ffffff")
-	screen.material_override.albedo_texture = display()
-	screen.hide()
+	var lcd = ShaderMaterial.new()
+	lcd.shader = preload("res://shaders/radio_lcd.gdshader")
+	lcd.set_shader_parameter("display",display())
+	screen.material_override = lcd
 	var glove = Glove.new()
 	add_child(glove)
 	glove.loft([[Vector3(1.36,-1.68,1.04),.39,.37,.82],
@@ -145,6 +147,8 @@ func advance(dt,now,stride,moving,equipped,active):
 	lift = move_toward(lift,1. if equipped else 0.,dt*4.)
 	turn = move_toward(turn,1. if active else 0.,dt*7.)
 	dial.rotation.y = lerpf(-.53,.53,turn)
-	screen.visible = active
+	# Only the power switch drives the LCD. Stowing leaves the display on.
+	power = move_toward(power,1. if active else 0.,dt / (.24 if active else .15))
+	screen.material_override.set_shader_parameter("power",power)
 	position = Vector3(.93+.03*sin(stride*.5)*moving,-.57+.016*cos(stride)*moving+.009*sin(now*2.)-2.35*(1.-lift)**2,-2.03)
 	rotation = Vector3(-.17-.30*(1.-lift),-.21,.13+.012*sin(now*1.6))

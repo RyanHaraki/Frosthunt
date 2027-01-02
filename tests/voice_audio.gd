@@ -13,6 +13,19 @@ func output_peak(output):
 		peak = peak.max(sample.abs())
 	return peak
 
+func measure_tone(voice, output, hz, radio):
+	var data = PackedByteArray()
+	for i in Voice.PACKET_SIZE:
+		var sample = 0.08 * sin(TAU * hz * i / Voice.RATE)
+		data.append(128 + roundi(signf(sample) * log(1.0 + 255.0 * absf(sample)) * 127.0 / log(256.0)))
+	output.clear_buffer()
+	voice.hear(3, Vector3.FORWARD, data, radio)
+	await create_timer(0.18).timeout
+	var energy = 0.0
+	for frame in output.get_buffer(output.get_frames_available()):
+		energy += frame.x * frame.x
+	return sqrt(energy / (AudioServer.get_mix_rate() * 0.04))
+
 func run():
 	var camera = Camera3D.new()
 	root.add_child(camera)
@@ -64,8 +77,20 @@ func run():
 	var radio = output_peak(output)
 	print("Radio channels at 320 m ", radio)
 	assert(radio.x > far.x and is_equal_approx(radio.x, radio.y))
+	var mid = await measure_tone(voice, output, 1200., true)
+	var bass = await measure_tone(voice, output, 100., true)
+	var treble = await measure_tone(voice, output, 6000., true)
+	var hiss = await measure_tone(voice, output, 0., true)
+	print("Radio mid, bass, treble, hiss ", [mid,bass,treble,hiss])
+	assert(mid > 0.025 and maxf(bass, treble) < mid * 0.35)
+	assert(hiss > 0.0001 and hiss < mid * 0.08)
+	await create_timer(0.1).timeout
+	assert(output_peak(output).length() < 0.00001)
 	voice.move_speaker(3, Vector3.LEFT)
 	assert(voice._speakers[3].max_distance == Voice.RANGE_METERS)
+	assert(voice._speakers[3].bus == voice._voice_bus)
+	assert(await measure_tone(voice, output, 0., false) < 0.00001)
+	assert(await measure_tone(voice, output, 100., false) > bass * 3.0)
 	voice.remove_speaker(3)
 	assert(voice._speakers.is_empty())
 	# A low-level microphone must open the gate. Three loud speakers must share one ceiling.

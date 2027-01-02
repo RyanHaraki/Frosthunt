@@ -15,6 +15,9 @@ var _mic: AudioStreamPlayer
 var _capture: AudioEffectCapture
 var _speakers := {}
 var _voice_bus: StringName
+var _radio_bus: StringName
+var _radio_levels := PackedVector2Array()
+var _static := RandomNumberGenerator.new()
 var _held := false
 var _last_input := 0
 var _tail := 0
@@ -25,6 +28,8 @@ func _ready() -> void:
 	for code in 256:
 		var sample := signi(code - 128) * (pow(256.0, absf(code - 128) / 127.0) - 1.0) / 255.0
 		_levels.append(Vector2.ONE * clampf(sample, -1.0, 1.0))
+		# A small radio amplifier compresses the loudest syllables.
+		_radio_levels.append(Vector2.ONE * (0.38 * tanh(sample * 3.4)))
 
 func _setup_input() -> void:
 	# Capture before the mute, so the player never hears their own microphone.
@@ -114,10 +119,28 @@ func _setup_output() -> void:
 	limiter.ceiling_db = -3.0
 	AudioServer.add_bus_effect(index, limiter)
 
+# Filter only the receiver. Both paths feed the same voice limiter.
+func _setup_radio() -> void:
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, "Radio")
+	_radio_bus = AudioServer.get_bus_name(index)
+	AudioServer.set_bus_send(index, _voice_bus)
+	var bass_cut := AudioEffectHighPassFilter.new()
+	bass_cut.cutoff_hz = 380.0
+	var treble_cut := AudioEffectLowPassFilter.new()
+	treble_cut.cutoff_hz = 3100.0
+	treble_cut.db = AudioEffectFilter.FILTER_24DB
+	AudioServer.add_bus_effect(index, bass_cut)
+	AudioServer.add_bus_effect(index, treble_cut)
+
 # Keep one playback buffer when switching between the talker and the receiver.
 func set_radio(speaker: AudioStreamPlayer3D, radio: bool) -> void:
 	if radio == (speaker.max_distance == 0.0):
 		return
+	if radio and _radio_bus == &"":
+		_setup_radio()
+	speaker.bus = _radio_bus if radio else _voice_bus
 	speaker.max_distance = 0.0 if radio else RANGE_METERS
 	speaker.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if radio else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	speaker.panning_strength = 0.0 if radio else 1.0
@@ -155,8 +178,13 @@ func hear(id: int, position: Vector3, data: PackedByteArray, radio := false) -> 
 	if not playback.can_push_buffer(PACKET_SIZE + frames.size()):
 		return
 	speaker.set_meta("last_packet", now)
-	for code in data:
-		frames.append(_levels[code])
+	if radio:
+		# Hiss lasts only as long as the received transmission.
+		for code in data:
+			frames.append(_radio_levels[code] + Vector2.ONE * _static.randf_range(-0.005, 0.005))
+	else:
+		for code in data:
+			frames.append(_levels[code])
 	playback.push_buffer(frames)
 
 func move_speaker(id: int, position: Vector3, radio := false) -> void:
@@ -183,5 +211,7 @@ func _exit_tree() -> void:
 	reset()
 	if _mic:
 		AudioServer.remove_bus(AudioServer.get_bus_index(_mic.bus))
+	if _radio_bus != &"":
+		AudioServer.remove_bus(AudioServer.get_bus_index(_radio_bus))
 	if _voice_bus != &"":
 		AudioServer.remove_bus(AudioServer.get_bus_index(_voice_bus))
