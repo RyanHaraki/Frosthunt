@@ -58,9 +58,12 @@ func draw_card():
 
 func _process(_dt):
 	var hunter=get_parent()
-	global_position=hunter.sk.global_transform*hunter.sk.get_bone_global_pose(hunter.bones.Head).origin+Vector3.UP*.32
+	global_position=hunter.overhead_position()
 	var camera=get_viewport().get_camera_3d()
 	if camera:
+		if hunter.voice_icon.visible:
+			# Leave the microphone directly above the head when text and voice overlap.
+			global_position+=camera.global_basis.y*hunter.voice_icon.pixel_size*(hunter.voice_icon.texture.get_height()+12.)
 		# Keep the text legible nearby, then let it shrink with distance.
 		var depth=camera.global_basis.z.dot(camera.global_position-global_position)
 		sprite.pixel_size=clampf(depth*tan(deg_to_rad(camera.fov*.5)),.01,12.)/360.

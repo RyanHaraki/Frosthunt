@@ -18,6 +18,9 @@ func run():
 	while game.players.size()<3 or game.others.size()<2:await process_frame
 	var voice=game.get_node("Voice")
 	var icon=voice.indicator
+	for hunter in game.others.values():
+		var mic=hunter.get_node("VoiceIcon")
+		assert(mic is Sprite3D and mic.texture==icon.texture and not mic.visible)
 	assert(icon is TextureRect and icon.texture and not icon.visible)
 	assert(not icon.get_rect().intersects(Rect2(1208,640,44,44)))
 	# Test the HUD without requesting access to a physical microphone.
@@ -74,10 +77,28 @@ func run():
 		await create_timer(.06).timeout
 	var saved=game.players.duplicate(true)
 	assert(voice.listening.size()==2 and not voice.listening.has(id))
+	voice._process(0.)
+	var peers=voice.listening.keys()
+	for other in peers:
+		var hunter=game.others[other]
+		var mic=hunter.get_node("VoiceIcon")
+		assert(mic.visible and mic.global_position.y>hunter.global_position.y)
+	# Expire one stream without a wall-clock delay or more network traffic.
+	voice._speakers[peers[0]].set_meta("last_packet",Time.get_ticks_msec()-500)
+	voice._physics_process(0.)
+	voice._process(0.)
+	assert(not game.others[peers[0]].get_node("VoiceIcon").visible)
+	assert(game.others[peers[1]].get_node("VoiceIcon").visible)
+	voice.receive(peers[0],game.players[peers[0]].life,data)
+	voice._process(0.)
+	assert(game.others[peers[0]].get_node("VoiceIcon").visible)
 	for other in voice.listening:
 		assert(voice._speakers.has(other))
 		game.players[other].p=game.players[id].p+Vector3.RIGHT*42.
 	voice._physics_process(0.)
+	voice._process(0.)
+	for other in peers:
+		assert(not game.others[other].get_node("VoiceIcon").visible)
 	assert(voice.listening.is_empty() and voice._speakers.is_empty())
 	for other in game.players:game.players[other].p=saved[other].p
 	print("Voice routing passed ",id)

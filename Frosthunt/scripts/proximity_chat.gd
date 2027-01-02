@@ -44,6 +44,13 @@ func _physics_process(_dt):
 			listening.erase(id)
 		else:move_speaker(id,mouth(hunt.players[id]))
 
+func _process(_dt):
+	# Use active playback so a silent push-to-talk key never identifies a hunter.
+	for id in hunt.others:
+		var speaker=_speakers.get(id)
+		var active=speaker and listening.has(id) and audible(id,listening[id]) and hunt.cam.global_position.distance_to(speaker.global_position)<speaker.max_distance
+		hunt.others[id].show_voice(active,hunt.cam)
+
 func draw_mic_status():
 	if unavailable:
 		indicator.draw_line(Vector2(5,5),Vector2(31,31),Color("18160e"),5.,true)

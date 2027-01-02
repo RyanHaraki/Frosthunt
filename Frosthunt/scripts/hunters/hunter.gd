@@ -11,6 +11,7 @@ const RIGHT=Vector3.RIGHT
 var skin_id:int
 var sk:Skeleton3D
 var bones={}
+var voice_icon=Sprite3D.new()
 var optics=Node3D.new()
 var scanner=Node3D.new()
 var velocity=Vector3.ZERO
@@ -46,7 +47,26 @@ func measure_held(held):
 	held_bounds.position-=OFFSET
 
 
+func overhead_position():
+	return sk.global_transform*sk.get_bone_global_pose(bones.Head).origin+UP*.32
+
+func show_voice(active,camera):
+	voice_icon.visible=active
+	if not active:return
+	voice_icon.global_position=overhead_position()
+	# Keep a 26 px icon at normal viewing distances. Let it shrink near the hearing limit.
+	var depth=camera.global_basis.z.dot(camera.global_position-voice_icon.global_position)
+	voice_icon.pixel_size=clampf(depth*tan(deg_to_rad(camera.fov*.5)),.01,20.)/360.*26./voice_icon.texture.get_height()
+
 func setup(index):
+	voice_icon.name="VoiceIcon"
+	voice_icon.texture=preload("res://textures/ui/microphone.svg")
+	voice_icon.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	voice_icon.offset.y=voice_icon.texture.get_height()*.5
+	voice_icon.modulate.a=.85
+	voice_icon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	voice_icon.hide()
+	add_child(voice_icon)
 	skin_id=index
 	model=MODELS[index].instantiate()
 	add_child(model)
