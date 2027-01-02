@@ -308,7 +308,7 @@ Guests start near a living teammate when safe ground is available. Hunters block
 
 During a multiplayer hunt, press **Enter** to type a message of up to 120 characters. Press **Enter** again to send it to the group. Press **Esc** to cancel. With the electronic caller up, **Enter** still plays the call. Lower it with **8** before you chat.
 
-Each message makes a soft pop. Other hunters see the text above your head. The last three messages appear briefly above the controls, even when the speaker is out of sight. Typing stops your movement, but the hunt continues.
+Each message makes a soft pop. Other hunters see the text above your head. Messages appear above the controls, even when the speaker is out of sight. When a fourth message arrives, the oldest one fades out. Typing stops your movement, but the hunt continues.
 
 The host plays Ranger. The other players get Scout, Veteran and Tracker in join order. A new player takes the first free outfit. Hold Tab to see the names and scores. Check your hands with a weapon or the scanner. Ranger has bare forearms. Scout wears orange sleeves, Veteran wears blue and Tracker wears olive. Each hunter has matching gloves in both views. Outfits do not change hunter abilities.
 

@@ -1,6 +1,20 @@
 extends VBoxContainer
 
 const LIMIT=120
+class Message extends Label:
+	var fade:Tween
+
+	func fade_out(delay:float,duration:float):
+		if fade:fade.kill()
+		fade=create_tween()
+		fade.tween_property(self,"modulate:a",0.,duration).set_delay(delay)
+		fade.tween_callback(queue_free)
+
+func style_text(control:Control):
+	control.add_theme_color_override("font_color",Color.WHITE)
+	control.add_theme_color_override("font_outline_color",Color.BLACK)
+	control.add_theme_constant_override("outline_size",3)
+
 var entry=LineEdit.new()
 var feed=VBoxContainer.new()
 
@@ -17,10 +31,12 @@ func _ready():
 	entry.max_length=LIMIT
 	entry.add_theme_font_size_override("font_size",17)
 	var box=StyleBoxFlat.new()
-	box.bg_color=Color("101916ef")
+	style_text(entry)
+	entry.add_theme_color_override("font_placeholder_color",Color.WHITE)
+	box.draw_center=false
 	box.border_color=Color("deba75")
 	box.border_width_left=3
-	box.content_margin_left=12
+	box.content_margin_left=8
 	box.content_margin_right=12
 	box.content_margin_top=6
 	box.content_margin_bottom=6
@@ -38,24 +54,13 @@ func close():
 	entry.hide()
 
 func post(speaker:String,body:String):
-	if feed.get_child_count()>=3:
-		var oldest=feed.get_child(0)
-		feed.remove_child(oldest)
-		oldest.queue_free()
-	var line=Label.new()
+	var line=Message.new()
 	line.text=speaker+"   "+body
 	line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	line.add_theme_font_size_override("font_size",16)
-	line.add_theme_color_override("font_color",Color("f6e9cf"))
-	var box=StyleBoxFlat.new()
-	box.bg_color=Color("0b171bd4")
-	box.content_margin_left=12
-	box.content_margin_right=12
-	box.content_margin_top=4
-	box.content_margin_bottom=4
-	line.add_theme_stylebox_override("normal",box)
+	style_text(line)
 	feed.add_child(line)
-	var fade=line.create_tween()
-	fade.tween_interval(8.)
-	fade.tween_property(line,"modulate:a",0.,.5)
-	fade.tween_callback(line.queue_free)
+	line.fade_out(8.,.5)
+	# Keep the three newest lines legible while older ones fade in place.
+	if feed.get_child_count()>=4:feed.get_child(-4).fade_out(0.,1.)
+	if feed.get_child_count()>=5:feed.get_child(-5).fade_out(0.,.18)
