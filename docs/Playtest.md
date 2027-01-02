@@ -26,6 +26,8 @@ Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Liste
 
 **On land.** A bite or claw strike kills you on dry ground. Spinosaurus can climb the bank after you. It steers toward moving hunters until its final lunge. Dodge as the jaws open. Keep moving or get behind a trunk. The animal can turn and attack again after a miss.
 
+**Submerged patrol.** Watch a crossing from the bank before you make a sound. Check that the sail disappears completely. Enter the water, then move quietly away from your splash. Watch where the animal surfaces.
+
 **Ambush.** Approach a deep pool on foot or swim into view. Watch the sail sink. Scan both sides of the pool for the ridge to surface briefly. Spinosaurus can approach from a different direction after it disappears. The submerged animal leaves no continuous trail. Each new splash can reveal your position. Dodge across the final approach when the head breaks the surface.
 
 **Escape.** Tap **Space** five times within four seconds if the jaws catch you. Each short bar records one tap. A teammate can free you by wounding or killing Spinosaurus. A swimming Spinosaurus can grab a wading hunter and tow them into the pool. Keep tapping if your head comes above water. The grip and your progress continue. At four seconds, a submerged hunter drowns. Above water, the animal finishes the bite.
@@ -388,3 +390,9 @@ Crouch in shallow or deep water to hear a soft swish with each step.
 Crouch and stop inside bamboo to hide. Dense stands also block sight across the stalks. Partial cover hides more of a still hunter at long range. Moving through the leaves makes a sound. A raptor can still investigate your last known position.
 
 Listen for light ripples in the shallows and longer swishes in deeper water. Your steps alternate between different recordings. Hunters, raptors and small runners use the same recordings. Dry decks stay quiet above the water.
+
+## Clue inspection
+
+Use the scanner near a Utahraptor and move behind cover. Watch the animal stop at the sound and look both ways. Listen for two short breaths as it lifts its nose. Step into view during the second turn to check that pursuit can interrupt the search.
+
+Repeat near a Parasaurolophus within 5 m of the sound. It checks from its current position. Watch for the herd to flee if you expose yourself. Try a caller near Spinosaurus and leave the call site before it arrives. Compare the head movements and sound direction on a guest client.

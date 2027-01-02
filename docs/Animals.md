@@ -54,6 +54,13 @@ Set `float_depth` in metres from the standing foot anchor to the swimming waterl
 
 ## Add behavior and sound
 
+### Inspect a clue
+
+Call [`d.hunt.observe.search(game,d,dt)`](../Frosthunt/scripts/animals/observe.gd) each tick at a reachable clue. Stop movement first. Continue the search while it returns true. Advance to the next behavior when it returns false. Stop calling it on contact, flight or a new destination. The shared controller cancels the pose on that tick.
+
+Use `d.hunt.head_yaw` for the head and `d.hunt.observe.lift` for nose elevation. Keep both in the captured death pose. Set `sniff_pitch` on the species. The host selects two different takes from three positional sounds. The network pose carries lift and yaw in the same float. A sniff adds no scent detection.
+
+
 Run decisions in `think` on the host. Advance bleeding, death timers and respawns. Update position, yaw, speed, gait phase and activity. Use the terrain and cover queries in the hunt. Handle nearby shots in `startled` and hits in `after_hit`.
 
 Set `caller_plate`, `caller_range` and a nonempty `caller_sounds` array. Implement `hear_caller` for the response. The host selects each sound variation. For animal calls, send `game.hunt_event(game.animal_call,d.id,d.p,event,0,take,pitch)`. Use a separate set of recordings for each call type. Use the cue generator for variations. Parasaurolophus cycles through four contact calls, three alarms and three distress calls per herd. See [the audio preparation script](../art/audio/herd_voices.py). Resolve the event in `play_call`. Use `ambient` for occasional movement cues. Set `predator` and implement `hear_alarm` to investigate herd calls.
@@ -114,9 +121,11 @@ The long call rises into a wavering whistle. A faster sequence of hoots signals 
 
 ### Ambushes and feeding
 
+On each cross-river patrol, Spinosaurus heads for a deep section of the channel. It spends 15–25 seconds diving and waiting before it resumes the crossing. The bed limits dive depth. A splash can interrupt the wait. The animal follows the sound underwater and rises near the clue to inspect it.
+
 The host sets `d.dive` in metres below the normal swimming position. `Water.sample` limits the dive to the riverbed. Guests recover depth from the transmitted foot position. Keep `d.p`, the rig and shot geometry together. Use `Water.stroke` for one faint ripple as the sail rises. Limit these ripples to one every 10 seconds. A dive follows the last recognized position and subsequent audible strokes. A submerged animal does not sample the hunter’s current position by sight.
 
-[Stalking](../Frosthunt/scripts/spino/stalk.gd) uses the shared navigation system to flank the last known position. The host checks depth along possible routes. A suitable route adds 11–17 seconds of stalking before the final approach. The animal briefly raises its sail once or twice. The shared water code moves the entire rig, including the hit volumes. Close encounters and shallow routes skip the delay.
+[Stalking](../Frosthunt/scripts/spino/stalk.gd) uses the shared navigation system to flank the last known position. The host checks depth along possible routes. A suitable route adds 15–21 seconds of stalking before the final approach. The animal briefly raises its sail once or twice. The shared water code moves the entire rig, including the hit volumes. Close encounters and shallow routes skip the delay.
 
 The territory extends 38 m from each of the three deep points in the home pool. A display starts a 24-second defense period. The animal can still attack nearby threats outside the territory.
 

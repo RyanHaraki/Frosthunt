@@ -16,6 +16,7 @@ var exam_pivot=Vector3(0,1.28,.42)
 var caller_plate:Texture2D
 var caller_sounds=[]
 var caller_range=230.
+var sniff_pitch=1.12
 var body_radius=.51
 var float_depth=1.60
 var swim_speed=3.4

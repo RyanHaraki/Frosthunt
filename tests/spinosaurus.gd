@@ -63,14 +63,21 @@ func run():
 		var catches=[]
 		var swam=false
 		var dry_walk=0.
-		for frame in 10200:
+		var hidden=0
+		var waits=0
+		for frame in 14400:
 			var prev=d.activity
 			var before=d.p
 			step(d)
+			if d.activity==B.LURK:
+				if prev!=B.LURK:waits+=1
+				if d.get("dive",0.)>2.28:hidden+=1
 			if d.activity==B.BANK and d.wade==0.:dry_walk+=before.distance_to(d.p)
 			if d.swim>.99:swam=true
 			if d.activity==B.CATCH and prev!=B.CATCH:catches.append(d.hunt.station)
 			if catches.size()==6:break
+		print("Underwater patrol ",pos," waits ",waits," hidden seconds ",hidden/60.)
+		check(waits==3 and hidden>3*13*60,["submerged crossings",pos,waits,hidden])
 		check(dry_walk>10.,["shoreline walk",dry_walk])
 		check(swam and catches==[0,1,2,3,4,5],["circuit",pos,catches])
 	# A single wet contact can draw it from across the pool. The next

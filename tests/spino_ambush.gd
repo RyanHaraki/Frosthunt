@@ -99,6 +99,36 @@ func run():
 		check(sideways>2.,["no flank",sideways])
 		check(relocated and warned,["submerged approach",d.p,d.activity])
 		if not noisy:check(d.activity==B.RECOVER and u.hp>0. and not u.has("drag"),"evaded")
+	# A splash can interrupt a quiet crossing without disclosing where
+	# the hunter moved afterwards.
+	d=place(20.,190.)
+	d.hunt.enter(d,B.LURK,20.)
+	u.p=land.ground(450.,450.)
+	for i in 130:step(d)
+	check(d.dive>2.28,"quiet patrol depth")
+	d.a=PI*.5
+	u.p=land.walk(Vector3(30.,20.,190.),true)
+	u.noise=g.SWIM_NOISE
+	g.check_debris(1,u,u.p-Vector3.RIGHT*.1)
+	var clue=u.p
+	u.noise=0.
+	u.p=land.ground(450.,450.)
+	for i in 6:step(d)
+	check(d.activity==B.CHECK and d.goal==clue and d.dive>2.28 and not d.hunt.quarry,"submerged sound approach")
+	var takes=[]
+	var peer=B.new()
+	var peak=0.
+	for i in 600:
+		step(d)
+		var o=d.hunt.observe
+		if not o.active:continue
+		peak=maxf(peak,o.lift)
+		if o.take>=0 and (takes.is_empty() or o.take!=takes.back()):takes.append(o.take)
+		var value=PackedFloat32Array([o.encode(d.hunt.head_yaw)])[0]
+		var angle=peer.observe.decode(value)
+		check(absf(peer.observe.lift-o.lift)<.003 and absf(angle-d.hunt.head_yaw)<.001,"guest sniff")
+		check(d.speed==0. and d.dive<.15 and d.goal==clue,"surface inspection")
+	check(takes.size()==2 and peak>.98 and not d.hunt.observe.active,["sniff cycle",takes,peak])
 	# Distant intruders receive a display. The animal remembers the intrusion
 	# for a limited time and ignores distant hunters outside its feeding area.
 	d=place(12.,190.)

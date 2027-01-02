@@ -14,6 +14,7 @@ func _init():
 	anatomy=Anatomy.new()
 	organs=Anatomy.VITALS
 	predator=true
+	sniff_pitch=.74
 	body_radius=1.22
 	float_depth=2.65
 	swim_speed=5.1
@@ -127,7 +128,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	r.set_meta("gait_base",base)
 	# The torso can still float while the snout is already over a bank.
 	# Bend the neck only for the slope the body has not already followed.
-	var aim=0.
+	var aim=.18*d.hunt.observe.lift
 	if action in [Behavior.CHARGE,Behavior.BITE] and d.wade>.05:
 		var shelf=game.valley.floor_at(base+slope*4.85)
 		var target=shelf.y+1.3

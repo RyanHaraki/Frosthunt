@@ -1,4 +1,5 @@
 extends RefCounted
+var observe=preload("res://scripts/animals/observe.gd").new()
 # The compact network pose, tracking and debug overlays share these fields.
 var mode="roam"
 var head_yaw=0.

@@ -11,6 +11,7 @@ var herd=preload("res://scripts/paras/herd.gd").new()
 
 func _init():
 	anatomy=Anatomy.new()
+	sniff_pitch=.92
 	body_radius=.85
 	float_depth=2.05
 	swim_speed=2.8
@@ -98,7 +99,7 @@ func new_ragdoll():
 	return preload("res://scripts/paras/fall.gd").new()
 
 func apply_pose(r,pose):
-	r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.),pose.get("wade",0.),pose.get("swim",0.),pose.get("tail_lift",0.))
+	r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.),pose.get("wade",0.),pose.get("swim",0.),pose.get("tail_lift",0.),pose.get("sniff",0.))
 
 func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	r.position=base
@@ -110,7 +111,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var front=fore_speed(prev.get("fore_speed",d.speed),d.speed,dt)
 	var wade=d.get("wade",0.)
 	var tail_lift=Model.WaterPose.tail_lift(game.valley,base,d.a,wade,5.1)
-	restore(r,{time=game.elapsed+d.id*3.7,speed=d.speed,fore_speed=front,raised=raised,call=call,phase=d.phase,yaw=d.hunt.head_yaw,
+	restore(r,{time=game.elapsed+d.id*3.7,speed=d.speed,fore_speed=front,raised=raised,call=call,phase=d.phase,yaw=d.hunt.head_yaw,sniff=d.hunt.observe.lift,
 		wade=wade,swim=d.get("swim",0.),tail_lift=tail_lift})
 	d.eye_offset=(r.head.global_position-base).rotated(Vector3.UP,-d.a)
 	d.chest_offset=(center(r)-base).rotated(Vector3.UP,-d.a)

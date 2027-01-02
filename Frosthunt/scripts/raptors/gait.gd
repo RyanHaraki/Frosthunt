@@ -153,7 +153,7 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	skull.position=core.position+core.basis*Vector3(0,.54,-1.39)
 	skull.rotation.y=h.head_yaw
 	skull.rotation.z=-.12*peek-roll*.85
-	skull.rotation.x=-.68*dip+.07*low-pitch*.72+.054*cos(2.*beat)*stride+.105*jump-.18*snap-.15*bite
+	skull.rotation.x=.24*h.observe.lift-.68*dip+.07*low-pitch*.72+.054*cos(2.*beat)*stride+.105*jump-.18*snap-.15*bite
 	# Keep the horizontal bearing exact when the body banks on a slope.
 	var angles=skull.global_rotation
 	angles.y=d.a+h.head_yaw

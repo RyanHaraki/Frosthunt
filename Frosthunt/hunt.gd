@@ -2706,7 +2706,7 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array,first:int):
 		if d.hp>0:AnimalWater.sample(valley,d,false)
 		# Living animals use the unused death timer for head rotation.
 		d.dead=data[j+8] if d.hp<=0. else 0.
-		d.hunt.head_yaw=data[j+8] if d.hp>0. else 0.
+		d.hunt.head_yaw=d.hunt.observe.decode(data[j+8] if d.hp>0. else 0.)
 		d.lunge=maxf(0.,data[j+9])
 		d.cool=maxf(0.,-data[j+9])
 		d.mem=1. if data[j+10]<4. else 0.
@@ -2971,8 +2971,15 @@ func caller_sound(id:int,source:Vector3,take:int,selection:int):
 const MAUL_TIME=3.
 const GET_UP=.85
 const AnimalWater=preload("res://scripts/animals/water.gd")
+const SNIFFS=[preload("res://audio/observe/sniff1.wav"),preload("res://audio/observe/sniff2.wav"),preload("res://audio/observe/sniff3.wav")]
+@rpc("authority","call_local","unreliable")
+func sniff(at,take,pitch):
+	if DisplayServer.get_name()=="headless" or at.distance_to(pos)>35.:return
+	sample_sound(SNIFFS[take],at,false,-5.,pitch,35.,true)
+
 func think(d,dt):
 	d.kind.think(self,d,dt)
+	d.hunt.observe.finish_tick(d.hunt,dt)
 	if d.hp>0:AnimalWater.sample(valley,d)
 
 func bite_clear(p,u):
@@ -3112,7 +3119,7 @@ func server(dt):
 			var page=pack.slice(first,first+PAGE_SIZE)
 			var data=hunters.duplicate()
 			for d in page:
-				data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,d.kind.encode_pose(d),d.dead if d.hp<=0. else d.hunt.head_yaw,d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
+				data.append_array(PackedFloat32Array([d.p.x,d.p.y,d.p.z,d.a,d.hp,-d.phase if d.hunt.mode=="stalk" else d.phase,d.speed,d.kind.encode_pose(d),d.dead if d.hp<=0. else d.hunt.observe.encode(d.hunt.head_yaw),d.lunge if d.lunge>0 else -maxf(0.,d.cool),atan2(d.p.x-d.goal.x,d.p.z-d.goal.z) if d.mem>0 else 10.]))
 			# Six four-bit perception states fit exactly in one float32. Keep the
 			# four-hunter snapshot below the ENet unreliable packet limit.
 			var order=players.keys()

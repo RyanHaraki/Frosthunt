@@ -40,17 +40,31 @@ static func habitat(land,anchor):
 				rows=pool
 	var route=[]
 	var deep=[]
+	var hides=[]
 	for j in rows.size():
 		var row=rows[(j+first)%rows.size()]
 		var middle=(row.x+row.y)*.5
 		# Alternate crossings with walks along the same bank.
 		var side=signf(anchor.x-(rows[first].x+rows[first].y)*.5)*(-1. if j%2 else 1.)
 		deep.append(land.ground(middle,row.z))
+		# A direct crossing can miss the deep channel. Find the closest
+		# stretch where the entire sail fits below the waterline.
+		var hide=Vector3.INF
+		var cost=INF
+		for z in range(-15,16):
+			for x in range(-10,11):
+				var dist=x*x+z*z
+				if dist>=cost:continue
+				var p=land.ground(middle+x,row.z+z)
+				if land.water_level(p)-p.y>=5.2:
+					hide=p
+					cost=dist
+		hides.append(hide)
 		for bank in [side,-side]:
 			var x=row.x if bank<0 else row.y
 			var shore=den(land,row,bank)
 			route.append({p=land.ground(x,row.z),face=Vector3.LEFT*bank,shore=shore})
-	return {route=route,deep=deep}
+	return {route=route,deep=deep,hides=hides}
 
 static func closest_pool(d):
 	var best=d.river.deep[0]

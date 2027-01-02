@@ -6,7 +6,7 @@ const Voice=preload("res://scripts/spino/voice.gd")
 const Limbs=preload("res://scripts/spino/limbs.gd")
 const UP=Vector3.UP
 const CLAW_RANGE=3.6
-enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED, STALK}
+enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED, STALK, LURK}
 const Drag=preload("res://scripts/hunters/drag.gd")
 const Fishing=preload("res://scripts/spino/fishing.gd")
 const Predation=preload("res://scripts/spino/predation.gd")
@@ -21,6 +21,7 @@ var last_seen=-INF
 var next_sample=0.
 var lead=Vector3.ZERO
 var focus_until=0.
+var lurked=false
 var station=0
 var ashore=false
 var timer=0.
@@ -28,7 +29,6 @@ var bellow=0.
 var reply=-1.
 var commitment=Vector3.ZERO
 var struck=false
-var patience=0.
 var caller_ready=0.
 var alert_lock=0.
 
@@ -59,6 +59,7 @@ func patrol(d):
 		enter(d,PATROL,35.)
 
 func next_station(d):
+	lurked=false
 	station=(station+1)%d.river.route.size()
 	ashore=false
 	patrol(d)
@@ -82,7 +83,6 @@ func investigate(d,point):
 	d.goal=point
 	d.mem=12.
 	if d.activity!=CHECK:enter(d,CHECK,22.)
-	patience=2.8
 
 func hear_caller(game,d,source):
 	if d.hp<=0 or source.distance_to(d.p)>d.kind.caller_range:return
@@ -350,6 +350,7 @@ func flat_distance(a,b):
 	return Vector2(a.x-b.x,a.z-b.z).length()
 
 func think(game,d,dt):
+	if not observe.active:head_yaw=move_toward(head_yaw,0.,dt*3.)
 	if d.has("grip") and not Drag.tick(game,d,dt) and d.activity==DRAG and d.hp>0.:
 		quarry=false
 		ambush=false
@@ -362,7 +363,12 @@ func think(game,d,dt):
 		return
 	game.bleed(d,dt)
 	if d.hp<=0. or d.activity==DRAG:return
-	if d.activity not in [STALK,DIVE,DRAG] and d.get("dive",0.)>0.:
+	# Stay below the surface on the approach to a sound. Start rising
+	# before reaching it so the nostrils clear the water for inspection.
+	var hidden=d.activity==LURK or (d.activity==CHECK and d.get("dive",0.)>.55 and flat_distance(d.goal,d.p)>6.)
+	if hidden:
+		d.dive=move_toward(d.get("dive",0.),Stalk.DEEP,dt*1.85)
+	elif d.activity not in [STALK,DIVE,DRAG] and d.get("dive",0.)>0.:
 		d.dive=move_toward(d.dive,0.,dt*4.6)
 	timer-=dt
 	d.mem=maxf(0.,d.mem-dt)
@@ -397,6 +403,7 @@ func think(game,d,dt):
 	var gap=flat_distance(d.goal,d.p)
 	match d.activity:
 		CHECK:
+			if d.fresh<=0.:quarry=false
 			if d.mem<=0. or timer<=0. or flat_distance(d.p,River.closest_pool(d))>67.:
 				alert_lock=game.elapsed+5.
 				patrol(d)
@@ -404,10 +411,19 @@ func think(game,d,dt):
 			else:
 				d.speed=0.
 				turn(d,flat(d.goal-d.p),dt,2.)
-				patience-=dt
-				if patience<=0.:patrol(d)
+				if not quarry and d.get("dive",0.)<.15 and not observe.search(game,d,dt):patrol(d)
+		LURK:
+			# Hold a crossing even when no hunter has entered the pool.
+			turn(d,flat(d.goal-d.p),dt,.45)
+			if timer<=0.:enter(d,BANK,30.)
 		BANK:
-			if gap>.48 and timer>0.:
+			var hide=d.river.hides[station>>1]
+			if not lurked and station%2 and hide.is_finite() and timer>0.:
+				if d.swim>.98 and Stalk.depth(game.valley,d.p)>=5.08:
+					lurked=true
+					enter(d,LURK,randf_range(15.,25.))
+				else:move_to(game,d,dt,4.7,hide)
+			elif gap>.48 and timer>0.:
 				move_to(game,d,dt,minf(4.7 if station%2 else 2.45,.7+gap*1.4))
 			else:
 				ashore=true

@@ -102,7 +102,7 @@ func setup(d,first_id,land,dens):
 	d.phase=randf()*TAU
 	d.herd={group=group,offset=(group-first_id)*7.,route=route(land,center),watch=0.,focus=d.p,flight=0.,delay=0.,
 		voice=0.,next_call=randf_range(4.,15.),confidence=0.,
-		trip=Vector3.ZERO,blocked=0.,call_lock=0.}
+		trip=Vector3.ZERO,blocked=0.,call_lock=0.,inspect=false}
 
 # Natural contact calls are independent of danger and player caller cues.
 # Remember a sound position, never a moving target or visual evidence.
@@ -190,6 +190,7 @@ func alarm(game,d,origin):
 		state.trip=d.p+away*123.+(member.home-d.home)
 		member.avoid=0.
 		state.watch=0.
+		state.inspect=false
 		state.confidence=0.
 		state.voice=0.
 		member.hunt.mode="escape"
@@ -201,7 +202,7 @@ func alarm(game,d,origin):
 		# finish before a wounded animal answers from its new position.
 		h.distress=game.elapsed+2.1
 
-func notice(game,d,where):
+func notice(game,d,where,sound=true):
 	var h=d.herd
 	if h.watch<=0.:
 		quiet_group(game,d)
@@ -214,11 +215,16 @@ func notice(game,d,where):
 			other.herd.focus=where
 	h.watch=3.2
 	h.focus=where
+	# Grazers never walk toward a threat. Only inspect a sound already
+	# within reach. Neighbours that merely see the lookout keep watching.
+	h.inspect=sound and d.p.distance_squared_to(where)<=25.
 
 func sense(game,d):
 	var h=d.herd
 	var strongest=0.
 	var threat=d.p
+	var heard=false
+	var clear=false
 	for u in game.players.values():
 		if u.hp<=0. or u.p.distance_squared_to(d.p)>game.valley.sight*game.valley.sight:continue
 		var at=u.p+UP*u.get("lift",0.)
@@ -229,6 +235,7 @@ func sense(game,d):
 		var step=impact!=null and impact.life==u.life and game.elapsed<impact.until and d.p.distance_to(impact.origin)<=impact.reach
 		var evidence=0.
 		if sample[0]:
+			if sample[5]>=.45:clear=true
 			evidence=.1*sample[5]/game.recognition_time(dist,sample[4],sample[3],u.low,u.noise)
 			if dist<6. and sample[5]>=.999:evidence=1.
 		if sample[1] or step:
@@ -236,6 +243,7 @@ func sense(game,d):
 		if evidence>strongest:
 			strongest=evidence
 			threat=impact.origin if step and not sample[0] else at
+			heard=sample[1] or step
 		for pulse in [u.get("scan_noise"),u.get("charge_noise"),u.get("voice_noise"),u.get("radio_noise"),u.get("switch_noise")]:
 			if pulse==null or pulse.life!=u.life or game.elapsed>=pulse.until or pulse.listeners.has(d.id):continue
 			if d.p.distance_to(pulse.origin)>pulse.get("radius",game.SCAN_HEARING):continue
@@ -250,7 +258,8 @@ func sense(game,d):
 		return
 	h.confidence=maxf(0.,h.confidence+(strongest if strongest>0. else -.065))
 	if h.confidence>=1.:alarm(game,d,threat)
-	elif strongest>0. and h.confidence>=.15:notice(game,d,threat)
+	elif strongest>0. and h.confidence>=.15:notice(game,d,threat,heard)
+	if clear:h.inspect=false
 
 func advance(game,d,dt,speed):
 	var h=d.herd
@@ -295,6 +304,7 @@ func think(game,d,dt):
 	if d.hp<=0.:return
 	var h=d.herd
 	h.watch-=dt
+	if h.inspect and d.hunt.observe.active:h.watch=maxf(h.watch,dt)
 	h.voice-=dt
 	h.flight-=dt
 	h.delay-=dt
@@ -325,7 +335,11 @@ func think(game,d,dt):
 	if d.stun>0. or h.delay>0. or looking:
 		d.speed=0.
 		d.activity=ALERT
-		if looking:d.a=rotate_toward(d.a,d.a+glance,dt*.87)
+		if looking:
+			d.a=rotate_toward(d.a,d.a+glance,dt*.87)
+			if h.inspect:
+				var available=d.stun<=0. and h.delay<=0. and h.voice<=0. and not h.has("reply")
+				h.inspect=available and d.hunt.observe.search(game,d,dt)
 	elif h.flight>0.:
 		d.activity=FLEE
 		d.goal=h.trip

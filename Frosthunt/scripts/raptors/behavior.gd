@@ -463,6 +463,10 @@ func move_raptor(d,dt):
 		d.phase+=dt*d.kind.gait.phase(d.speed)
 		return
 	if tactical<0 and d.mem<=0:
+		# A caller detour ends at a cautious standoff, not the hunter.
+		if d.has("detour") and d.p.distance_to(d.detour.site)<3.:
+			d.speed=0.
+			if d.hunt.observe.search(game,d,dt):return
 		var resting=false
 		if not d.kind.caller.walking(d,d.kind.territories,dt):
 			resting=d.kind.territories.roam(d,dt)

@@ -366,6 +366,9 @@ func investigate(d,where,listen=true):
 		sweep_left=0.
 	search_left=clampf(6.+d.p.distance_to(where)/1.8,8.,70.)
 
+func can_inspect(d):
+	return d.fresh<=0. and d.fury<=0. and d.lunge<=0. and d.charge<=0. and d.cool<=0. and d.stun<=0.
+
 func search(d,land,dt):
 	search_left-=dt
 	var offset=d.goal-d.p
@@ -378,7 +381,12 @@ func search(d,land,dt):
 	if sweep_left<=0. and distance>2.25 and search_left>0.:
 		point=d.goal
 		return minf(5.6 if quarry else 2.35,distance*.95)
+	# Inspect the clue once before probing either side. A route timeout
+	# far from the clue can trigger the sweep, but never a sniff.
 	if sweep_left<=0.:
+		if distance<=2.25 and can_inspect(d) and observe.search(d.kind.behavior.game,d,dt):
+			stopped=true
+			return 0.
 		sweep_left=15. if quarry else 6.
 		sector=-1
 		sweep_heading=heading if distance>.25 else d.a
@@ -441,8 +449,11 @@ func plan(d,land,dt):
 		return 16.4 if timer>1.2 else 10.8
 	# Losing visual contact also leaves a last known point. Never resume
 	# a patrol mid-pursuit unless the hunter left or respawned.
-	if d.mem<=0. and d.prey!=0 and mode in ["rush","stalk"]:
-		investigate(d,d.goal,false)
+	if d.prey!=0 and mode in ["rush","stalk"]:
+		# Start investigating on arrival instead of waiting motionless
+		# for pursuit memory to expire. Never interrupt a committed attack.
+		if can_inspect(d) and d.p.distance_to(d.goal)<(4. if sprint_clue else 3.):d.mem=0.
+		if d.mem<=0.:investigate(d,d.goal,false)
 	if mode=="search":return search(d,land,dt)
 	if mode!="stalk":return -1.
 	if d.mem<=0:

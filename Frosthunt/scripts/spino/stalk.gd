@@ -2,8 +2,8 @@ extends RefCounted
 
 # The host picks a submerged path. Guests receive the actual foot height,
 # including each brief rise. Never use a hidden hunter's live position here.
-const MIN_TIME=11.
-const MAX_TIME=17.
+const MIN_TIME=15.
+const MAX_TIME=21.
 const DEEP=2.58
 const COVER=4.99
 var duration=0.
@@ -22,8 +22,8 @@ func begin(land,d):
 	waypoint=d.p
 	course_until=0.
 	crest=randf_range(1.55,1.78)
-	sightings=[randf_range(3.1,5.2)]
-	if randf()<.58:sightings.append(duration-randf_range(3.,4.4))
+	sightings=[randf_range(5.,8.)]
+	if randf()<.22:sightings.append(duration-randf_range(3.,4.4))
 	choose_course(land,d,0.)
 	# Start from the shelf only if a submerged route is within reach.
 	if depth(land,waypoint)<COVER:return 0.

@@ -39,7 +39,7 @@ func _init() -> void:
 func _around(pivot:Vector3, turn:Basis) -> Transform3D:
 	return Transform3D(turn,pivot-turn*pivot)
 
-func pose(time: float, speed: float, alert: float, calling: float, phase := -1., head_yaw := 0., fore_speed := -1., wade := 0., swim := 0., tail_lift := 0.) -> void:
+func pose(time: float, speed: float, alert: float, calling: float, phase := -1., head_yaw := 0., fore_speed := -1., wade := 0., swim := 0., tail_lift := 0., sniff := 0.) -> void:
 	var stride := Limbs.stride(speed)
 	if phase < 0.:
 		phase = time*TAU*speed/stride
@@ -61,11 +61,11 @@ func pose(time: float, speed: float, alert: float, calling: float, phase := -1.,
 	set_bone_pose(0,body_frame)
 	var raised := maxf(wade,maxf(maxf(alert,calling),walk*.89))
 	var bend := lerpf(-1.075 + .038*sin(3.*time),.038+.17*calling,raised)
-	bend += .021*breath+.054*walk*cos(2.*phase)-.12*upright
+	bend += .105*sniff+.021*breath+.054*walk*cos(2.*phase)-.12*upright
 	var yaw := (head_yaw+.076*sin(.85*time))
 	var neck := _around(NECK,Basis(Vector3.UP,yaw*.51)*Basis(Vector3.RIGHT,bend))
 	var pivot := neck*HEAD
-	var tilt := lerpf(-.904,-.055,raised)+.32*calling+.043*breath
+	var tilt := lerpf(-.904,-.055,raised)+.2*sniff+.32*calling+.043*breath
 	var gaze := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt-pitch)
 	var skull := Transform3D(gaze,pivot-gaze*HEAD)
 	set_bone_pose(1,body_frame*_around(NECK,Basis(Vector3.UP,yaw*.195)*Basis(Vector3.RIGHT,bend*.79)))

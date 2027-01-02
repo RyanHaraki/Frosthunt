@@ -31,7 +31,7 @@ func run():
 	var snaps=0
 	var lost=null
 	var dt=1./60.
-	for i in 11000:
+	for i in 15000:
 		g.tick+=1
 		g.elapsed+=dt
 		w.advance(dt,g.elapsed,g.players)
