@@ -6,6 +6,10 @@ The host can enable **Allow friendly fire** before selecting **Host hunt**. It s
 
 A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** to start a fresh hunt on the same map. In multiplayer, the host can restart after all hunters die. Each guest clicks **Hunt again** to join the next hunt. If you click first, wait for the host. The invite code stays the same. Click **Main menu** to leave. If you host, this ends the session for all hunters. Start a new hunt from the menu.
 
+## Reserve security
+
+Cross the reserve boundary to hear the company radio warning. Follow the arrow back within 10 seconds to cancel the strike. Each hunter has a separate timer. Once the timer expires, the company sends a stealth bomber. Only the hunter who stayed outside loses the hunt.
+
 ## Four hunting reserves
 
 Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.

@@ -931,6 +931,24 @@ func slope_pace(p:Vector3,direction:Vector3)->float:
 	if grade<=.5 or (district and district.on_deck(p)):return 1.
 	return lerpf(1.,.34,smoothstep(.5,MAX_GRADE,grade))
 
+# Height samples and tiles continue past the atlas. Reserve a full sprint
+# beyond its edge for the return countdown, without extending fast travel.
+func offshore(p:Vector3)->bool:
+	return reserve==ASHLANDS and p.y<19. and p.x*p.x+p.z*p.z>1100.*1100. and h(p.x,p.z)<18.65
+
+func outside_hunt(p:Vector3)->bool:
+	return maxf(absf(p.x),absf(p.z))>extent or offshore(p)
+
+func return_point(p:Vector3)->Vector3:
+	var q=Vector3(clampf(p.x,-extent,extent),p.y,clampf(p.z,-extent,extent))
+	if offshore(q):
+		var step=Vector3(-q.x,0,-q.z).normalized()*2.
+		for i in 600:
+			q+=step
+			q.y=h(q.x,q.z)
+			if q.y>=18.65:break
+	return q
+
 func accessible(p:Vector3)->bool:
 	if reserve==ASHLANDS:
 		var point=Vector2(p.x,p.z)
@@ -942,6 +960,7 @@ func accessible(p:Vector3)->bool:
 # A single flat triangle can sit inside a steep or impassable cliff.
 func can_land(p:Vector3)->bool:
 	# Leave a margin below the walking limit for arrivals on exposed ridges.
+	if outside_hunt(p):return false
 	if gradient(p).length_squared()>.49 and not (district and district.on_deck(p)):return false
 	if not accessible(p):return false
 	# The heightfield inside the mountain is only exposed in the three passages.
@@ -1008,8 +1027,9 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 		p=q
 	return p
 func walk(p,hunter=false,pad=.31):
-	p.x=clamp(p.x,-extent,extent)
-	p.z=clamp(p.z,-extent,extent)
+	var limit=extent+(128. if hunter else 0.)
+	p.x=clamp(p.x,-limit,limit)
+	p.z=clamp(p.z,-limit,limit)
 	for t in nearby(p):
 		if abs(t.x-p.x)>.74 or abs(t.z-p.z)>.74:continue
 		var d=Vector3(p.x-t.x,0,p.z-t.z)
@@ -1017,9 +1037,13 @@ func walk(p,hunter=false,pad=.31):
 			if d.length()<.001:d=Vector3.RIGHT*.001
 			p+=d.normalized()*(.32+.26*t.w-d.length())
 	p=push_stones(p,pad)
-	p.x=clampf(p.x,-extent,extent)
-	p.z=clampf(p.z,-extent,extent)
-	if district:return district.resolve(p,hunter)
+	p.x=clampf(p.x,-limit,limit)
+	p.z=clampf(p.z,-limit,limit)
+	if district:
+		p=district.resolve(p,hunter)
+		# Keep the hunter at wading depth while the company calls them back.
+		if hunter and offshore(p):p.y=18.66
+		return p
 	return floor_at(p)
 func clear_line(a,b):
 	if rock_blocked(a,b):return false

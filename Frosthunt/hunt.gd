@@ -29,6 +29,7 @@ var weapon_camera=Camera3D.new()
 var weapon_view=SubViewport.new()
 var weapon_image=TextureRect.new()
 var flash=OmniLight3D.new()
+var perimeter=preload("res://scripts/world/perimeter.gd").new()
 var ui=CanvasLayer.new()
 var menu=Control.new()
 var ip=LineEdit.new()
@@ -359,6 +360,7 @@ func quit_game():
 		if a is AudioStreamPlayer or a is AudioStreamPlayer3D:
 			a.stop()
 			a.stream=null
+	perimeter.stop_audio()
 	if basin_audio:basin_audio.stop_all()
 	# Menu ambience also needs a mixer tick to release stopped streams.
 	var tree=get_tree()
@@ -820,6 +822,7 @@ func _ready():
 	grade.material.shader=preload("res://shaders/grade.gdshader")
 	ui.layer=2
 	add_child(ui)
+	ui.add_child(perimeter)
 	overlay.game=self
 	debug_panel.setup(self)
 	ui.add_child(damage)
@@ -1220,6 +1223,7 @@ func hunt_again():
 func offer_replay():
 	if closing:return
 	replay_offered=true
+	perimeter.hide()
 	inspect_button.hide()
 	if exam.visible:close_exam()
 	if replay_requested:
@@ -3324,6 +3328,31 @@ func send_routes():
 	for peer in route_clients.keys():
 		if not players.has(peer):route_clients.erase(peer)
 		else:receive_routes.rpc_id(peer,points)
+@rpc("authority","call_local","reliable")
+func perimeter_warning(active:bool):
+	if closing or replay_offered:return
+	ui.move_child(perimeter,-1)
+	perimeter.warn(active)
+
+@rpc("authority","call_local","reliable")
+func airstrike(id:int,at:Vector3,forward:Vector3):
+	if closing or replay_offered:return
+	perimeter.launch(self,id,at,forward)
+
+func check_perimeter(id,u):
+	if practice:return
+	var outside=u.hp>0 and valley.outside_hunt(u.p)
+	if outside!=u.has("return_by"):
+		if outside:u.return_by=elapsed+perimeter.GRACE
+		else:u.erase("return_by")
+		if id==1:perimeter_warning(outside)
+		else:perimeter_warning.rpc_id(id,outside)
+	elif outside and elapsed>=u.return_by:
+		# Commit on the host. No late movement or travel can dodge the flyover.
+		u.erase("return_by")
+		hunt_event(airstrike,id,u.p,Vector3.FORWARD.rotated(UP,u.a))
+		down_hunter(u,Vector3.ZERO,"Reserve security")
+
 func server(dt):
 	if practice and exam.visible:return
 	ballistics(dt)
@@ -3333,6 +3362,7 @@ func server(dt):
 		var u=players[hunter_id]
 		if friendly_fire:bleed_hunter(u,dt)
 		update_travel(u,hunter_id)
+		check_perimeter(hunter_id,u)
 		if u.has("scan_wave"):scan_animals(hunter_id,u)
 		if hunter_id!=1 and jump_tick(u,u.p,dt):
 			record_contact(u,u.p,1,[0.,18.,0.])
@@ -3486,6 +3516,10 @@ func animate(dt):
 			if hunter_marks.has(id):n.set_hits(hunter_marks[id])
 		var other=others[id]
 		var feet=u.p+UP*u.get("lift",0.)
+		if perimeter.eliminated.has(id):
+			var strike=perimeter.strikes.get(id)
+			other.visible=strike!=null and strike.time<perimeter.PASS
+			continue
 		if u.hp<=0:
 			if not other.rag:
 				other.position=feet
@@ -3700,7 +3734,7 @@ func _physics_process(dt):
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
-	if u.hp<=0:
+	if u.hp<=0 and not perimeter.filming():
 		frame_fall()
 	if gear==2 and device.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
@@ -3769,7 +3803,7 @@ func _physics_process(dt):
 	hud_bg.visible=hud.visible
 	hud_bg.size=Vector2(hud.get_minimum_size().x+34,47)
 	center.text=""
-	if u.hp<=0:
+	if u.hp<=0 and not perimeter.filming():
 		var survivors=players.values().any(func(other):return other.hp>0)
 		if not death_menu.visible:
 			ui.move_child(death_menu,-1)
@@ -3788,6 +3822,7 @@ func _physics_process(dt):
 	if practice:practice.queue_redraw()
 	else:sightings.observe(self,live)
 	debug_panel.refresh(u,noise,low)
+	perimeter.advance(self,dt)
 func eject(hull=false,index=0):
 	var shell=MeshInstance3D.new()
 	shell.mesh=CylinderMesh.new()
