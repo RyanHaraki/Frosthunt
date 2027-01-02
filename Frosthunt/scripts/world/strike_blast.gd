@@ -3,6 +3,7 @@ extends Node3D
 const CLOUD=preload("res://textures/terrain/turbulence.png")
 const Plume=preload("res://shaders/strike.gdshader")
 enum { CAP, STEM, DUST, FRONT, VEIL, GLOW, EJECTA, CINDERS }
+const LIFETIME=[11.,10.3,7.7,1.9,8.,3.8,4.2,11.]
 var clouds=[]
 var light=OmniLight3D.new()
 var veil:MeshInstance3D
@@ -56,6 +57,7 @@ func setup(at:Vector3):
 				node.extra_cull_margin=210.
 				continue
 			var dir=Vector3.RIGHT.rotated(Vector3.UP,i*2.399963+rng.randf_range(-.21,.21))
+			if kind==CAP:mat.set_shader_parameter("roll_axis",Vector3.UP.cross(dir))
 			var fraction=(i+rng.randf())/count
 			var ground=0.
 			if kind==CINDERS and "valley" in get_parent():
@@ -88,6 +90,9 @@ func advance(t:float):
 		var a=c[2]
 		var b=c[3]
 		var kind=c[4]
+		# Skip expired shells before sampling the terrain and computing transforms.
+		node.visible=(kind!=CINDERS or t>1.) and t<LIFETIME[kind]
+		if not node.visible:continue
 		var diameter=1.+swell*(23.+b*14.)
 		var height=top
 		var radius=0.
@@ -99,7 +104,6 @@ func advance(t:float):
 				aspect=.74+.32*b
 				radius=sqrt(a)*(swell*12.+rise*23.)+rise*4.*sin(roll)
 				height+=rise*(b*17.-a*17.+6.*cos(roll))
-				node.material_override.set_shader_parameter("roll_axis",Vector3.UP.cross(c[1]))
 				# A cooler skirt curls under the rolling crown.
 				if a>.73:
 					height-=rise*5.
@@ -149,8 +153,6 @@ func advance(t:float):
 				diameter=2.+swell*147.
 				height*=.73
 				drift.z+=.1
-		node.visible=(kind!=CINDERS or t>1.) and t<[11.,10.3,7.7,1.9,8.,3.8,4.2,11.][kind]
-		if not node.visible:continue
 		node.position=c[1]*radius+Vector3.UP*height+drift
 		var depth=diameter*(.75+.48*a) if kind<=DUST else diameter
 		node.scale=Vector3(diameter,diameter*aspect,depth)

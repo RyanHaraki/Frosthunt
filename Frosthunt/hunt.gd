@@ -877,6 +877,7 @@ func _ready():
 	ui.layer=2
 	add_child(ui)
 	ui.add_child(perimeter)
+	perimeter.warm_shaders(valley)
 	overlay.game=self
 	debug_panel.setup(self)
 	ui.add_child(damage)

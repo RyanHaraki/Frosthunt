@@ -28,6 +28,7 @@ var bearing=0.
 var strikes={}
 var eliminated={}
 var muted_world=false
+var latency=0.
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -43,6 +44,48 @@ func _ready():
 	add_child(soundtrack)
 	soundtrack.stream=SCORE
 	soundtrack.volume_db=-1.
+
+# Compatibility compiles shaders on first draw. Exercise the live camera cuts
+# once during startup in a tiny isolated viewport, never in the player's world.
+func warm_shaders(land):
+	if DisplayServer.get_name()=="headless" or get_tree().has_meta("strike_prepared"):return
+	get_tree().set_meta("strike_prepared",true)
+	var preview=SubViewport.new()
+	preview.size=Vector2i(128,128)
+	preview.own_world_3d=true
+	preview.msaa_3d=get_viewport().msaa_3d
+	preview.render_target_update_mode=SubViewport.UPDATE_ONCE
+	add_child(preview)
+	var camera=Camera3D.new()
+	preview.add_child(camera)
+	camera.environment=land.e
+	preview.add_child(land.sun.duplicate())
+	camera.position=Vector3(0,60,300)
+	var sky=FlightSky.new()
+	preview.add_child(sky)
+	sky.setup()
+	sky.advance(0.,camera)
+	var wing=Bomber.new()
+	preview.add_child(wing)
+	wing.setup(Vector3.ZERO,Vector3.FORWARD)
+	wing.position=Vector3(0,65,195)
+	wing.payload.position=Vector3(0,50,195)
+	var blast=Blast.new()
+	preview.add_child(blast)
+	blast.land=land
+	blast.setup(Vector3.ZERO)
+	blast.advance(1.)
+	blast.light.omni_range=96.
+	var ground=Wreckage.new()
+	preview.add_child(ground)
+	ground.warm_shaders(land)
+	if land.tiles.has(Vector2i.ZERO):
+		preview.add_child(land.tiles[Vector2i.ZERO].duplicate())
+	var post=ColorRect.new()
+	post.material=lens.material
+	post.size=preview.size
+	preview.add_child(post)
+	RenderingServer.frame_post_draw.connect(preview.queue_free,CONNECT_ONE_SHOT)
 
 # Leave the local film and voice chat on Master. Never mute a spectator.
 func restore_world():
@@ -101,6 +144,7 @@ func launch(world,id,at,forward):
 		if bus>=0 and not AudioServer.is_bus_mute(bus):
 			AudioServer.set_bus_mute(bus,true)
 			muted_world=true
+		latency=AudioServer.get_output_latency()
 		soundtrack.play()
 	var wing=Bomber.new()
 	world.add_child(wing)
@@ -122,7 +166,7 @@ func advance(game,dt):
 		var s=strikes[id]
 		var prev=s.time
 		if s.local and soundtrack.playing and DisplayServer.get_name()!="headless":
-			var cursor=soundtrack.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
+			var cursor=soundtrack.get_playback_position()+AudioServer.get_time_since_last_mix()-latency
 			s.time=maxf(prev,cursor)
 		else:
 			s.time+=dt
@@ -159,7 +203,7 @@ func advance(game,dt):
 			var wing=s.wing
 			if t>=LOOK_UP:
 				s.film=null
-			elif s.film and not s.film.seek(t):
+			elif s.film and not s.film.present(t):
 				push_error("Cannot read reserve film frame")
 				s.film=null
 			var prev_camera=s.get("last_view",cam.global_basis)

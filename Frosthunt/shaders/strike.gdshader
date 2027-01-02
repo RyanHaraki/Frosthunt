@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled;
+render_mode unshaded, cull_back, depth_draw_never, fog_disabled;
 uniform sampler2D field:repeat_enable, filter_linear_mipmap;
 #include "res://shaders/terrain_height.gdshaderinc"
 uniform bool follow_ground=false;
@@ -11,6 +11,8 @@ uniform vec3 trail;
 uniform int kind;
 uniform float opacity=1.0;
 
+// Cull shell backs before shading. Wind the ground, trails and veil toward
+// the camera and mirror their UVs in fragment() to preserve the noise pattern.
 void vertex(){
 	vec3 center=MODELVIEW_MATRIX[3].xyz;
 	vec2 size=vec2(length(MODEL_MATRIX[0].xyz),length(MODEL_MATRIX[1].xyz));
@@ -23,16 +25,16 @@ void vertex(){
 		float swell=textureLod(field,offset+surface.xy*.12+surface.z*.077,1.).g-.5;
 		POSITION=PROJECTION_MATRIX*MODELVIEW_MATRIX*vec4(VERTEX*(1.+.52*swell),1.);
 	}else if(kind==3){
-		vec3 point=(MODEL_MATRIX*vec4(VERTEX.x,0.,VERTEX.y,1.)).xyz;
+		vec3 point=(MODEL_MATRIX*vec4(VERTEX.x,0.,-VERTEX.y,1.)).xyz;
 		if(follow_ground){point.y=height_at(point.xz)+1.45;}
 		POSITION=PROJECTION_MATRIX*VIEW_MATRIX*vec4(point,1.);
 	}else if(kind==6){
 		vec3 ray=(VIEW_MATRIX*vec4(trail,0.)).xyz;
 		vec2 axis=ray.xy;
-		vec2 across=vec2(-axis.y,axis.x)/max(.001,length(axis));
+		vec2 across=vec2(axis.y,-axis.x)/max(.001,length(axis));
 		POSITION=PROJECTION_MATRIX*vec4(center+ray*VERTEX.y+vec3(across*size.x*VERTEX.x,0.),1.);
 	}else if(kind==4){
-		POSITION=vec4(VERTEX.xy*2.,1.,1.);
+		POSITION=vec4(VERTEX.xy*vec2(2.,-2.),1.,1.);
 	}
 }
 
@@ -48,16 +50,18 @@ float billow(vec2 uv){
 void fragment(){
 	vec2 p=UV*2.-1.;
 	if(kind<=2){
-		if(!FRONT_FACING){discard;}
 		p=normalize(NORMAL).xy*vec2(1.,-1.);
 	}
 	float r2=dot(p,p);
 	if(kind==3){
+		p.y=-p.y;
 		float edge=length(p)+.035*(texture(field,p*.37).r-.5);
+		if(edge<.77||edge>.966){discard;}
 		float crest=smoothstep(.77,.94,edge)*(1.-smoothstep(.94,.966,edge));
 		ALBEDO=vec3(1.,.87,.68);
 		ALPHA=.49*crest*(1.-smoothstep(.68,1.9,age));
 	}else if(kind==4){
+		p.y=-p.y;
 		vec2 uv=p*vec2(.29,.18)*(1.-.07*age)+vec2(age*.048,age*.031);
 		float haze=billow(uv);
 		ALBEDO=mix(vec3(.19,.15,.128),vec3(.65,.58,.49),haze-.11*p.y);
@@ -66,6 +70,7 @@ void fragment(){
 		ALBEDO=vec3(1.,.57,.17);
 		ALPHA=.43*pow(max(0.,1.-r2),3.)*(1.-smoothstep(.4,3.8,age));
 	}else if(kind==6){
+		p.x=-p.x;
 		float h=1.-UV.y;
 		float n=billow(offset+vec2(.14*p.x,.81*h-.07*age));
 		float band=1.-smoothstep(.14,.96,abs(p.x)+.67*h+(n-.5)*1.5);
@@ -102,6 +107,7 @@ void fragment(){
 			density+=detail*1.45;
 			n+=detail*.76;
 		}
+		if(density<=-.17){discard;}
 		float coverage=smoothstep(-.17,.34,density)*(1.-smoothstep(.52,1.,r2));
 		if(kind==7){
 			float flame=smoothstep(.41,.78,n+.44*p.y-.18*r2+.08*sin(age*11.+offset.x*31.));
