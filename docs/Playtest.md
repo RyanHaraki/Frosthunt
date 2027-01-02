@@ -22,11 +22,13 @@ In a mixed hunt, watch for a Utahraptor near the pool. Spinosaurus can chase a r
 
 Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a reply. A paddle stroke can draw the animal toward you.
 
-**Territory.** Approach a fishing pool on foot. A distant intruder can trigger a display. Back away or break sight. Return within 24 seconds to test a faster attack. Move sideways after the animal commits to a charge.
+**Territory.** Approach a fishing pool on foot. A distant intruder can trigger a display. Back away or break sight. Return within 24 seconds to test a faster attack. Close attacks can start without a roar.
+
+**On land.** A bite or claw strike kills you on dry ground. Spinosaurus can climb the bank after you. It steers toward moving hunters until its final lunge. Dodge as the jaws open. Keep moving or get behind a trunk. The animal can turn and attack again after a miss.
 
 **Ambush.** Swim across the pool in view of Spinosaurus. Watch for the sail to sink and a broken white wake to approach. Each new splash can reveal your position. Change direction when the animal surfaces and commits to the strike.
 
-**Escape.** Tap **Space** five times within four seconds if the jaws catch you. Each short bar records one tap. A teammate can free you by wounding or killing Spinosaurus. Shallow water can also break its grip. Repeat without tapping to test drowning.
+**Escape.** Tap **Space** five times within four seconds if the jaws catch you. Each short bar records one tap. A teammate can free you by wounding or killing Spinosaurus. A swimming Spinosaurus can grab a wading hunter and tow them into the pool. Keep tapping if your head comes above water. The grip and your progress continue. At four seconds, a submerged hunter drowns. Above water, the animal finishes the bite.
 
 Press **E** near the body to check the wound path. A shot through the upper sail can miss the lungs. Watch for a wounded animal to retreat toward water. Check that the body floats after a kill in deep water.
 

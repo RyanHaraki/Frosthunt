@@ -97,12 +97,15 @@ func run():
 		u.hp=100.
 		u.p=land.ground(40.+gap,190.)
 		d.goal=u.p
-		d.hunt.enter(d,B.WARN,1.16)
+		d.prey=1
+		d.life=u.life
+		d.hunt.quarry=true
+		d.hunt.confront(g,d,u.p,gap)
 		var dodge=gap==15. and not u.has("dodged")
 		var attacks=[]
 		for i in 300:
 			step(d)
-			if d.activity==B.CHARGE and dodge:
+			if d.activity==B.BITE and dodge:
 				u.p=land.ground(55.,195.)
 				u.dodged=true
 			if not attacks.has(d.activity):attacks.append(d.activity)

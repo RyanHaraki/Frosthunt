@@ -1,6 +1,6 @@
 extends RefCounted
 
-# Water bites hold one swimmer. Only the host owns the grip and the air clock.
+# A bite in water holds one hunter. Only the host owns the grip timer.
 const DURATION=4.
 const STROKES=5
 const UP=Vector3.UP
@@ -9,7 +9,7 @@ const Navigation=preload("res://scripts/animals/navigation.gd")
 
 static func begin(game,d,u):
 	if d.has("grip") or game.restrained(u) or u.hp<=0. or d.hp<=0.:return false
-	if not game.valley.hunter_swimming(u.p) or d.swim<.5:return false
+	if d.swim<.5 or game.water_level(u.p)<=u.p.y+u.get("lift",0.):return false
 	var id=game.players.find_key(u)
 	if id==null:return false
 	game.set_gear(id,0,u.slot)
@@ -27,7 +27,7 @@ static func begin(game,d,u):
 	u.next_stroke=0.
 	d.prey=id
 	d.life=u.life
-	d.grip={id=id,life=u.life}
+	d.grip={id=id,life=u.life,tow=tow_direction(game.valley,d)}
 	d.speed=0.
 	return true
 
@@ -57,6 +57,26 @@ static func release_grip(game,d,u):
 		u.p=game.valley.walk(u.p,true)
 		u.noise=game.SWIM_NOISE
 
+# Pull backwards when the channel permits. If the tail points up the
+# bank, swim forward or across the current instead of beaching the jaws.
+static func tow_direction(land,d):
+	var forward=FORWARD.rotated(UP,d.a)
+	var side=forward.cross(UP)
+	var best=Vector3.ZERO
+	var score=-INF
+	for direction in [-forward,forward,side,-side,Vector3.ZERO]:
+		var room=1.65
+		for seconds in [1.,2.,3.,4.]:
+			var root=d.p+direction*seconds*1.35
+			var head=root+forward*5.48
+			room=minf(room,land.water_level(root)-land.h(root.x,root.z)-d.kind.float_depth-.06)
+			room=minf(room,land.water_level(head)-land.h(head.x,head.z)-land.SWIM_DRAFT)
+		if room>score:
+			score=room
+			best=direction
+			if room>=1.65:break
+	return best
+
 static func tick(game,d,dt):
 	var u=game.players.get(d.grip.id)
 	if not u or u.life!=d.grip.life or not u.has("drag"):
@@ -68,27 +88,25 @@ static func tick(game,d,dt):
 	u.drag+=dt
 	var land=game.valley
 	var forward=FORWARD.rotated(UP,d.a)
-	# Back away from the bank without towing through a solid or onto dry land.
-	var root=Navigation.travel(land,d.p,d.p-forward*dt*1.35,d.kind)
-	var draft=land.water_level(root)-land.h(root.x,root.z)-d.kind.float_depth
+	# Keep the grip through a surface crossing. Limit both bodies to
+	# the shallower end of the tow and stop if a solid blocks the pull.
+	var root=Navigation.travel(land,d.p,d.p+d.grip.tow*dt*1.35,d.kind)
 	var grip=root+forward*5.48
 	var flat=Vector3(grip.x,u.p.y,grip.z)
 	var feet=land.walk(u.p.move_toward(flat,dt*8.),true)
-	if draft<0. or not land.hunter_swimming(feet):
-		release_grip(game,d,u)
-		return false
-	var depth=minf(maxf(0.,draft-.06),1.65*smoothstep(0.,1.4,u.drag))
-	feet.y=maxf(land.h(feet.x,feet.z),feet.y-depth)
-	# A swimmer can slip free where the shallows keep their head above water.
-	if (u.drag>1. and feet.y+1.67>=land.water_level(feet)) or not land.clear_line(root+UP*(2.45-depth),feet+UP*1.4):
-		release_grip(game,d,u)
-		return false
-	d.dive=depth
-	d.p=root
-	d.phase+=dt*2.8
-	u.p=feet
+	var draft=land.water_level(root)-land.h(root.x,root.z)-d.kind.float_depth
+	var depth=clampf(minf(draft-.06,feet.y-land.h(feet.x,feet.z)),0.,1.65*smoothstep(0.,1.4,u.drag))
+	feet.y-=depth
+	if land.clear_line(root+UP*(2.45-depth),feet+UP*1.4) and land.clear_line(u.p+UP,feet+UP):
+		d.dive=depth
+		d.p=root
+		d.phase+=dt*2.8
+		u.p=feet
 	if u.drag>=DURATION-.00001:
-		game.down_hunter(u,Vector3.ZERO,"Spinosaurus drowning")
+		if u.p.y+1.67<land.water_level(u.p):
+			game.down_hunter(u,Vector3.ZERO,"Spinosaurus drowning")
+		else:
+			game.down_hunter(u,forward*5.,"Spinosaurus bite")
 		release_grip(game,d,u)
 		return false
 	return true

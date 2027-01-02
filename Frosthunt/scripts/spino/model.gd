@@ -37,7 +37,7 @@ func _init():
 func _around(pivot:Vector3,turn:Basis)->Transform3D:
 	return Transform3D(turn,pivot-turn*pivot)
 
-func pose(time:float,speed:float,alert:float,calling:float,phase:=-1.,head_yaw:=0.,_fore_speed:=-1.,wade:=0.,swim:=0.,tail_lift:=0.,attack:=0.,claw:=0.):
+func pose(time:float,speed:float,alert:float,calling:float,phase:=-1.,head_yaw:=0.,_fore_speed:=-1.,wade:=0.,swim:=0.,tail_lift:=0.,attack:=0.,claw:=0.,bank_pitch:=0.):
 	var stride=Limbs.stride(speed)
 	if phase<0.:phase=time*TAU*speed/stride
 	var walk=smoothstep(0.,1.3,speed)
@@ -56,10 +56,10 @@ func pose(time:float,speed:float,alert:float,calling:float,phase:=-1.,head_yaw:=
 	set_bone_pose(0,body_frame)
 	# Keep the upper jaw at the waterline when biting a swimmer.
 	var dip=attack*(1.-.82*swim)
-	var neck_pitch=.033*breath+.041*walk*cos(2.*phase)-fish*lerpf(.421,.3,swim)+.19*calling-.21*dip
+	var neck_pitch=bank_pitch+.033*breath+.041*walk*cos(2.*phase)-fish*lerpf(.421,.3,swim)+.19*calling-.21*dip
 	var yaw=head_yaw+.056*sin(.8*time)
 	var neck=_around(NECK,Basis(Vector3.UP,yaw*.57)*Basis(Vector3.RIGHT,neck_pitch))
-	var gaze=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-.055+.023*breath-.427*fish+.24*calling-.15*dip-pitch+.093*swim)
+	var gaze=Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,bank_pitch-.055+.023*breath-.427*fish+.24*calling-.15*dip-pitch+.093*swim)
 	var skull=body_frame*Transform3D(gaze,neck*HEAD-gaze*HEAD)
 	set_bone_pose(1,body_frame*_around(NECK,Basis(Vector3.UP,yaw*.22)*Basis(Vector3.RIGHT,neck_pitch*.66)))
 	set_bone_pose(2,body_frame*neck)

@@ -5,6 +5,7 @@ const Water=preload("res://scripts/animals/water.gd")
 const Voice=preload("res://scripts/spino/voice.gd")
 const Limbs=preload("res://scripts/spino/limbs.gd")
 const UP=Vector3.UP
+const CLAW_RANGE=3.6
 enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED}
 const Drag=preload("res://scripts/hunters/drag.gd")
 const Fishing=preload("res://scripts/spino/fishing.gd")
@@ -13,6 +14,11 @@ var predation=Predation.new()
 var defend_until=0.
 var dive_ready=0.
 var last_stroke=0.
+var ambush=false
+var last_seen=-INF
+var next_sample=0.
+var lead=Vector3.ZERO
+var focus_until=0.
 var station=0
 var ashore=false
 var timer=0.
@@ -21,6 +27,7 @@ var reply=-1.
 var commitment=Vector3.ZERO
 var struck=false
 var patience=0.
+var caller_ready=0.
 var alert_lock=0.
 
 func enter(d,action,seconds):
@@ -34,6 +41,7 @@ func enter(d,action,seconds):
 	if action not in [CHARGE,BITE,SWIPE,RETREAT]:d.speed=0.
 
 func patrol(d):
+	ambush=false
 	d.prey=0
 	d.mem=0.
 	d.fresh=0.
@@ -54,6 +62,7 @@ func next_station(d):
 	patrol(d)
 
 func retreat(game,d):
+	ambush=false
 	d.prey=0
 	d.mem=0.
 	d.fresh=0.
@@ -76,9 +85,9 @@ func investigate(d,point):
 func hear_caller(game,d,source):
 	if d.hp<=0 or source.distance_to(d.p)>d.kind.caller_range:return
 	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER,RETREAT,DIVE,DRAG,DISPLAY,MAUL,FEED] or quarry:return
-	if reply>=0. or game.elapsed<alert_lock:return
+	if reply>=0. or game.elapsed<maxf(caller_ready,alert_lock):return
 	reply=randf_range(.85,2.1)
-	alert_lock=game.elapsed+7.
+	caller_ready=game.elapsed+7.
 	investigate(d,source)
 
 func sense(game,d,interval):
@@ -99,6 +108,8 @@ func sense(game,d,interval):
 		if sample and sample[0]:
 			var need=game.recognition_time(gap,sample[4],sample[3],u.low,u.noise)
 			t.weight=minf(1.,t.weight+interval*sample[5]/need)
+			# Pause a patrol turn while resolving a clear nearby silhouette.
+			if gap<42. and sample[5]>.75 and t.weight<1.:focus_until=game.elapsed+.11
 			if t.weight>=1. and gap<best:
 				target=id
 				best=gap
@@ -143,6 +154,10 @@ func confront(game,d,point,gap):
 		return
 	investigate(d,point)
 	if game.elapsed<alert_lock:return
+	last_seen=game.elapsed
+	next_sample=game.elapsed+.075
+	lead=Vector3.ZERO
+	ambush=false
 	if gap>8. and gap<32. and d.swim>.98 and game.elapsed>=dive_ready and game.water_level(point)>point.y:
 		dive_ready=game.elapsed+14.
 		var contact=game.players[d.prey].get("crunch")
@@ -150,11 +165,11 @@ func confront(game,d,point,gap):
 		enter(d,DIVE,6.)
 	elif core and gap>17. and game.elapsed>=defend_until:
 		defend_until=game.elapsed+24.
-		enter(d,DISPLAY,2.1)
-		Voice.emit(game,d,Voice.CALL)
-	elif gap<32. or (core and gap<42.):
-		enter(d,WARN,1.16)
+		enter(d,DISPLAY,.68)
 		Voice.emit(game,d,Voice.WARN)
+	elif gap<32. or (core and gap<42.):
+		enter(d,WARN,.1 if gap<6. else .31)
+		if gap>=6.:Voice.emit(game,d,Voice.HUFF)
 
 func stalk(game,d,dt):
 	# Commit to the last observed point. A silent sidestep breaks the
@@ -172,8 +187,8 @@ func stalk(game,d,dt):
 	if timer<=0. or d.navigation.blocked>.45:
 		enter(d,RECOVER,1.4)
 	elif gap<7.6 or d.swim<.98:
-		enter(d,WARN,.82)
-		Voice.emit(game,d,Voice.WARN)
+		ambush=true
+		enter(d,WARN,.55)
 	else:
 		d.dive=move_toward(d.get("dive",0.),2.58,dt*2.65)
 		move_to(game,d,dt,4.7 if timer>4.9 else 7.)
@@ -189,7 +204,7 @@ func move_to(game,d,dt,speed):
 	advance(game,d,dt,forward,pace)
 
 func advance(game,d,dt,forward,speed):
-	d.speed=move_toward(d.speed,speed*d.mobility,dt*13.)
+	d.speed=move_toward(d.speed,speed*d.mobility,dt*(20. if d.activity==CHARGE else 13.))
 	var next=d.navigation.travel(game.valley,d.p,d.p+forward*dt*d.speed,d.kind)
 	var travel=Vector2(next.x-d.p.x,next.z-d.p.z).length()
 	if travel<dt*d.speed*.4 or not d.navigation.space_free(game.pack,d,next):
@@ -212,10 +227,16 @@ func strike(game,d):
 		var delta=chest-start
 		var along=forward.dot(delta)
 		var lateral=forward.cross(UP).dot(delta)
-		if absf(delta.y)>1.65:continue
+		# The neck reaches uphill from a floating torso. Keep the old
+		# height gate between floors and check solids along the strike.
+		var rise=1.65
+		var site=game.valley.district
+		if not claw and d.wade>.05 and site and not site.on_deck(u.p) and not site.on_deck(d.p):
+			rise+=clampf(along*.19,0.,.95)
+		if absf(delta.y)>rise:continue
 		if claw:
 			if along<.15 or along>3.65 or lateral< -2.25 or lateral>.4:continue
-		elif along<2.45 or along>5.65 or absf(lateral)>1.06:continue
+		elif along<(1. if d.swim>.4 else 2.45) or along>5.65 or absf(lateral)>1.06:continue
 		if not game.valley.clear_line(start,chest):continue
 		struck=true
 		if not claw and Drag.begin(game,d,u):
@@ -224,43 +245,94 @@ func strike(game,d):
 		game.down_hunter(u,forward*9.+UP*2.,"Spinosaurus claw" if claw else "Spinosaurus bite")
 		return
 
+# Re-sample only a previously identified hunter. Keep the last known
+# position behind cover. A glimpse cannot steer the charge through foliage.
+func track(game,d):
+	if game.elapsed<next_sample or not quarry:return
+	next_sample=game.elapsed+.075
+	var u=game.players.get(d.prey)
+	if not u or u.life!=d.life or u.hp<=0. or game.restrained(u):
+		quarry=false
+		return
+	var point=u.p+UP*u.get("lift",0.)
+	var sample=game.senses_at(d,point,u.low,u.noise,true,false)
+	if not sample or not sample[0] or sample[5]<.45:return
+	var elapsed=game.elapsed-last_seen
+	if elapsed>.001 and elapsed<.24:
+		var velocity=(point-d.goal)/elapsed
+		velocity.y=0.
+		lead=lead.lerp(velocity.limit_length(9.),.55)
+	else:lead=Vector3.ZERO
+	d.goal=point
+	last_seen=game.elapsed
+
+func windup(d,claw):
+	struck=false
+	commitment=Vector3.FORWARD.rotated(UP,d.a)
+	enter(d,SWIPE if claw else BITE,.56 if claw else .52)
+
+func pursue(game,d,dt):
+	var gap=flat_distance(d.goal,d.p)
+	var target=d.goal
+	# Cut across a sustained strafe. Lose the lead if sight breaks.
+	if game.elapsed-last_seen<.15:
+		target+=lead*clampf((gap-4.)/17.,.08,.46)
+	var dir=flat(target-d.p)
+	var claw=gap<CLAW_RANGE and d.swim<.4
+	if claw:dir=dir.rotated(UP,-.39)
+	var reach=4.9+maxf(0.,d.speed-1.4)*.18
+	var nearby=gap<=reach
+	var clear=nearby and game.valley.clear_line(d.p+UP*maxf(1.65,game.water_level(d.p)-d.p.y+.23),d.goal+UP*1.15)
+	if not clear:
+		dir=d.navigation.guide(game,d,target,dt,14.,.09)
+	turn(d,dir,dt,lerpf(4.6,1.65,smoothstep(3.,14.,d.speed)))
+	var forward=Vector3.FORWARD.rotated(UP,d.a)
+	var alignment=forward.dot(dir)
+	if clear and alignment>.984:
+		windup(d,claw)
+		return
+	if timer<=0. or d.navigation.blocked>.36 or territory(d,d.p)>70.:
+		enter(d,RECOVER,.5)
+		return
+	var speed=14.6*smoothstep(.28,.95,alignment)
+	if nearby:speed=minf(speed,5.)
+	advance(game,d,dt,forward,Water.pace(d,speed))
+
 func attack(game,d,dt):
+	# Only the final lunge is locked. Preserve an underwater approach's
+	# remembered splash through the first strike, even after surfacing.
+	if d.activity in [DISPLAY,WARN,CHARGE,RECOVER] and not ambush:track(game,d)
+	if d.activity==DISPLAY:
+		turn(d,flat(d.goal-d.p),dt,3.2)
+		if timer>0. and flat_distance(d.p,d.goal)>15.:return
+		if game.elapsed-last_seen>.29 or not quarry:
+			patrol(d)
+			return
+		enter(d,CHARGE,8.)
 	if d.activity==WARN:
 		var bearing=flat(d.goal-d.p)
-		if d.swim<.4 and flat_distance(d.goal,d.p)<3.1:bearing=bearing.rotated(UP,-.39)
-		turn(d,bearing,dt,3.4)
+		if d.swim<.4 and flat_distance(d.goal,d.p)<CLAW_RANGE:bearing=bearing.rotated(UP,-.39)
+		turn(d,bearing,dt,4.4)
 		if timer>0.:return
-		# Commit to the warned line. A sidestep after the warning can
-		# evade the entire charge, even if the hunter is still visible.
-		commitment=Vector3.FORWARD.rotated(UP,d.a)
-		var gap=flat_distance(d.goal,d.p)
-		struck=false
-		if gap<3.1 and d.swim<.4:enter(d,SWIPE,.83)
-		elif gap<5.6:enter(d,BITE,.72)
-		else:enter(d,CHARGE,4.8)
-		return
+		enter(d,CHARGE,8.)
 	if d.activity==CHARGE:
-		d.waypoint=d.goal
-		d.steering=commitment
-		advance(game,d,dt,commitment,Water.pace(d,12.8))
-		# Account for the distance covered during jaw windup. A slow
-		# swimmer must approach closer than an animal sprinting on land.
-		var reach=4.75+maxf(0.,d.speed-1.65)*.25
-		if (d.goal-d.p).dot(commitment)<reach:
-			enter(d,BITE,.72)
-		elif timer<=0. or d.navigation.blocked>.16:
-			enter(d,RECOVER,2.8)
+		pursue(game,d,dt)
 		return
 	if d.activity in [BITE,SWIPE]:
 		if d.activity==BITE:advance(game,d,dt,commitment,0.)
 		else:d.speed=0.
-		if timer<=.48 and timer+dt>.48:Voice.emit(game,d,Voice.SNAP)
-		if timer<.47 and timer>.18:strike(game,d)
+		if timer<=.36 and timer+dt>.36:Voice.emit(game,d,Voice.SNAP)
+		if timer<=.35 and timer>.1:strike(game,d)
 		if d.activity==DRAG:return
-		if timer<=0.:enter(d,RECOVER,2.6)
+		if timer<=0.:
+			ambush=false
+			enter(d,RECOVER,.43 if not struck else .85)
 		return
-	if timer<=0.:
-		alert_lock=game.elapsed+.5
+	turn(d,flat(d.goal-d.p),dt,3.8)
+	if timer>0.:return
+	if quarry and game.elapsed-last_seen<.24 and flat_distance(d.p,d.goal)<32. and territory(d,d.p)<66.:
+		enter(d,CHARGE,5.)
+	else:
 		patrol(d)
 
 func flat_distance(a,b):
@@ -268,7 +340,10 @@ func flat_distance(a,b):
 
 func think(game,d,dt):
 	if d.has("grip") and not Drag.tick(game,d,dt) and d.activity==DRAG and d.hp>0.:
-		enter(d,RECOVER,2.6)
+		quarry=false
+		ambush=false
+		alert_lock=game.elapsed+1.5
+		enter(d,RECOVER,.85)
 	if d.hp<=0.:
 		d.dead-=dt
 		if d.dead<=0 and game.players.values().all(func(u):return u.p.distance_to(d.home)>game.valley.sight+35.):
@@ -292,24 +367,21 @@ func think(game,d,dt):
 	if d.activity==DIVE:
 		stalk(game,d,dt)
 		return
-	if d.activity==DISPLAY:
-		turn(d,flat(d.goal-d.p),dt,2.)
-		if timer<=0.:
-			patrol(d)
-			d.mem=2.
-		return
 	if d.activity==RETREAT:
 		move_to(game,d,dt,9.6)
 		if timer<=0. or flat_distance(d.p,d.goal)<2.:
 			next_station(d)
 		return
-	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER]:
+	if d.activity in [DISPLAY,WARN,CHARGE,BITE,SWIPE,RECOVER]:
 		attack(game,d,dt)
 		return
 	if reply>=0.:
 		reply-=dt
 		if reply<0.:Voice.emit(game,d,Voice.CALL)
 	if (game.tick+d.id)%6==0:sense(game,d,dt*6.)
+	if game.elapsed<focus_until and d.activity in [PATROL,BANK]:
+		d.speed=move_toward(d.speed,0.,dt*13.)
+		return
 	if predation.tick(game,d,dt):return
 	var gap=flat_distance(d.goal,d.p)
 	match d.activity:

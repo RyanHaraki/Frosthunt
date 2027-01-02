@@ -114,4 +114,6 @@ The territory extends 38 m from each of the three deep points in the home pool. 
 - [Predation](../Frosthunt/scripts/spino/predation.gd) tracks a prey slot, then the serial of its ragdoll. The host records a predator kill with owner 0. Feeding uses the same impact events as other carcass damage.
 - [Swimmer drag](../Frosthunt/scripts/hunters/drag.gd) ties a grip to a player ID and life. Only the host advances the timer and accepts escape inputs. The restraint uses the existing player snapshot.
 
-Run `tests/spino_ambush.gd`, `tests/spino_fishing.gd`, `tests/spino_predation.gd` and `tests/drag.gd` through `python3 tests/run.py`. The Basin LAN restart test also verifies guest escape.
+During a land attack, the host samples visible motion and leads the hunter through shared navigation. The final strike locks the direction. A missed attack gives the hunter a short window to break sight before a second pass. A submerged approach still uses the last splash. The grip timer continues when either participant surfaces.
+
+Run `tests/spino_land.gd`, `tests/spino_ambush.gd`, `tests/spino_fishing.gd`, `tests/spino_predation.gd` and `tests/drag.gd` through `python3 tests/run.py`. The Basin LAN restart test also verifies guest escape.

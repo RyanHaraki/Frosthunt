@@ -202,7 +202,7 @@ func run():
 					return
 		if entry.key==&"spinosaurus":
 			var level_rig=d.kind.model(game,game.valley.reserve,false)
-			for pace in [0.,1.64,2.1,4.,6.,8.,10.,12.]:
+			for pace in [0.,1.64,2.1,4.,6.,8.,10.,12.,14.6]:
 				check_spino_stride(level_rig,pace)
 				if failures:
 					print(failures)

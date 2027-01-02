@@ -1,7 +1,6 @@
 extends SceneTree
 
 const Drag=preload("res://scripts/hunters/drag.gd")
-const B=preload("res://scripts/spino/behavior.gd")
 const Water=preload("res://scripts/animals/water.gd")
 const DT=1./60.
 var errors=[]
@@ -19,18 +18,19 @@ func step(d,n):
 		game.tick+=1
 		game.think(d,DT)
 
-func bite():
+func bite(x=18.):
 	var d=game.beast(0)
 	game.pack[0]=d
-	d.p=game.valley.ground(18.,190.)
+	d.p=game.valley.ground(x,190.)
 	d.a=-PI*.5
 	Water.sample(game.valley,d)
-	u.p=game.valley.walk(Vector3(23.,20.,190.),true)
+	u.p=game.valley.walk(Vector3(x+5.,20.,190.),true)
 	u.hp=100.
 	d.goal=u.p
-	d.hunt.commitment=Vector3.RIGHT
-	d.hunt.enter(d,B.BITE,.72)
-	step(d,16)
+	d.hunt.windup(d,false)
+	for i in 20:
+		step(d,1)
+		if u.has("drag"):break
 	check(u.has("drag") and game.restrained(u),"swimming bite")
 	return d
 
@@ -70,7 +70,7 @@ func run():
 	step(d,60)
 	d.kind.startled(game,d,1,Vector3.LEFT,55,true)
 	step(d,1)
-	check(not game.restrained(u) and u.hp>0. and d.activity==B.RETREAT,"rescue shot")
+	check(not game.restrained(u) and u.hp>0. and d.activity==d.hunt.RETREAT,"rescue shot")
 	d=bite()
 	d.hp=0.
 	step(d,1)
@@ -82,6 +82,30 @@ func run():
 	game.players[1]=u.duplicate()
 	u=game.players[1]
 	u.erase("drag")
+	# With the tail near shore the original backward drag freed this
+	# swimmer at 2.2 s. Choose a deeper tow without losing the grip.
+	d=bite(12.)
+	step(d,171)
+	check(d.p.x>12. and game.restrained(u) and u.p.y<18.,"tow away from bank")
+	d.kind.startled(game,d,1,Vector3.LEFT,55,true)
+	step(d,1)
+	# If the tow still surfaces, keep the same clock and escape progress.
+	d=bite(12.)
+	d.grip.tow=Vector3.LEFT
+	step(d,85)
+	Drag.struggle(u,u.life)
+	step(d,98)
+	check(u.has("drag") and u.strokes==1 and u.p.y+1.67>=game.water_level(u.p),"surface grip")
+	step(d,57)
+	check(u.hp<=0 and u.death_impulse!=Vector3.ZERO,"surface bite")
+	# A wader can be pulled in from the shelf. Dry feet stay out of the drag.
+	d=bite(30.)
+	step(d,130)
+	check(u.p.x<34. and u.p.y<18. and game.restrained(u),"wading pull")
+	d.kind.startled(game,d,1,Vector3.LEFT,55,true)
+	step(d,1)
+	u.p=game.valley.ground(39.,190.)
+	check(not Drag.begin(game,d,u),"dry hunter drag")
 	d=bite()
 	step(d,238)
 	check(u.hp>0. and game.restrained(u),"premature drowning")

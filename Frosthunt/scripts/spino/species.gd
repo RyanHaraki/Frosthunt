@@ -81,7 +81,7 @@ func impact_joint(label):
 
 func apply_pose(r,p):
 	if p.has("ground"):r.ground_samples=p.ground
-	r.pose(p.get("time",0.),p.get("speed",0.),p.get("raised",1.),p.get("call",0.),p.get("phase",0.),p.get("yaw",0.),0.,p.get("wade",0.),p.get("swim",0.),p.get("tail_lift",0.),p.get("attack",0.),p.get("claw",0.))
+	r.pose(p.get("time",0.),p.get("speed",0.),p.get("raised",1.),p.get("call",0.),p.get("phase",0.),p.get("yaw",0.),0.,p.get("wade",0.),p.get("swim",0.),p.get("tail_lift",0.),p.get("attack",0.),p.get("claw",0.),p.get("bank_pitch",0.))
 	if r.land:p.ground=r.ground_samples.duplicate()
 
 # Reserve the fractional part of the feeding pose for jaw timing.
@@ -100,7 +100,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var action=d.activity
 	var fishing=action==Behavior.FISH
 	var catching=action==Behavior.CATCH
-	var call=action in [Behavior.WARN,Behavior.DISPLAY] or game.elapsed<d.get("calling_until",0.)
+	var call=action==Behavior.DISPLAY or (action not in [Behavior.CHARGE,Behavior.SWIPE,Behavior.BITE] and game.elapsed<d.get("calling_until",0.))
 	# Aim the snout at the surface as the riverbed slopes away.
 	var dip=clampf(.56+(game.water_level(d.p)-d.p.y-.85)*.58,.1,.92) if fishing else 1.
 	var raised=move_toward(old.get("raised",1.),dip,dt*(1.7 if catching else .85))
@@ -116,15 +116,25 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 		var tug=sin(PI*minf(1.,cycle/.75))
 		raised=move_toward(old.get("raised",1.),lerpf(.08,.78,d.swim)+.21*tug,dt*2.3)
 		roar=.17*tug
-	var attack=move_toward(old.get("attack",0.),.31 if action==Behavior.DRAG else float(bite),dt*4.2)
+	var attack=move_toward(old.get("attack",0.),.31 if action==Behavior.DRAG else float(bite),dt*6.)
 	if catching:attack=maxf(attack,.2*(1.-swallow))
 	var claw=move_toward(old.get("claw",0.),float(action==Behavior.SWIPE),dt*3.4)
 	var tail=Model.WaterPose.tail_lift(game.valley,base,d.a,d.wade,7.6)
 	r.position=base
 	r.rotation=Vector3(tilt*(1.-.75*d.wade),d.a,bank*.4)
 	r.set_meta("gait_base",base)
+	# The torso can still float while the snout is already over a bank.
+	# Bend the neck only for the slope the body has not already followed.
+	var aim=0.
+	if action in [Behavior.CHARGE,Behavior.BITE] and d.wade>.05:
+		var shelf=game.valley.floor_at(base+slope*4.85)
+		var target=shelf.y+1.3
+		if shelf.y>game.water_level(shelf)-.55:
+			var snout=base.y+lerpf(1.35,2.75,d.swim)+4.85*sin(r.rotation.x)
+			aim=clampf((target-snout)/3.,0.,.57)
+	var bank_pitch=move_toward(old.get("bank_pitch",0.),aim,dt*3.1)
 	restore(r,{time=game.elapsed,speed=d.speed,raised=raised,call=roar,phase=d.phase,yaw=d.hunt.head_yaw,
-		wade=d.wade,swim=d.swim,tail_lift=tail,attack=attack,claw=claw})
+		wade=d.wade,swim=d.swim,tail_lift=tail,attack=attack,claw=claw,bank_pitch=bank_pitch})
 	d.eye_offset=(r.head.global_position-base).rotated(UP,-d.a)
 	d.chest_offset=(center(r)-base).rotated(UP,-d.a)
 	var fish=r.get_node("Catch")
