@@ -2,7 +2,8 @@ extends Node3D
 
 const SPECIES = [preload("res://textures/caller/raptor.png")]
 var selected := 0
-var hands = preload("res://scripts/ui/caller_hands.gd").new()
+var world_model := false
+var hands: Node3D
 var keys := []
 var screen: MeshInstance3D
 var direction := 1
@@ -11,7 +12,7 @@ var press_time := 0.
 var lift := 0.
 var power := 0.
 var powering_up := false
-var cue := AudioStreamPlayer.new()
+var cue: AudioStreamPlayer
 const POWER_ON = preload("res://audio/lcd_pixels_on.wav")
 const POWER_OFF = preload("res://audio/lcd_pixels_off.wav")
 
@@ -37,6 +38,12 @@ func part(size: Vector2, depth: float, at: Vector3, ink: Color, texture = null, 
 			var b = outline[(i+1)%outline.size()]
 			var edge = (b-a).normalized()
 			var shade = .58-.27*edge.x-.10*edge.y
+			if world_model and not front:
+				# Observers see the back of the case and shoulder pads.
+				for p in [Vector2.ZERO,a,b]:
+					st.set_uv(p*Vector2(1,-1)/size+Vector2(.5,.5))
+					st.set_color(Color.WHITE)
+					st.add_vertex(Vector3(p.x,p.y,-depth))
 			var points = [Vector2.ZERO,a,b] if front else [a,b,b,b,a,a]
 			for j in points.size():
 				var p = points[j]
@@ -44,7 +51,11 @@ func part(size: Vector2, depth: float, at: Vector3, ink: Color, texture = null, 
 				st.set_color(Color.WHITE if front else Color(shade,shade,shade))
 				st.add_vertex(Vector3(p.x,p.y,0 if front or j in [0,1,5] else -depth))
 		var mat = StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		if world_model:
+			st.generate_normals()
+			mat.roughness = .84
+		else:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.vertex_color_use_as_albedo = true
 		mat.albedo_color = (Color.WHITE if texture else ink) if front else ink
@@ -76,11 +87,20 @@ func _ready():
 	var lcd = ShaderMaterial.new()
 	lcd.shader = preload("res://shaders/caller_lcd.gdshader")
 	lcd.set_shader_parameter("display", SPECIES[selected])
+	screen.material_override = lcd
+	add_child(screen)
+	if world_model:
+		var rear = part(Vector2(1.12,.64),.035,Vector3(0,-.03,-.38),Color("262421"))
+		rear.rotation.y = PI
+		rear.position.z -= .035
+		for i in 4:
+			part(Vector2(.69,.043),.015,Vector3(0,.11-.094*i,-.422),Color("100e0d"))
+		return
+	cue = AudioStreamPlayer.new()
 	cue.volume_db = -17.
 	cue.bus=&"World"
 	add_child(cue)
-	screen.material_override = lcd
-	add_child(screen)
+	hands = preload("res://scripts/ui/caller_hands.gd").new()
 	add_child(hands)
 	hands.build()
 

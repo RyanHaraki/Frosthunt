@@ -91,10 +91,10 @@ func free_outfit():
 	return -1
 
 # Reuse the existing equipment word so four players still fit in a single snapshot.
-# 8 bits of loadout, two for outfit, two action flags, ten for pitch.
+# 8 bits of loadout, two for outfit, aim and scan flags, ten for pitch, then the caller flag.
 func equipment_word(u):
 	var angle=roundi((clampf(u.get("pitch",0.),-1.38,1.38)+1.38)*1023./2.76)
-	return (u.gear+3*u.slot)|(u.outfit<<8)|(int(u.get("aiming",false))<<10)|(int(u.get("scanning",false))<<11)|(angle<<12)
+	return (u.gear+3*u.slot)|(u.outfit<<8)|(int(u.get("aiming",false))<<10)|(int(u.get("scanning",false))<<11)|(angle<<12)|(int(u.get("calling",false))<<22)
 
 func unpack_equipment(u,word:int):
 	u.gear=(word&255)%3
@@ -102,7 +102,8 @@ func unpack_equipment(u,word:int):
 	u.outfit=(word>>8)&3
 	u.aiming=bool(word&1024)
 	u.scanning=bool(word&2048)
-	u.pitch=(word>>12)*2.76/1023.-1.38
+	u.calling=bool(word&(1<<22))
+	u.pitch=((word>>12)&1023)*2.76/1023.-1.38
 
 var pos=Vector3.ZERO
 var yaw=0.
@@ -1446,6 +1447,7 @@ func set_gear(id,next,index):
 	u.slot=index
 	u.ammo=u.reserve[index]
 	u.gear=next
+	u.calling=false
 	u.reload=0.
 	if next==1:u.cd=max(weapons[index].draw_time(),u.cd)
 func measure():
@@ -2183,6 +2185,7 @@ func down_hunter(u,incoming,cause="Raptor attack"):
 	u.noise=0.
 	u.reload=0.
 	u.gear=0
+	u.calling=false
 	u.crunch=null
 	u.death_impulse=incoming
 	if u.has("vapor"):cause="Disintegration"
@@ -2577,7 +2580,7 @@ func move_hunter(id,origin,target,jump):
 	return p
 
 @rpc("any_peer","unreliable_ordered")
-func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool):
+func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool,calling:bool):
 	var id=multiplayer.get_remote_sender_id()
 	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
@@ -2589,7 +2592,8 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	u.stamp=now
 	u.a=a
 	u.aiming=aiming
-	u.scanning=scanning
+	u.calling=calling and u.gear==0
+	u.scanning=scanning and not u.calling
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
@@ -3827,12 +3831,13 @@ func _physics_process(dt):
 		u.a=yaw
 		u.pitch=pitch
 		u.aiming=can_aim
-		u.scanning=scanner.lift>.25
+		u.calling=caller_open and u.hp>0
+		u.scanning=scanner.lift>.25 and not u.calling
 		u.low=low
 		u.noise=noise
 		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
-	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25)
+	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)

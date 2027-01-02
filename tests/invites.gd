@@ -56,6 +56,29 @@ func run():
 		await process_frame
 	if game.valley.reserve!=4:return fail("Reserve mismatch")
 	print("Connected ", game.players.keys())
+	if "caller" in args:
+		var other=game.multiplayer.get_peers()[0]
+		game.choose_item(game.weapons.size()+1)
+		while not game.players[other].get("calling",false):
+			if Time.get_ticks_msec()>deadline:return fail("Caller not replicated")
+			await process_frame
+		while not game.others.has(other) or game.others[other].call_pose<.99:
+			if Time.get_ticks_msec()>deadline:return fail("Caller failed to rise")
+			await process_frame
+		var actor=game.others[other]
+		if not actor.caller or not actor.caller.is_visible_in_tree():return fail("Missing remote caller model")
+		# Both copies must see the model before either player lowers it.
+		FileAccess.open(path+str(game.multiplayer.get_unique_id()),FileAccess.WRITE).close()
+		while not FileAccess.file_exists(path+str(other)):
+			if Time.get_ticks_msec()>deadline:return fail("Other player missed the caller")
+			await process_frame
+		game.stow_caller()
+		while game.players.has(other) and game.players[other].get("calling",false):
+			if Time.get_ticks_msec()>deadline:return fail("Caller still raised")
+			await process_frame
+		await create_timer(.35).timeout
+		if actor.caller.visible:return fail("Caller still visible")
+		print("Remote caller raised and stowed")
 	if hosting:
 		var guest=game.multiplayer.get_peers()[0]
 		var first_stamp=game.players[guest].stamp

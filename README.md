@@ -91,7 +91,7 @@ Hold **V** to talk in multiplayer. Nearby hunters hear your voice from your posi
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
 3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
 
-The host runs the hunt. The game connects to the Frosthunt relay over secure WebSockets. Anyone with the code can join an open seat. The code expires when the host leaves. Keep hosting after a fatal hit so the other hunters can finish.
+Use the same game version on all computers. The host runs the hunt. The game connects to the Frosthunt relay over secure WebSockets. Anyone with the code can join an open seat. The code expires when the host leaves. Keep hosting after a fatal hit so the other hunters can finish.
 
 In the development build, the host can select **Hunt again** once all hunters die. Guests select **Hunt again** to join the new hunt on the same reserve. They can click before or after the host. Everyone keeps the same invite code.
 

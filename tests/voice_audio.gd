@@ -19,6 +19,7 @@ func run():
 	var output = AudioEffectCapture.new()
 	output.buffer_length = 0.5
 	AudioServer.add_bus_effect(0, output)
+	var initial_buses = AudioServer.bus_count
 	var voice = Voice.new()
 	root.add_child(voice)
 	voice.packet.connect(func(data):sent.append(data))
@@ -51,15 +52,28 @@ func run():
 	await create_timer(0.2).timeout
 	assert(playback.get_frames_available() > available)
 	var near = output_peak(output)
-	assert(near.x > near.y and near.y > 0.0)
+	assert(near.x > near.y and near.y > 0.0 and near.x <= 0.72)
 	voice.remove_speaker(3)
 	voice.hear(3, Vector3.LEFT * 30.0, sent[0])
 	await create_timer(0.2).timeout
 	var far = output_peak(output)
-	assert(far.x > 0.0 and far.x < near.x)
+	assert(far.x > 0.05 and far.x < near.x)
 	print("Mixed channels near ", near, ", far ", far)
 	voice.remove_speaker(3)
 	assert(voice._speakers.is_empty())
+	# A low-level microphone must open the gate. Three loud speakers must share one ceiling.
+	var quiet = frames.duplicate()
+	for i in quiet.size():
+		quiet[i] *= 0.02
+	voice._send_frame(quiet)
+	assert(sent.size() == 2)
+	for id in [3, 4, 5]:
+		voice.hear(id, Vector3.LEFT, sent[0])
+	await create_timer(0.20).timeout
+	var chorus = output_peak(output)
+	assert(chorus.x > 0.60 and chorus.x <= 0.72)
+	print("Three speakers ", chorus)
+	voice.reset()
 	# Feed a synthetic tone into the real muted input bus without opening a microphone.
 	var buses = AudioServer.bus_count
 	voice._setup_input()
@@ -81,6 +95,6 @@ func run():
 	assert(not voice._mic.playing and not voice.transmitting)
 	await create_timer(0.1).timeout
 	voice.free()
-	assert(AudioServer.bus_count == buses)
+	assert(AudioServer.bus_count == initial_buses)
 	print("Voice audio passed. Max sample error ", error, ", captured packets ", sent.size())
 	quit()

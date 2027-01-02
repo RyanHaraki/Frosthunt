@@ -14,6 +14,8 @@ var bones={}
 var voice_icon=Sprite3D.new()
 var optics=Node3D.new()
 var scanner=Node3D.new()
+var caller
+var call_pose=0.
 var velocity=Vector3.ZERO
 var previous=Vector3.ZERO
 var clock=0.
@@ -147,6 +149,8 @@ func step_pose(dt,u,w,land=null,blocked=Callable(),plasma_fx=null):
 			animate_pose(dt,u,w,land,blocked)
 		optics.hide()
 		scanner.hide()
+		if caller:caller.hide()
+		call_pose=0.
 		if u.has("vapor"):
 			vaporized=true
 			hide()
@@ -188,14 +192,21 @@ func animate_pose(dt,u,w,land,blocked):
 	local.x*=.30
 	clock+=dt
 	crouch=move_toward(crouch,float(u.low),dt*4.2)
-	var scan=u.get("scanning",false)
-	var equipped=u.gear==1 and not scan
+	var calling=u.get("calling",false) and u.hp>0
+	var scan=u.get("scanning",false) and not calling
+	call_pose=move_toward(call_pose,float(calling),dt*4.)
+	var equipped=u.gear==1 and not scan and not calling
 	var aiming=u.get("aiming",false) and equipped
 	look=lerpf(look,clampf(u.get("pitch",0.),-1.,1.),1.-exp(-dt*17.))
 	focus=move_toward(focus,float(aiming),dt*5.)
 	gun_pose=move_toward(gun_pose,float(equipped),dt/w.draw_time())
-	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan),dt*4.)
+	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan and not calling),dt*4.)
 	scan_pose=move_toward(scan_pose,float(scan),dt*5.)
+	# The caller takes both hands. Finish putting away even a heavy rifle before it rises.
+	var other_pose=1.-smoothstep(0.,.32,call_pose)
+	gun_pose=minf(gun_pose,other_pose)
+	bino_pose=minf(bino_pose,other_pose)
+	scan_pose=minf(scan_pose,other_pose)
 	if u.reload>last_reload+.001:
 		reload_duration=u.reload if last_reload>0. else w.reload_first
 	reload_time=clampf(1.-u.reload/maxf(.01,reload_duration),0.,1.)
@@ -211,7 +222,7 @@ func animate_pose(dt,u,w,land,blocked):
 	var twist=-.42*gun_pose+.13*swing*(1.-gun_pose)
 	var lean=-.055-.49*crouch-.27*run+.36*look
 	var spine=Quaternion(UP,twist)*Quaternion(RIGHT,lean)
-	var head=Quaternion(RIGHT,clampf(look-.075*scan_pose,lean-.60,lean+.82))*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
+	var head=Quaternion(RIGHT,clampf(look-.075*scan_pose-.22*call_pose,lean-.60,lean+.82))*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
 	sk.set_bone_pose_position(bones.Hips,hips)
 	sk.set_bone_pose_rotation(bones.Spine,spine)
 	sk.set_bone_pose_rotation(bones.Head,spine.inverse()*head)
@@ -224,6 +235,18 @@ func animate_pose(dt,u,w,land,blocked):
 	scanner.visible=scan_pose>.02 and not dead
 	scanner.position=waist+Vector3(-.06,.01+.31*scan_pose,-.32)
 	scanner.rotation.x=-.55
+	if calling and not caller:
+		caller=preload("res://scripts/ui/field_caller.gd").new()
+		caller.world_model=true
+		caller.scale=Vector3.ONE*.129
+		add_child(caller)
+	var grip_pose=smoothstep(.25,.5,call_pose)
+	if caller:
+		caller.visible=call_pose>=.5 and not dead
+		caller.power=move_toward(caller.power,float(call_pose>.63),dt*5.)
+		caller.screen.material_override.set_shader_parameter("power",caller.power)
+		caller.position=waist+spine*Vector3(0,.355,0)+Quaternion(RIGHT,look*.5)*Vector3(0,-.075+breath-.50*(1.-call_pose),-.4)
+		caller.rotation.x=-.64+.5*look
 	var sidearm=w.energy_bolt or w.resource_path.ends_with("pistol.tres")
 	var held=get_node_or_null("Held")
 	if held and held.get_instance_id()!=last_held_id:measure_held(held)
@@ -288,7 +311,11 @@ func animate_pose(dt,u,w,land,blocked):
 		if equipped:
 			palm=rotation_.get_rotation_quaternion()*Quaternion(RIGHT,1.36)
 			if s<0 and not sidearm:palm=palm.slerp(Quaternion(UP,-1.38)*Quaternion(RIGHT,1.47),tucked)
-		var amount=maxf(gun_pose,maxf(bino_pose,scan_pose))
+		if call_pose>0.:
+			var grip_angle=caller.quaternion
+			target=target.lerp(caller.position+grip_angle*Vector3(.145*s,-.078,.014),grip_pose)
+			palm=palm.slerp(grip_angle*Quaternion(RIGHT,2.96),grip_pose)
+		var amount=maxf(maxf(gun_pose,grip_pose),maxf(bino_pose,scan_pose))
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)
 

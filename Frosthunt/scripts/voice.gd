@@ -6,7 +6,7 @@ const RANGE_METERS := 40.0
 const RATE := 16000
 const FRAME_MS := 40
 const PACKET_SIZE := RATE * FRAME_MS / 1000 # One μ-law byte per mono sample.
-const GATE := 0.004
+const GATE := 0.0028
 
 var mic_settings
 var transmitting := false
@@ -14,6 +14,7 @@ var unavailable := false
 var _mic: AudioStreamPlayer
 var _capture: AudioEffectCapture
 var _speakers := {}
+var _voice_bus: StringName
 var _held := false
 var _last_input := 0
 var _tail := 0
@@ -102,14 +103,28 @@ func _send_frame(frames: PackedVector2Array) -> void:
 	transmitting = true
 	packet.emit(data)
 
+# Boost only incoming chat. Limit the sum so simultaneous voices cannot overload the bus.
+func _setup_output() -> void:
+	var index := AudioServer.bus_count
+	AudioServer.add_bus()
+	AudioServer.set_bus_name(index, "Proximity chat")
+	_voice_bus = AudioServer.get_bus_name(index)
+	var limiter := AudioEffectHardLimiter.new()
+	limiter.pre_gain_db = 9.0
+	limiter.ceiling_db = -3.0
+	AudioServer.add_bus_effect(index, limiter)
+
 func hear(id: int, position: Vector3, data: PackedByteArray) -> void:
 	if data.size() != PACKET_SIZE:
 		return
 	var speaker: AudioStreamPlayer3D = _speakers.get(id)
 	if not speaker:
+		if _voice_bus == &"":
+			_setup_output()
 		speaker = AudioStreamPlayer3D.new()
+		speaker.bus = _voice_bus
 		speaker.max_distance = RANGE_METERS
-		speaker.unit_size = 7.0
+		speaker.unit_size = 14.0
 		speaker.max_db = 6.0
 		var stream := AudioStreamGenerator.new()
 		stream.mix_rate = RATE
@@ -158,3 +173,5 @@ func _exit_tree() -> void:
 	reset()
 	if _mic:
 		AudioServer.remove_bus(AudioServer.get_bus_index(_mic.bus))
+	if _voice_bus != &"":
+		AudioServer.remove_bus(AudioServer.get_bus_index(_voice_bus))
