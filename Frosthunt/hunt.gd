@@ -13,6 +13,47 @@ var copy_timer=Timer.new()
 var invite_buttons=[]
 var invite_code=""
 var join_failure=""
+var version_deadline=0
+const WRONG_VERSION="You are on the wrong version of the game. Please download the latest version"
+
+# Authenticate before any hunt RPCs. A different RPC table cannot reliably send errors.
+func version_packet() -> PackedByteArray:
+	return ("Frosthunt/"+str(ProjectSettings.get_setting("application/config/version"))).to_utf8_buffer()
+
+func check_version(id):
+	if multiplayer.is_server():
+		multiplayer.send_auth(id,version_packet())
+	else:
+		version_deadline=Time.get_ticks_msec()+int(multiplayer.auth_timeout*1000)
+		join_status.text="Checking game version…"
+
+func receive_version(id,packet):
+	if packet!=version_packet():
+		if multiplayer.is_server():
+			multiplayer.multiplayer_peer.disconnect_peer(id)
+		else:
+			join_failure=WRONG_VERSION
+			cancel_join.call_deferred(multiplayer.multiplayer_peer)
+		return
+	if not multiplayer.is_server():
+		version_deadline=0
+		multiplayer.send_auth(id,packet)
+		join_status.text="Joining hunt…"
+	multiplayer.complete_auth(id)
+
+func version_check_failed(id):
+	if id==1 and not playing and connect_button.disabled:
+		# Pre-v82 hosts accept the transport but never send a version greeting.
+		if not join_failure and version_deadline and Time.get_ticks_msec()>=version_deadline:
+			join_failure=WRONG_VERSION
+		cancel_join.call_deferred(multiplayer.multiplayer_peer)
+
+func cancel_join(peer):
+	if playing or peer!=multiplayer.multiplayer_peer or not connect_button.disabled:return
+	peer.close()
+	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+	set_connecting(false)
+	join_status.text=join_failure if join_failure else "No response from host."
 
 func relay_url():
 	if OS.is_debug_build() and OS.has_environment("FROSTHUNT_RELAY"):
@@ -419,6 +460,7 @@ func back():
 	show_section(network_menu if join_panel.visible or (reserves.visible and hunt_mode==1) else commands)
 
 func set_connecting(busy):
+	version_deadline=0
 	ip.editable=not busy
 	connect_button.disabled=busy
 	connect_button.self_modulate=Color(.55,.55,.55) if busy else Color.WHITE
@@ -462,7 +504,9 @@ func join_form():
 		box.content_margin_right=14
 		ip.add_theme_stylebox_override(state,box)
 	ip.text_submitted.connect(func(_v):start(2))
-	join_status=label(join_panel,"",95,377,15,AMBER)
+	join_status=label(join_panel,"",95,371,14,AMBER)
+	join_status.size.x=344
+	join_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	ip.text_changed.connect(func(_v):join_status.text="")
 	connect_button=command(join_panel,preload("res://textures/ui/connect.png"),"Connect",72,424,start.bind(2))
 	command(join_panel,preload("res://textures/ui/back.png"),"Back",72,493,back)
@@ -885,14 +929,18 @@ func _ready():
 	birds.volume_db=-3.
 	if DisplayServer.get_name()!="headless":birds.play(randf_range(0.,42.))
 	multiplayer.server_relay=false
+	multiplayer.auth_timeout=5.0
+	multiplayer.auth_callback=receive_version
+	multiplayer.peer_authenticating.connect(check_version)
+	multiplayer.peer_authentication_failed.connect(version_check_failed)
 	multiplayer.peer_connected.connect(connected)
 	multiplayer.peer_disconnected.connect(func(id):players.erase(id);route_clients.erase(id);awaiting_replay.erase(id))
-	multiplayer.server_disconnected.connect(leave)
-	multiplayer.connection_failed.connect(func():
-		multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
-		set_connecting(false)
-		join_status.text=join_failure if join_failure else "No response from host."
+	multiplayer.server_disconnected.connect(func():
+		if not playing and connect_button.disabled:
+			cancel_join.call_deferred(multiplayer.multiplayer_peer)
+		else:leave()
 	)
+	multiplayer.connection_failed.connect(func():cancel_join.call_deferred(multiplayer.multiplayer_peer))
 	spawn_pack()
 	anatomy.prepare(models[0])
 	cam.add_child(mist)
