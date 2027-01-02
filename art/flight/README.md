@@ -20,9 +20,9 @@ keep their cover and collision.
 ## Render the film
 
 Run these commands from the repository root. Use Blender 5.3 with Metal on Mac.
-The two render scripts load the editable Blender models. The portrait atlas
-supplies skin and eye detail on the face mesh only. The helmet, visor, mask
-and cockpit have separate materials.
+The two render scripts load the editable Blender models. Each pilot wears an opaque
+wraparound visor. The visor reflects the sky and cockpit. Neither model
+uses a face mesh or a portrait texture.
 
 ```sh
 blender -b --python-exit-code 1 -P art/flight/airfilm.py

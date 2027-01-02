@@ -1,8 +1,7 @@
 """Blender -b -P art/flight/crewfilm.py -- output_folder [sample frame numbers]"""
 from pathlib import Path
 import bpy as b
-import numpy as np
-from math import sin,cos,pi,exp
+from math import sin,cos,pi
 from mathutils import Vector
 import sys
 
@@ -57,86 +56,60 @@ b.ops.object.empty_add()
 head=b.context.object
 for o in list(s.objects):
     if o.type=='MESH' and not o.active_material.name.startswith('Crew '): o.parent=head
-# Fit visor seals against the shell, cap the hardware and reinforce the chin locks.
-for ob in list(s.objects):
-    if ob.name.startswith('Clip'):
-        bevel=ob.modifiers.new('Chamfer','SOLIDIFY')
-        bevel.thickness=.003
-    if ob.name.startswith('Seal'):
-        for point in ob.data.vertices:
-            point.co.y+=.065*max(0,(abs(point.co.x)-.112)/.051)**2
 shell=D.objects['Hardshell']
 tape=D.materials.new('Rescue stripe')
 new,link,q=shader(tape)
-q['Base Color'].default_value=(.54,.13,.025,1)
+q['Base Color'].default_value=(.28,.23,.11,1)
 shell.data.materials.append(tape)
 stripes=[(f,abs(f.index%100-49.5)) for f in shell.data.polygons if f.center.y<0]
-D.objects.remove(D.objects['Face'],do_unlink=True)
-m=D.materials.new('Canopy coating')
+# The curved shield reflects the same sky that lights the cockpit.
+m=D.materials.new('Smoke mirror')
 D.objects['Glass'].data.materials[0]=m
 new,link,q=shader(m)
-a=new('ShaderNodeBsdfTransparent')
-a.inputs[0].default_value=(.84,.95,.98,1)
-g=new('ShaderNodeBsdfAnisotropic')
-g.inputs['Color'].default_value=(.012,.022,.026,1)
-g.inputs['Roughness'].default_value=.034
-add=new('ShaderNodeAddShader')
-link(a.outputs[0],add.inputs[0])
-link(g.outputs[0],add.inputs[1])
-link(add.outputs[0],m.node_tree.nodes.get('Material Output').inputs[0])
-
-# Sculpt a continuous surface from the brow to the cheek. Use separate profiles
-# for the bridge, orbits, upper and lower lids, and convex corneas.
-m=D.materials.new('Complexion')
-new,link,q=shader(m)
-tex=new('ShaderNodeTexImage')
-tex.image=D.images.load(str(base/'flight_crew.png'))
-link(tex.outputs[0],q['Base Color'])
-q['Roughness'].default_value=.52
-q['Specular IOR Level'].default_value=.14
-bump=new('ShaderNodeBump')
-bump.inputs['Distance'].default_value=.00048
-link(tex.outputs[0],bump.inputs['Height'])
-link(bump.outputs[0],q['Normal'])
-nx,ny=180,120
-u,v=np.meshgrid(np.linspace(0,1,nx+1),np.linspace(0,1,ny+1))
-u,v=u.flatten(),v.flatten()
-x=(u-.515)*.268
-z=(v-.5)*.15+.013
-dx=np.abs(x)-.067
-dz=z-.020
-def gauss(a,b,h=0):return np.exp(-(dx/a)**2-((dz-h)/b)**2)
-y=-.175+3*x*x+120*x**4
-y-=np.exp(-(x/.022)**2)*(.009+.023*np.clip((.04-z)/.08,0,1))
-y+=.014*gauss(.041,.021)-.010*gauss(.026,.014)-.011*gauss(.052,.013,.023)-.012*gauss(.048,.024,-.031)
-y-=.002*gauss(.03,.003,.009)+.0015*gauss(.031,.004,-.009)
-y+=.056*np.clip((z-.052)/.038,0,1)**2
-y+=.066*np.clip((-.022-z)/.039,0,1)**2
-mesh=D.meshes.new('Orbital contours')
-mesh.from_pydata(np.stack((x,y,z),axis=1).tolist(),[],[(i,i+1,i+nx+2,i+nx+1) for j in range(ny) for k in range(nx) for i in [j*(nx+1)+k]])
-mesh.update()
-mesh.materials.append(m)
-face=D.objects.new('Pilot',mesh)
-s.collection.objects.link(face)
-face.parent=head
-for f in mesh.polygons:f.use_smooth=True
-uv=mesh.uv_layers.new()
-idx=np.array([i.vertex_index for i in mesh.loops])
-def gaze(second,blink,shift,down):
-    t=(np.abs(u-.515)-.254)/.123
-    weight=np.exp(-t**6)
-    center=.543-.025*t*t
-    eye=np.exp(-((v-center)/.067)**6)*np.exp(-(t/.71)**6)
-    # Collapse exposed eye span at the lid seam and stretch the upper lid over it.
-    height=.126*np.maximum(.05,1-.42*t*t)
-    delta=v-.481
-    rise=np.clip(delta*120,0,1)*np.clip(1-(delta-.008)*7.45,0,1)
-    w=v+blink*weight*rise*height
-    w+=eye*down*(1-blink)
-    coords=np.stack((u-eye*shift*(1-blink),.5*(np.clip(w,.004,.996)+1-second)),axis=1)
-    uv.data.foreach_set('uv',coords[idx].astype('f').ravel())
-    mesh.update()
-
+q['Base Color'].default_value=(.009,.015,.029,1)
+q['Metallic'].default_value=1
+q['Roughness'].default_value=.069
+s.world.use_nodes=True
+tree=s.world.node_tree
+node=tree.nodes.new
+link=tree.links.new
+direction=node('ShaderNodeTexCoord').outputs['Normal']
+height=node('ShaderNodeSeparateXYZ')
+link(direction,height.inputs[0])
+ramp=node('ShaderNodeValToRGB')
+sky=node('ShaderNodeMath')
+sky.operation='MULTIPLY_ADD'
+sky.inputs[1].default_value=-1
+sky.inputs[2].default_value=.055
+link(height.outputs['Z'],sky.inputs[0])
+link(sky.outputs[0],ramp.inputs[0])
+r=ramp.color_ramp
+r.elements[0].color=(1.17,1.47,1.91,1)
+r.elements[1].color=(.018,.058,.21,1)
+r.elements.new(.09).color=(.047,.176,.54,1)
+r.elements.new(.32).color=(.035,.14,.48,1)
+cloud=node('ShaderNodeTexNoise')
+cloud.inputs['Scale'].default_value=14
+cloud.inputs['Detail'].default_value=7
+stretch=node('ShaderNodeVectorMath')
+stretch.operation='MULTIPLY'
+stretch.inputs[1].default_value=(.85,.85,3.3)
+link(direction,stretch.inputs[0])
+link(stretch.outputs[0],cloud.inputs[0])
+mix=node('ShaderNodeMixRGB')
+mix.blend_type='MULTIPLY'
+cloud_amount=node('ShaderNodeMapRange')
+cloud_amount.inputs['From Min'].default_value=-.018
+cloud_amount.inputs['From Max'].default_value=.038
+cloud_amount.inputs['To Min'].default_value=1
+cloud_amount.inputs['To Max'].default_value=.02
+link(sky.outputs[0],cloud_amount.inputs[0])
+link(cloud_amount.outputs[0],mix.inputs[0])
+link(ramp.outputs[0],mix.inputs[1])
+link(cloud.outputs[0],mix.inputs[2])
+bg=tree.nodes.get('Background')
+link(mix.outputs[0],bg.inputs[0])
+bg.inputs[1].default_value=2.4
 def light(pos,color,power,w,h):
     b.ops.object.light_add(type='AREA',location=pos)
     o=b.context.object
@@ -170,20 +143,41 @@ def block(pos,size,mat):
     ob.dimensions=size
     ob.data.materials.append(mat)
     return ob
+black=D.materials['Rubber']
+metal=D.materials['Titanium']
+def rail(points,width,mat):
+    data=D.curves.new('Cockpit rail','CURVE')
+    data.dimensions='3D'
+    data.bevel_depth=width
+    data.bevel_resolution=3
+    path=data.splines.new('POLY')
+    path.points.add(len(points)-1)
+    for v,pos in zip(path.points,points):v.co=(*pos,1)
+    obj=D.objects.new('Rail',data)
+    s.collection.objects.link(obj)
+    data.materials.append(mat)
+for y in (.33,-.95):
+    rail([(.47*cos(i*pi/84),y,.60*sin(i*pi/84)-.29) for i in range(85)],.022,black)
+    rail([(.47*cos(i*pi/84),y-.021,.60*sin(i*pi/84)-.29) for i in range(85)],.003,metal)
+block((0,.245,-.18),(.38,.15,.545),black)
+block((0,-.86,-.48),(1,.13,.47),black)
+sun=emit('Sun glint',(1,.91,.76),460)
+b.ops.mesh.primitive_uv_sphere_add(radius=.043,location=(-1.65,-3.1,1.9))
+b.context.object.data.materials.append(sun)
 for side in (-1,1):
-    block((side*.29,.28,0),(.18,.08,1),D.materials['Rubber'])
-    for j in range(11):
-        block((side*.24,.22,.17-j*.032),(.031,.01,.008),blue if j%4 else orange)
-        block((side*(.22+.024*j),-.74,-.11),(.013,.003,.012+.04*(j%3)),blue if j%4 else orange)
-    for j in range(4):
-        block((side*.34,-.73,-.16-.015*j),(.19-.022*j,.003,.005),blue)
-    block((side*.46,.3,.06),(.025,.08,.6),blue)
+    block((side*.21,.24,-.29),(.105,.15,.51),black).rotation_euler.y=-side*.25
+    rail([(side*.17,.16,-.05),(side*.32,.09,-.11),(side*.441,-.29,-.33)],.018,black)
+    block((side*.52,.1,-.452),(.26,1.72,.31),black)
+    rail([(side*.46,.38,-.28),(side*.46,-.96,-.28)],.032,black)
+    rail([(side*.448,.38,-.251),(side*.448,-.96,-.251)],.005,metal)
+    rail([(side*.165,.22,-.115),(side*.41,.26,-.24),(side*.46,.3,-.28)],.039,black)
     for j in range(9):
-        block((side*(.38-.04*(j%3)),.21,.12-.036*j),(.012,.018,.012),orange if j%3 else blue)
-    block((side*.39,.24,.1),(.05,.08,.65),D.materials["Titanium"]).rotation_euler.y=side*.31
-    block((side*.82,-.24,.31),(.025,.045,.28),blue)
-    block((side*.44,-.75,.38),(.42,.12,.08),blue)
-b.ops.object.text_add(location=(.077,-.195,-.013),rotation=(pi/2,0,.55))
+        block((side*.439,.34-.117*j,-.266),(.014,.018,.012),metal)
+    for j in range(10):
+        block((side*(.075+.027*j),-.78,-.27),(.012,.005,.007),blue if j%4 else orange)
+    for j in range(5):
+        block((side*.18,-.78,-.31-.016*j),(.138-.014*j,.003,.004),blue)
+b.ops.object.text_add(location=(.061,-.222,.012),rotation=(pi/2,0,.45))
 alert=b.context.object
 alert.parent=head
 alert.data.body='NEW ORDERS'
@@ -194,7 +188,7 @@ alert.data.space_character=1.18
 alert.data.materials.append(orange)
 b.ops.object.camera_add()
 cam=s.camera=b.context.object
-cam.data.lens=72
+cam.data.lens=44
 cam.data.dof.use_dof=True
 cam.data.dof.aperture_fstop=4.4
 def ease(t):
@@ -211,14 +205,12 @@ for frame in (map(int,args[1:]) if len(args)>1 else range(1,193)):
     t=f/96
     read=ease((f-16)/7)-ease((f-52)/8)
     look=ease((f-55)/13)-ease((f-83)/13)
-    head.rotation_euler=(.055*read+.009*sin(f*.12),side*(.027*look+.013*sin(f*.08)),side*(.15*look+.043*read+.018*sin(f*.09)))
+    head.rotation_euler=(.103*read+.009*sin(f*.12),side*(.027*look+.013*sin(f*.08)),side*(.26*look+.043*read+.018*sin(f*.09)))
     head.location.z=.002*sin(f*.083)
-    blink=exp(-((f-(42 if second else 54))/1.55)**2)
-    gaze(second,blink,side*(.019*read+.035*(ease((f-53)/3)-ease((f-81)/4))),.022*read)
     alert.hide_render=second or f<12 or f>58
     flash.energy=0 if alert.hide_render else 1.2+.63*sin(.53*f)
-    cam.location=(side*(.32-.17*t+.104*second),-1.08+.22*t-.055*second,.025+.016*sin(t*4))
-    target=Vector((side*.028,-.151,-.011+.011*t))
+    cam.location=(side*(.1-.08*t+.18*second),-1.46+.15*t-.055*second,-.045+.012*sin(t*4))
+    target=Vector((side*.028,-.151,-.048+.011*t))
     cam.rotation_euler=(target-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.dof.focus_distance=(Vector((side*.052,-.16,.02))-cam.location).length
     s.render.filepath=str(out/f'{frame:04}.jpg')

@@ -60,43 +60,89 @@ def cap(u,v):
     lat=low+(pi/2-low)*v
     return (.167*sin(a)*cos(lat),.012-(.201+.016*exp(-10*v))*cos(a)*cos(lat),.202*sin(lat))
 grid('Hardshell',100,28,cap,shell)
-for z,r,mat in [(0,.009,rubber),(.06,.002,metal)]:
+for z,r,mat in [(0,.009,rubber),(.06,.002,rubber)]:
     tube('Rim',[cap(i/160,z) for i in range(161)],r,mat)
 loft('Liner',[(-.21,.064,.086,0),(-.15,.125,.139,0),(.01,.154,.147,0),(.115,.132,.139,0),(.17,.02,.012,0)],rubber)
+# A single smoked shield wraps around both temple pivots.
+def fitting(name,center,axis,radius,length,mat,sides=36):
+    b.ops.mesh.primitive_cylinder_add(vertices=sides,radius=radius,depth=length,location=center)
+    ob=b.context.object
+    ob.name=name
+    ob.rotation_euler=Vector(axis).to_track_quat('Z','Y').to_euler()
+    ob.data.materials.append(mat)
+    md=ob.modifiers.new('Turned edge','BEVEL')
+    md.width=min(radius*.12,length*.21)
+    md.segments=3
+    md.harden_normals=True
+
+def fastener(center,axis,r):
+    n=Vector(axis).normalized()
+    fitting('Captive screw',center,n,r,r*.55,metal,20)
+    fitting('Hex recess',Vector(center)+n*(r*.27),n,r*.47,r*.09,rubber,6)
+
+def band(name,path,width,depth,mat):
+    # Flatten the strap against the cheek and round its woven edges.
+    path=list(map(Vector,path))
+    def section(u,v):
+        i=round(v*(len(path)-1))
+        t=(path[min(i+1,len(path)-1)]-path[max(i-1,0)]).normalized()
+        n=t.cross(Vector((0,0,1))).normalized()
+        w=t.cross(n)
+        def flat(c): return (1 if c>=0 else -1)*abs(c)**.34
+        return path[i]+n*(depth*.5*flat(cos(2*pi*u)))+w*(width*.5*flat(sin(2*pi*u)))
+    grid(name,16,len(path)-1,section,mat)
+
 def glass(u,v):
-    a=(u-.5)*2.42
-    z=.012+(v-.5)*.133*(1-.45*abs(sin(a))**4)+.019*exp(-a*a*20)*(1-v)
-    return (.164*sin(a),-.213*cos(a)+1.47*z*z,z)
-grid('Glass',64,16,glass,rubber)
+    a=(u-.5)*2.83
+    edge=sin(a)**4
+    bottom=-.078+.038*edge+.078*exp(-(a/.39)**2)
+    top=.146-.089*edge
+    z=bottom+(top-bottom)*v
+    return (.181*sin(a)*(1-2.7*z*z),-.222*cos(a)+1.83*z*z-.008,z)
+grid('Glass',112,48,glass,rubber)
 for h in (0,1):
-    tube('Seal',[glass(i/80,h) for i in range(81)],.005,rubber)
-def skin(u,v):
-    x=(u-.5)*.29
-    z=(v-.5)*(.132-.042*(abs(x)/.145)**3)+.009
-    nose=.029*exp(-(x/.023)**2)*(.85-v)
-    cheek=.01*exp(-((z+.014)/.023)**2)
-    return x,-.174+3.9*x*x-nose-cheek,z
-grid('Face',56,28,skin,mask)
+    tube('Seal',[glass(i/112,h) for i in range(113)],.004,rubber)
+    tube('Hinge',[glass(h,i/32) for i in range(33)],.009,metal)
 for s in (-1,1):
-    for r,x,m in [(.083,.149,rubber),(.069,.17,shell),(.053,.181,rubber),(.049,.185,shell),(.019,.19,metal)]:
-        b.ops.mesh.primitive_cylinder_add(vertices=40,radius=r,depth=.019,location=(x*s,.003,-.026),rotation=(0,pi/2,0))
-        ob=b.context.object
-        ob.data.materials.append(m)
-        md=ob.modifiers.new('Lip','BEVEL')
-        md.width=.004
-        md.segments=3
+    # Low-profile ear cups with a separate bayonet receiver.
+    for x,r,d,m in [(.148,.077,.026,rubber),(.165,.069,.022,shell),(.177,.055,.009,mask)]:
+        fitting('Ear cup',(s*x,.006,-.027),(s,0,0),r,d,m,48)
+        b.context.object.scale.y=.81
+    for y,z in [(.006,.016),(.036,-.049),(-.023,-.049)]:
+        fastener((s*.182,y,z),(s,0,0),.0045)
     for offset in (-.003,.003):
         tube('Brow tape',[(x,y-.001,z+.001) for i in range(33) for x,y,z in [cap(.5+s*(.087+offset-.033*i/32),.02+.9*i/32)]],.002,metal)
+    origin=Vector((s*.177,-.034,-.042))
+    axis=Vector((-s*.32,-.91,-.27)).normalized()
+    fitting('Bayonet receiver',origin+.022*axis,axis,.021,.085,shell,8)
+    fitting('Ratchet stem',origin+.078*axis,axis,.013,.042,rubber)
+    for i in range(5):
+        fitting('Lock ring',origin+(.063+.006*i)*axis,axis,.016,.003,metal if i==0 else mask)
+    anchor=origin+.096*axis
+    fitting('Harness pivot',anchor,(s,.0,0),.022,.021,mask)
+    fastener(anchor+Vector((s*.011,0,0)),(s,0,0),.007)
     for k in range(2):
-        tube('Mask lock',[(s*.17,-.046,-.024-k*.039),(s*.141,-.121,-.062-k*.029),(s*.091,-.187,-.085-k*.029),(s*.054,-.217,-.091-k*.024)],.011,rubber)
-        tube('Clip',[(s*.146,-.113,-.056-k*.03),(s*.127,-.143,-.07-k*.03)],.014,metal)
+        path=[anchor,(s*.127,-.15,-.069-.024*k),(s*.103,-.176,-.071-.034*k),
+              (s*.081,-.205,-.076-.042*k),(s*.054,-.223,-.081-.042*k)]
+        band('Mask harness',path,.018,.006,web)
+        band('Slide adjuster',[path[1],Vector(path[1]).lerp(Vector(path[2]),.54)],.022,.009,metal)
+        fastener((s*.061,-.222,-.081-.041*k),(s*.58,-.81,0),.005)
 loft('Oxygen seal',[(-.177,.01,.012,-.154),(-.15,.085,.06,-.151),(-.08,.116,.066,-.145),(-.038,.085,.067,-.155),(-.011,.023,.039,-.18),(.011,.002,.008,-.2)],rubber)
 loft('Oxygen mask',[(-.166,.02,.02,-.183),(-.15,.071,.064,-.177),(-.082,.102,.061,-.181),(-.047,.068,.048,-.19),(-.015,.023,.03,-.193),(.003,.005,.006,-.207)],mask)
-for s in (-1,1):
-    tube('Reinforcing rib',[(s*.014,-.221,-.024),(s*.031,-.233,-.06),(s*.061,-.227,-.088),(s*.048,-.226,-.129)],.004,rubber)
-for k in range(9):
-    x=.028-.00055*(k-4)**2
-    tube('Intake',[(-x,-.241,-.068-.006*k),(0,-.245,-.068-.006*k),(x,-.241,-.068-.006*k)],.002,rubber)
+# The exhalation valve vents through the annular gap below its cover.
+front=(0,-1,0)
+for name,y,r,d,m in [
+    ('Valve seat',-.237,.037,.017,mask),
+    ('Valve gasket',-.246,.032,.005,rubber),
+    ('Retaining ring',-.249,.031,.003,metal),
+    ('Vent recess',-.252,.029,.005,rubber),
+    ('Diaphragm cover',-.255,.022,.008,mask),
+    ('Valve hub',-.259,.009,.003,shell)]:
+    fitting(name,(0,y,-.091),front,r,d,m,48)
+for i in range(6):
+    a=i*pi/3
+    tube('Vent support',[(r*cos(a),-.254,-.091+r*sin(a)) for r in (.02,.029)],.0016,mask)
+fastener((0,-.261,-.091),front,.004)
 def hose(u,v):
     a=u*2*pi
     r=.028+.002*cos(2*pi*v*34)
