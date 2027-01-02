@@ -17,6 +17,10 @@ func run():
 	create_timer(24).timeout.connect(func():quit(1))
 	while game.players.size()<3 or game.others.size()<2:await process_frame
 	var voice=game.get_node("Voice")
+	var bursts=[]
+	voice.child_entered_tree.connect(func(node):
+		if node is AudioStreamPlayer and str(node.name).begins_with("RadioBurst"):
+			bursts.append(node.get_instance_id()))
 	var icon=voice.indicator
 	for hunter in game.others.values():
 		var mic=hunter.get_node("VoiceIcon")
@@ -110,6 +114,7 @@ func run():
 		assert(not game.others[other].get_node("VoiceIcon").visible)
 	assert(voice.listening.is_empty() and voice._speakers.is_empty())
 	for other in game.players:game.players[other].p=saved[other].p
+	assert(bursts.is_empty())
 	print("Voice routing passed ",id)
 	await create_timer(.6).timeout
 	# Separate the host from both guests. Leave the second guest's radio off.
@@ -129,12 +134,21 @@ func run():
 	assert(game.players[1].p.distance_to(game.players[partner].p)>70.)
 	assert(not game.players[guests[1]].get("radio",false))
 	await create_timer(.5).timeout
-	for frame in 16:
-		if id==1 or id==partner:
-			press(true)
-			voice.packet.emit(data)
-			press(false)
-		await create_timer(.06).timeout
+	var linked=id==1 or id==partner
+	if linked:press(true)
+	# Receive the opening burst even before the first audible speech packet.
+	await create_timer(.25).timeout
+	assert(bursts.size()==int(linked))
+	for sentence in 2:
+		for frame in 8:
+			if linked:voice.packet.emit(data)
+			await create_timer(.06).timeout
+		if sentence==0:
+			await create_timer(.55).timeout
+			assert(voice.listening.is_empty())
+			assert(bursts.size()==int(linked))
+			await create_timer(.25).timeout
+	assert(bursts.size()==int(linked))
 	if id==guests[1]:
 		assert(not voice.listening.has(1))
 	else:
@@ -159,11 +173,27 @@ func run():
 				game.sense(predator)
 				if distance<30.:assert(predator.hunt.mode=="search" and predator.goal==u.p and not predator.hunt.quarry)
 				else:assert(predator.hunt.mode!="search")
-	await create_timer(.12).timeout
+	# Releasing V during silence must still close the radio exactly once.
+	await create_timer(.4).timeout
+	assert(bursts.size()==int(linked))
+	await create_timer(.2).timeout
+	if linked:press(false)
+	await create_timer(.25).timeout
+	assert(bursts.size()==2*int(linked))
+	print("Radio bursts across two sentences ",bursts.size()," for peer ",id)
+	# Power off during a fresh stream to verify immediate playback cleanup.
+	await create_timer(.25).timeout
+	if linked:press(true)
+	for frame in 6:
+		if linked:voice.packet.emit(data)
+		await create_timer(.06).timeout
+	if linked:assert(voice.listening.size()==1)
+	await create_timer(.15).timeout
 	if id==partner:
 		game.choose_item(game.item_count()-1)
 		game.toggle_radio()
 	while game.players[partner].radio:await process_frame
+	if linked:press(false)
 	voice._physics_process(0.)
 	assert(not voice.listening.has(1) and (id!=1 or not voice.listening.has(partner)))
 	print("Stowed radio routing and power-off passed ",id)

@@ -27,44 +27,33 @@ func measure_tone(voice, output, hz, radio):
 	return sqrt(energy / (AudioServer.get_mix_rate() * 0.04))
 
 func check_bursts(voice, output):
-	# Inject silent samples so the only audible signal is receiver noise.
+	# A key press precedes speech. Use quiet packets to isolate the receiver hiss.
 	var silence = PackedByteArray()
 	silence.resize(Voice.PACKET_SIZE)
 	silence.fill(128)
 	output.clear_buffer()
-	voice.hear(3, Vector3.FORWARD, silence, true)
+	voice.play_squelch(true)
 	await create_timer(0.25).timeout
 	var opening = output_peak(output).x
-	var speaker = voice._speakers[3]
-	speaker.set_meta("last_packet", Time.get_ticks_msec() - 150)
-	voice.move_speaker(3, Vector3.FORWARD, true)
-	await create_timer(0.12).timeout
-	assert(output_peak(output).x < 0.00001)
-	speaker.set_meta("last_packet", Time.get_ticks_msec() - 235)
-	voice.move_speaker(3, Vector3.FORWARD, true)
-	await create_timer(0.23).timeout
-	var closing = output_peak(output).x
-	print("Radio opening and closing peaks ", [opening, closing])
-	assert(opening > 0.01 and closing > 0.01)
-	# Repeated physics updates during the same gap must not replay the burst.
-	speaker.set_meta("last_packet", Time.get_ticks_msec() - 260)
-	voice.move_speaker(3, Vector3.FORWARD, true)
-	await create_timer(0.23).timeout
-	assert(output_peak(output).x < 0.00001)
-	# Reuse the same speaker for a new transmission, then switch to proximity.
-	voice.hear(3, Vector3.FORWARD, silence, true)
+	assert(opening > 0.01)
+	for sentence in 2:
+		voice.hear(3, Vector3.FORWARD, silence, true)
+		await create_timer(0.25).timeout
+		var hiss = output_peak(output).x
+		assert(hiss > 0.0001 and hiss < 0.01)
+		# A pause can outlast the playback stream without another key event.
+		voice.move_speaker(3, Vector3.FORWARD, true)
+		await create_timer(0.35).timeout
+		voice.move_speaker(3, Vector3.FORWARD, true)
+		assert(not voice._speakers.has(3))
+		assert(output_peak(output).x < 0.00001)
+	voice.play_squelch(false)
 	await create_timer(0.25).timeout
-	assert(output_peak(output).x > 0.01)
-	speaker.set_meta("last_packet", Time.get_ticks_msec() - 235)
-	voice.move_speaker(3, Vector3.FORWARD, false)
-	await create_timer(0.23).timeout
-	assert(output_peak(output).x < 0.00001)
-	voice.remove_speaker(3)
+	var closing = output_peak(output).x
+	print("Radio key press and release peaks ", [opening, closing])
+	assert(closing > 0.01)
 	voice.hear(3, Vector3.FORWARD, silence, false)
 	await create_timer(0.25).timeout
-	voice._speakers[3].set_meta("last_packet", Time.get_ticks_msec() - 235)
-	voice.move_speaker(3, Vector3.FORWARD, false)
-	await create_timer(0.23).timeout
 	assert(output_peak(output).x < 0.00001)
 	voice.remove_speaker(3)
 	return true

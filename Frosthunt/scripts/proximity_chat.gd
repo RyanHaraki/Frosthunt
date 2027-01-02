@@ -24,7 +24,37 @@ func _notification(what):
 
 func _input(event):
 	if event is InputEventKey and event.keycode==KEY_V and not event.echo:
-		held=event.pressed and can_talk()
+		var down=event.pressed and can_talk()
+		if down==held:return
+		held=down
+		if not hunt.radio_on:return
+		var me=hunt.players[multiplayer.get_unique_id()]
+		if multiplayer.is_server():route_key(1,me.life,down)
+		else:submit_key.rpc_id(1,me.life,down)
+
+# Only V transitions use reliable delivery. Voice packets remain independent of the key.
+@rpc("any_peer","call_remote","reliable")
+func submit_key(life:int,down:bool):
+	if multiplayer.is_server():route_key(multiplayer.get_remote_sender_id(),life,down)
+
+func radio_path(source,listener):
+	return linked(source,listener) and listener.p.distance_squared_to(source.p)>12.*12.
+
+func route_key(id:int,life:int,down:bool):
+	if not hunt.playing or hunt.closing:return
+	var source=hunt.players.get(id)
+	if not source or source.hp<=0 or source.life!=life or not source.get("radio",false):return
+	for peer in hunt.players:
+		var listener=hunt.players[peer]
+		if peer==id or listener.hp<=0 or not radio_path(source,listener):continue
+		sound_clue(listener,"radio_noise",30.)
+		if peer==1:receive_key(id,life,down)
+		else:receive_key.rpc_id(peer,id,life,down)
+
+@rpc("authority","call_remote","reliable")
+func receive_key(id:int,life:int,down:bool):
+	if hunt.closing or hunt.replay_offered or not audible(id,life) or not on_radio(id):return
+	play_squelch(down)
 
 func can_talk():
 	if not hunt.playing or hunt.closing or hunt.replay_offered or multiplayer.multiplayer_peer is OfflineMultiplayerPeer:return false
@@ -67,9 +97,7 @@ func in_range(source,listener):
 
 func on_radio(id):
 	# Keep directional cues while a nearby voice is still at full volume.
-	var listener=hunt.players[multiplayer.get_unique_id()]
-	var source=hunt.players[id]
-	return linked(source,listener) and listener.p.distance_squared_to(source.p)>12.*12.
+	return radio_path(hunt.players[id],hunt.players[multiplayer.get_unique_id()])
 
 func audible(id,life):
 	var source=hunt.players.get(id)

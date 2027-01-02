@@ -6,7 +6,6 @@ const RANGE_METERS := 40.0
 const RATE := 16000
 const FRAME_MS := 40
 const PACKET_SIZE := RATE * FRAME_MS / 1000 # One μ-law byte per mono sample.
-const RADIO_IDLE_MS := 220
 const GATE := 0.0028
 
 var mic_settings
@@ -141,22 +140,37 @@ func set_radio(speaker: AudioStreamPlayer3D, radio: bool) -> void:
 		return
 	if radio and _radio_bus == &"":
 		_setup_radio()
-	speaker.set_meta("radio_open", false)
 	speaker.bus = _radio_bus if radio else _voice_bus
 	speaker.max_distance = 0.0 if radio else RANGE_METERS
 	speaker.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if radio else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	speaker.panning_strength = 0.0 if radio else 1.0
 
-# Fade both edges so the squelch never clicks. The closing burst trails off more slowly.
-func _squelch(opening: bool) -> PackedVector2Array:
-	var frames := PackedVector2Array()
+# Key clicks are independent of the speech stream, which can expire during a pause.
+func play_squelch(opening: bool) -> void:
+	if _voice_bus == &"":
+		_setup_output()
+	if _radio_bus == &"":
+		_setup_radio()
+	var noise := AudioStreamWAV.new()
+	noise.format = AudioStreamWAV.FORMAT_16_BITS
+	noise.mix_rate = RATE
 	var count := PACKET_SIZE if opening else RATE * 65 / 1000
-	frames.resize(count)
+	# Let the last buffered syllable finish before the closing burst.
+	var lead := 0 if opening else PACKET_SIZE * 2
+	var samples := PackedByteArray()
+	samples.resize((lead + count) * 2)
 	for i in count:
 		var t := float(i) / count
 		var gain := smoothstep(0.0, 0.09, t) * (1.0 - smoothstep(0.23, 1.0, t))
-		frames[i] = Vector2.ONE * _static.randf_range(-0.060, 0.060) * gain
-	return frames
+		samples.encode_s16((lead + i) * 2, roundi(_static.randf_range(-1390., 1390.) * gain))
+	noise.data = samples
+	var burst := AudioStreamPlayer.new()
+	burst.name = "RadioBurst"
+	burst.stream = noise
+	burst.bus = _radio_bus
+	add_child(burst, true)
+	burst.finished.connect(burst.queue_free)
+	burst.play()
 
 func hear(id: int, position: Vector3, data: PackedByteArray, radio := false) -> void:
 	if data.size() != PACKET_SIZE:
@@ -186,16 +200,12 @@ func hear(id: int, position: Vector3, data: PackedByteArray, radio := false) -> 
 	# One packet of lead time absorbs normal network and frame timing variation.
 	var prefill := fresh or now - int(speaker.get_meta("last_packet", 0)) > 100
 	var frames := PackedVector2Array()
-	if radio and not speaker.get_meta("radio_open", false):
-		# Use the existing 40 ms lead time instead of delaying the first word.
-		frames = _squelch(true)
-	elif prefill:
+	if prefill:
 		frames.resize(PACKET_SIZE)
 	if not playback.can_push_buffer(PACKET_SIZE + frames.size()):
 		return
 	speaker.set_meta("last_packet", now)
 	if radio:
-		speaker.set_meta("radio_open", true)
 		for code in data:
 			frames.append(_radio_levels[code] + Vector2.ONE * _static.randf_range(-0.005, 0.005))
 	else:
@@ -207,16 +217,11 @@ func move_speaker(id: int, position: Vector3, radio := false) -> void:
 	var speaker: AudioStreamPlayer3D = _speakers.get(id)
 	if speaker:
 		var idle := Time.get_ticks_msec() - int(speaker.get_meta("last_packet", 0))
-		if idle > (360 if radio else 300):
+		if idle > 300:
 			remove_speaker(id)
 		else:
 			set_radio(speaker, radio)
 			speaker.global_position = position
-			# Ignore ordinary packet jitter and short gaps between syllables.
-			if radio and idle >= RADIO_IDLE_MS and speaker.get_meta("radio_open", false):
-				var playback := speaker.get_stream_playback() as AudioStreamGeneratorPlayback
-				if playback and playback.push_buffer(_squelch(false)):
-					speaker.set_meta("radio_open", false)
 
 func remove_speaker(id: int) -> void:
 	if _speakers.has(id):
