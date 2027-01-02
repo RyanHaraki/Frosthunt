@@ -5,7 +5,7 @@ var heads: Array[Node3D] = []
 var grips: Array[Node3D] = []
 var masks: Array[Node3D] = []
 var surface: SurfaceTool
-var paint := StandardMaterial3D.new()
+var paint := ShaderMaterial.new()
 const INK = "0b121e"
 const STEEL = "45596b"
 const ICE = "7ffff1"
@@ -26,6 +26,7 @@ func finish_part(parent: Node3D, at: Vector3) -> MeshInstance3D:
 
 func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,tint: Color):
 	surface.set_color(tint)
+	surface.set_normal((b-a).cross(c-a).normalized())
 	for v in [a,b,c,a,c,d]:
 		surface.add_vertex(v)
 
@@ -53,51 +54,96 @@ func beam(a: Vector3,b: Vector3,w: float,depth: float,hex: String):
 func ring_point(angle: float,lat: float) -> Vector3:
 	return Vector3(sin(angle)*cos(lat),sin(lat),cos(angle)*cos(lat))
 
-func oval(p: Vector3,r: Vector3,hex: String):
-	for j in 8:
-		var lat := (j-4)*PI/8.
-		for i in 14:
-			var angle := (i-.5)*TAU/14.
+func oval(p: Vector3,r: Vector3,hex: String,steps:=20):
+	for j in steps:
+		var lat := (j-steps*.5)*PI/steps
+		for i in steps*2:
+			var angle := (i-.5)*PI/steps
 			var a := ring_point(angle,lat)
-			var b := ring_point(angle+TAU/14.,lat)
-			var c := ring_point(angle+TAU/14.,lat+PI/8.)
-			var d := ring_point(angle,lat+PI/8.)
-			quad(p+a*r,p+b*r,p+c*r,p+d*r,shade(hex,((a+b+c+d)/r).normalized()))
+			var b := ring_point(angle+PI/steps,lat)
+			var c := ring_point(angle+PI/steps,lat+PI/steps)
+			var d := ring_point(angle,lat+PI/steps)
+			surface.set_color(Color(hex))
+			for q in [a,b,c,a,c,d]:
+				surface.set_normal((q/r).normalized())
+				surface.add_vertex(p+q*r)
 
 func visor_point(angle: float,h: float) -> Vector3:
-	return Vector3(.198*sin(angle),h+.026*absf(sin(angle)),(.233-3.*h*h)*cos(angle)+.008)
+	return Vector3(.198*sin(angle),h*(1.-.27*pow(sin(angle),2))-.003+.011*cos(2.*angle)+.032*exp(-14.*angle*angle)*smoothstep(.0,.07,-h),(.231-2.6*h*h)*cos(angle)+.012)
+
+# Curved respirator shell, contoured to the nose bridge and cheek pads.
+func respirator():
+	var profile := [
+		Vector4(-.093,.029,.001,.028), Vector4(-.073,.066,.005,.05),
+		Vector4(-.03,.094,.003,.066), Vector4(.015,.101,-.002,.071),
+		Vector4(.041,.077,.006,.064), Vector4(.065,.04,.021,.041),
+		Vector4(.096,.021,.023,.023), Vector4(.105,.004,.025,.007)]
+	for j in profile.size()-1:
+		for i in 32:
+			surface.set_color(Color("303a36" if j!=0 else INK))
+			for d in [Vector2i.ZERO,Vector2i.RIGHT,Vector2i.ONE,Vector2i.ZERO,Vector2i.ONE,Vector2i.DOWN]:
+				var a:float = (i+d.x)*TAU/32.
+				var row:Vector4=profile[j+d.y]
+				var tangent:Vector4=profile[mini(j+d.y+1,profile.size()-1)]-profile[maxi(j+d.y-1,0)]
+				var axis := Vector3(sin(a)*tangent.y,tangent.x,tangent.z+cos(a)*tangent.w)
+				surface.set_normal(Vector3(cos(a)*row.y,0,-sin(a)*row.w).cross(axis).normalized())
+				surface.add_vertex(Vector3(sin(a)*row.y,row.x,row.z+cos(a)*row.w))
+	# Exhalation valve, knurled locking ring and dark grille.
+	for k in 4:
+		var radius := [.045,.039,.035,.031]
+		oval(Vector3(0,-.008,.06+k*.006),Vector3(radius[k],radius[k],.011),[INK,"65665f","373c38",INK][k],12)
+	for k in range(-4,5):
+		box(Vector3(0,-.008+.006*k,.089),Vector3(.059-.0014*k*k,.002,.003),"505652")
+	for k in 16:
+		var a := TAU*k/16.
+		box(Vector3(.04*cos(a),-.008+.04*sin(a),.071),Vector3(.005,.003,.006),"595e56",Basis(Vector3.BACK,a))
+	for side in [-1.,1.]:
+		beam(Vector3(.019*side,.077,.051),Vector3(.05*side,.023,.057),.006,.006,"697168")
+		oval(Vector3(.061*side,-.003,.054),Vector3(.011,.011,.004),INK,6)
+		oval(Vector3(.061*side,-.003,.058),Vector3(.006,.006,.003),"90938a",6)
+		beam(Vector3(.032*side,-.055,.05),Vector3(.067*side,-.025,.042),.005,.007,"565c54")
+	oval(Vector3(0,-.065,.024),Vector3(.042,.034,.041),"1c2224",10)
 
 func helmet(p: Vector3,accent: String):
 	begin_part()
-	oval(Vector3.ZERO,Vector3(.19,.216,.202),"93a4ad")
+	oval(Vector3.ZERO,Vector3(.19,.216,.202),"66685d")
 	oval(Vector3(0,-.055,.029),Vector3(.176,.17,.188),INK)
 	for s in [-1.,1.]:
 		oval(Vector3(.18*s,-.022,-.008),Vector3(.044,.096,.084),INK)
 		oval(Vector3(.204*s,-.022,-.008),Vector3(.025,.075,.065),STEEL)
 		box(Vector3(.228*s,-.017,-.006),Vector3(.009,.018,.081),accent)
-		beam(Vector3(.2*s,-.05,.04),Vector3(.081*s,-.123,.21),.035,.027,"78868d")
-		beam(Vector3(.109*s,.173,.055),Vector3(.091*s,.105,.168),.031,.018,accent)
-	# Faceted mirror with a sharp horizon and instrument reflections.
-	var heights := [-.071,-.06,-.037,-.014,-.009,.031,.044,.076,.095]
-	var tones := [INK,"102438","173c51","74cde2","396983","477d98","244358",INK]
-	for i in 12:
-		var a := (i-6)*.22
-		for j in 8:
-			var color := Color(tones[j]).darkened(absf(a+.31)*.29)
-			quad(visor_point(a,heights[j]),visor_point(a+.22,heights[j]),visor_point(a+.22,heights[j+1]),visor_point(a,heights[j+1]),color)
-	for k in 5:
-		var x := -.12+k*.026
-		box(Vector3(x,-.032,.241-2.98*x*x),Vector3(.016,.007,.008),ICE)
+		var strap := Vector3(.199*s,-.036,.053)
+		var clip := Vector3(.144*s,-.084,.163)
+		beam(strap,clip,.032,.013,"434748")
+		beam(clip,Vector3(.068*s,-.115,.219),.028,.012,"222729")
+		beam(clip,clip.lerp(strap,.34),.039,.019,"7f8480")
+		beam(clip.lerp(strap,.08),clip.lerp(strap,.26),.025,.022,INK)
+		oval(clip,Vector3(.009,.009,.01),"a6a39b",6)
+		for k in 14:
+			var a := .46+k*.103
+			var tape := Vector3(.19,.216,.202)*1.009
+			quad(tape*ring_point((a-.16)*s,.39+k*.063),tape*ring_point(a*s,.39+k*.063),tape*ring_point((a+.103)*s,.453+k*.063),tape*ring_point((a-.057)*s,.453+k*.063),Color(accent).lerp(Color("646959"),.66))
+	# Curved coated visor with a rubber gasket.
+	for i in 64:
+		for j in 18:
+			surface.set_color(Color(.04,.05,.06,.3 if j>0 and j<17 else 1.))
+			for offset in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+				var angle=(i+offset.x-32.)*.041
+				var h=(j+offset.y-8.)*.0096
+				surface.set_normal(Vector3(sin(angle),6.*h,cos(angle)).normalized())
+				surface.add_vertex(visor_point(angle,h))
+	for sign_ in [-1.,1.]:
+		for k in 3:
+			var latch := visor_point(sign_*1.17,.039-.034*k)
+			oval(latch,Vector3(.009,.009,.009),INK,6)
+			oval(latch*1.022,Vector3(.006,.006,.006),"8a8c84",6)
 	var head := finish_part(self,p)
 	heads.append(head)
 	begin_part()
-	oval(Vector3.ZERO,Vector3(.102,.093,.076),"36454a")
-	beam(Vector3(0,.083,.016),Vector3(0,-.015,.069),.051,.032,"637175")
-	for k in 4:
-		box(Vector3(0,-.004-.011*k,.075),Vector3(.079-.008*k,.006,.01),INK)
-	for k in 13:
-		var t := k/12.
-		oval(Vector3(.115*sin(t*PI*.7),-.059-.268*t,.024+.042*sin(t*PI)),Vector3(.042,.032,.043),INK if k%2 else "49595c")
+	respirator()
+	for k in 33:
+		var t := k/32.
+		oval(Vector3(.115*sin(t*PI*.7),-.059-.268*t,.024+.042*sin(t*PI)),Vector3(.034,.013,.036),INK if k%2 else "343733",8)
 	masks.append(finish_part(head,Vector3(0,-.107,.196)))
 
 func pilot(side: float,accent: String):
@@ -107,6 +153,15 @@ func pilot(side: float,accent: String):
 	oval(Vector3(x, .86,0),Vector3(.324,.486,.224),"52655e")
 	oval(Vector3(x,1.225,0),Vector3(.198,.104,.177),INK)
 	for s in [-1.,1.]:
+		var anchor:=Vector3(x+.202*s,1.214,.144)
+		var buckle:=Vector3(x+.179*s,1.124,.175)
+		beam(anchor,buckle,.078,.036,"313738")
+		beam(anchor+Vector3(.028,0,.019),buckle+Vector3(.028,0,.019),.004,.003,"858779")
+		beam(anchor-Vector3(.028,0,-.019),buckle-Vector3(.028,0,-.019),.004,.003,"858779")
+		box(buckle,Vector3(.091,.058,.04),"757b78")
+		box(buckle+Vector3(0,0,.021),Vector3(.077,.042,.004),INK)
+		box(buckle+Vector3(0,0,.025),Vector3(.069,.026,.006),"4a514b")
+		oval(Vector3(x+.223*s,1.185,-.132),Vector3(.061,.154,.184),"272e32",12)
 		var shoulder := Vector3(x+.277*s,1.088,0)
 		oval(shoulder,Vector3(.139,.152,.159),"597069")
 		beam(shoulder,shoulder+Vector3(s*.108,-.33,.193),.173,.192,"41514c")
@@ -117,11 +172,8 @@ func pilot(side: float,accent: String):
 
 func setup():
 	global_position = Vector3(0,1500,0)
-	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paint.vertex_color_use_as_albedo = true
-	paint.vertex_color_is_srgb = true
-	paint.cull_mode = BaseMaterial3D.CULL_DISABLED
-	paint.disable_fog = true
+	paint.shader=preload("res://shaders/flight_deck.gdshader")
+	paint.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
 	begin_part()
 	box(Vector3(0,1,-.84),Vector3(3.4,2.4,.09),"182634")
 	box(Vector3(0,2.04,0),Vector3(3.4,.09,3.),INK)
@@ -142,6 +194,13 @@ func setup():
 			beam(Vector3(1.433*side,.98,z),Vector3(.853*side,2.06,z),.047,.144,INK)
 		box(Vector3(1.165*side,1.827,0),Vector3(.105,.142,3.),INK)
 		box(Vector3(.573*side,1.841,-.702),Vector3(.72,.024,.02),ICE)
+		for j in 7:
+			var q := Vector3(.34*side,1.36+j*.057,-.68)
+			box(q,Vector3(.239,.052,.06),"343f46")
+			box(q+Vector3(0,0,.034),Vector3(.209,.041,.015),INK)
+			for k in 6:
+				box(q+Vector3(.03*k-.075,.007,.05),Vector3(.017,.006,.008),GOLD if (j*7+k)%8==0 else "8ba4ac")
+				box(q+Vector3(.03*k-.075,-.005,.054),Vector3(.008,.012,.01),"515b62")
 		for row in 3:
 			var p := Vector3(side*1.037,.896+row*.229,-.638)
 			box(p,Vector3(.324,.21,.08),STEEL)
@@ -166,22 +225,21 @@ func setup():
 		grips.append(finish_part(self,Vector3(s*.53-.219,.684,.493)))
 
 func advance(t: float,cam: Camera3D):
-	var cut := t>=1.65
-	var local := t-1.65 if cut else t
-	var s := 1. if cut else -1.
-	var turn := smoothstep(.14,.49,t)-smoothstep(1.15,1.58,t)
-	var lean := smoothstep(1.65,2.07,t)-smoothstep(3.22,3.58,t)
-	var punch := smoothstep(2.56,2.84,t)-smoothstep(3.01,3.46,t)
-	heads[0].rotation = Vector3(.05+.097*turn,.08+.49*turn,-.082*turn)
-	heads[1].rotation = Vector3(.04+.11*lean+.16*punch,-.51+.43*lean,.083*lean)
-	heads[1].position.z = .072*lean+.043*punch
-	grips[1].rotation.x = .42*punch
+	paint.set_shader_parameter("clock",t)
+	var cut := t>=3.
+	var local := t-3. if cut else t
+	var side := 1. if cut else -1.
+	var turn := smoothstep(.65,1.45,t)-smoothstep(2.7,3.4,t)
+	var check := smoothstep(2.9,3.45,t)-smoothstep(4.,4.78,t)
+	heads[0].rotation = Vector3(.16-.15*turn,.12+.55*turn,-.095*turn)
+	heads[1].rotation = Vector3(.06+.24*check,-.59+.51*check,.038*check)
+	heads[1].position.z = .048*check
+	grips[1].rotation.x = .26*smoothstep(5.,5.85,t)
 	for i in 2:
-		var speech := 1. if (cut==(i==1) and local<1.51) else 0.
-		var movement := speech*absf(sin(local*14.7)*cos(local*5.2))
-		masks[i].position.y = -.107-.009*movement
-		heads[i].rotation.x += .038*movement+.008*sin(t*9.+i)
-	var focus := Vector3(s*.487,1.328+.003*sin(t*19.),.04)
-	cam.global_position = global_position+Vector3(s*.085,1.27+.042*local,1.115-.066*local)
+		var breath := .002*sin(t*4.+i)
+		masks[i].position.y=-.107+breath
+		heads[i].rotation.x+=.013*sin(t*8.+i)
+	var focus := Vector3(side*.51,1.411+.002*sin(t*19.),.04)
+	cam.global_position = global_position+Vector3(side*(.093+local*.041),1.339+.015*local,1.06-.032*local)
 	cam.look_at(global_position+focus,Vector3.UP)
-	cam.fov = 43. if cut else 45.
+	cam.fov = 33. if cut else 35.

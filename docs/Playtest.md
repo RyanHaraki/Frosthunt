@@ -8,7 +8,7 @@ A single raptor hit ends your hunt. There are no respawns. Click **Hunt again** 
 
 ## Reserve security
 
-Cross the reserve boundary to hear the company radio warning. Follow the arrow back within 5 seconds to cancel the strike. Each hunter has a separate timer. Once the timer expires, the company sends a stealth bomber. Only the hunter who stayed outside loses the hunt.
+Cross the reserve boundary to hear the company radio warning. Follow the arrow back within 5 seconds to cancel the strike. Each hunter has a separate timer. Once the timer expires, the company sends a stealth bomber. Only the hunter who stayed outside loses the hunt. The flight and explosion play for 39 seconds. The blast flattens trees and scatters debris in the eliminated hunter’s view. Surviving hunters keep their original cover.
 
 ## Four hunting reserves
 

@@ -3,16 +3,23 @@ extends Control
 const Bomber=preload("res://scripts/world/strike_bomber.gd")
 const Blast=preload("res://scripts/world/strike_blast.gd")
 const WARNING=preload("res://audio/boundary/warning.wav")
-const INCOMING=preload("res://audio/boundary/incoming.wav")
-const SIREN=preload("res://audio/boundary/siren.wav")
 const JET=preload("res://audio/boundary/jet.wav")
 const BOOM=preload("res://audio/boundary/detonation.wav")
 const Cockpit=preload("res://scripts/world/strike_cockpit.gd")
-const PILOTS=preload("res://audio/boundary/pilots.wav")
 const GRACE=5.
-const CABIN=1.9
-const ALERT=CABIN+3.6
-const PASS=ALERT+Bomber.IMPACT
+const FlightSky=preload("res://scripts/world/strike_sky.gd")
+const Wreckage=preload("res://scripts/world/strike_wreckage.gd")
+# The local camera follows the mixed dialogue, engine and blast track.
+const SCORE=preload("res://audio/boundary/security.wav")
+const CABIN=4.5
+const REAR=12.5
+const BAY=17.5
+const ALERT=18.
+const LOOK_UP=21.
+const PASS=28.
+const END=PASS+11.
+var lens=ColorRect.new()
+var soundtrack=AudioStreamPlayer.new()
 var radio=AudioStreamPlayer.new()
 var remaining=0.
 var bearing=0.
@@ -22,7 +29,17 @@ var eliminated={}
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	lens.mouse_filter=MOUSE_FILTER_IGNORE
+	lens.show_behind_parent=true
+	lens.material=ShaderMaterial.new()
+	lens.material.shader=preload("res://shaders/strike_lens.gdshader")
+	lens.hide()
+	add_child(lens)
+	lens.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(radio)
+	add_child(soundtrack)
+	soundtrack.stream=SCORE
+	soundtrack.volume_db=-1.
 
 func stop_audio():
 	for child in get_children():
@@ -56,22 +73,26 @@ func launch(world,id,at,forward):
 	eliminated[id]=true
 	var local=id==multiplayer.get_unique_id()
 	var cabin=null
+	var sky=null
 	if local:
 		warn(false)
 		cabin=Cockpit.new()
 		world.add_child(cabin)
 		cabin.setup()
 		cabin.hide()
-		sound(JET,-17.)
+		sky=FlightSky.new()
+		world.add_child(sky)
+		sky.setup()
+		soundtrack.play()
 	var wing=Bomber.new()
 	world.add_child(wing)
 	wing.setup(at,forward)
-	strikes[id]={mask=world.cam.cull_mask,cabin=cabin,wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
+	strikes[id]={sky=sky,wreckage=null,mask=world.cam.cull_mask,cabin=cabin,wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
 	queue_redraw()
 
 func filming():
 	var s=strikes.get(multiplayer.get_unique_id())
-	return s!=null and s.time<PASS+3.8
+	return s!=null and s.time<END
 
 func advance(game,dt):
 	if remaining>0.:
@@ -82,36 +103,59 @@ func advance(game,dt):
 	for id in strikes.keys():
 		var s=strikes[id]
 		var prev=s.time
-		s.time+=dt
+		if s.local and soundtrack.playing and DisplayServer.get_name()!="headless":
+			var cursor=soundtrack.get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency()
+			s.time=maxf(prev,cursor)
+		else:
+			s.time+=dt
 		var t=s.time
-		var fly=t-ALERT
+		var fly:float
+		if t<BAY:fly=-2.+(t-BAY)*.6
+		elif t<LOOK_UP:fly=-2.+2.*(t-BAY)/(LOOK_UP-BAY)
+		else:fly=(t-LOOK_UP)*Bomber.IMPACT/(PASS-LOOK_UP)
 		if fly<8.:s.wing.advance(fly,s.at)
-		if s.local and prev<CABIN and t>=CABIN:sound(PILOTS,-4.)
-		if s.local and prev<ALERT and t>=ALERT:
-			sound(INCOMING,-3.)
-			sound(SIREN,-11.)
-		if prev<ALERT+2.5 and fly>=2.5:sound(JET,-10.,null if s.local else s.at)
+		if not s.local and prev<22.85 and t>=22.85:sound(JET,-12.,s.at)
 		if t>=PASS:
 			if not s.blast:
 				s.blast=Blast.new()
 				game.add_child(s.blast)
 				s.blast.setup(s.at)
-				sound(BOOM,-1.,null if s.local else s.at)
-			s.blast.advance(t-PASS)
+				if not s.local:sound(BOOM,-1.,s.at)
+			if s.local:
+				if not s.wreckage:
+					s.wreckage=Wreckage.new()
+					game.add_child(s.wreckage)
+					s.wreckage.setup(game,s.at)
+				s.wreckage.advance(t-PASS)
 		if s.local:
 			queue_redraw()
 			var cam=game.cam
 			var wing=s.wing
-			s.cabin.visible=t>=CABIN and t<ALERT
+			s.cabin.visible=t>=CABIN and t<REAR
+			lens.visible=t<END
+			lens.material.set_shader_parameter("clock",t)
+			lens.material.set_shader_parameter("portrait",1. if s.cabin.visible else 0.)
+			s.sky.visible=t<PASS and not s.cabin.visible
+			cam.cull_mask=Bomber.SKY_LAYER if s.sky.visible else s.mask
 			game.mist.visible=t>=PASS
 			cam.fov=68.
 			if t<CABIN:
-				# Track the wing from below its leading edge.
-				cam.position=wing.global_position+wing.across*(43.-t*9.)+s.dir*42.-Vector3.UP*(31.+7.*t)
-				cam.fov=45.
-				cam.look_at(wing.global_position+wing.across*2.)
-			elif t<ALERT:
-				s.cabin.advance(t-CABIN,cam)
+				cam.position=wing.global_position+wing.across*(45.-t*8.)+s.dir*44.+Vector3.UP*(21.+4.*t)
+				cam.fov=44.
+				cam.look_at(wing.global_position+wing.across*3.)
+			elif t<REAR:
+				s.cabin.advance((t-CABIN)*.75,cam)
+			elif t<BAY:
+				var burn=(t-REAR)*.6
+				cam.position=wing.to_global(Vector3(16.-burn*6.,6.+burn,29.+burn*burn*6.))
+				cam.fov=51.
+				cam.look_at(wing.to_global(Vector3(0.,0.,4.)))
+				cam.rotate_object_local(Vector3.FORWARD,.008*sin(burn*41.))
+			elif t<LOOK_UP:
+				var open=(t-BAY)*2./(LOOK_UP-BAY)
+				cam.position=wing.to_global(Vector3(4.-1.85*open,-9.5-.35*open,7.-4.5*open))
+				cam.look_at(wing.to_global(Vector3(0.,-1.,0.)),wing.global_basis.z)
+				cam.fov=58.
 			elif t<PASS:
 				# Look up along the hunter's heading. Clear dense canopy on forest maps.
 				cam.position=s.at+Vector3.UP*1.67
@@ -127,11 +171,18 @@ func advance(game,dt):
 				cam.cull_mask=s.mask
 				var eye=s.at-s.dir*100.
 				eye.y=maxf(game.valley.h(eye.x,eye.z)+32.,s.at.y+48.)
-				cam.position=eye
-				cam.look_at(s.at+Vector3.UP*34.)
+				var age=t-PASS
+				var shake=exp(-age*1.65)+.55*exp(-absf(age-4.)*2.)
+				cam.position=eye+Vector3(sin(t*44.),cos(t*62.),sin(t*34.))*shake*2.6
+				cam.look_at(s.at+Vector3.UP*(34.-31.*smoothstep(5.,9.,age)))
+				cam.fov=68.+shake*6.
 				game.fall_camera=cam.transform
-		if t>=PASS+9.:
-			if s.local:s.cabin.queue_free()
+			if s.sky.visible:s.sky.advance(t,cam)
+		if s.blast:s.blast.advance(t-PASS)
+		if t>=END:
+			if s.local:
+				s.cabin.queue_free()
+				s.sky.queue_free()
 			s.wing.queue_free()
 			s.blast.queue_free()
 			strikes.erase(id)
@@ -148,13 +199,15 @@ func _draw():
 		draw_set_transform(Vector2(x-144,y),bearing)
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(11,10),Vector2(0,5),Vector2(-11,10)]),Color("ffb75c"))
 	elif strike:
-		if strike.time>=CABIN and strike.time<ALERT:
-			var line="Not another one." if strike.time<CABIN+1.65 else "Let's get this motherfucker!"
-			var base=Vector2(0,size.y*.87)
+		var t=strike.time
+		var line=""
+		if t>=CABIN and t<REAR:
+			line="You’re kidding. How far out are we?" if t<CABIN+4. else "Two miles. We’re cleared to go."
+		elif t>=ALERT and t<ALERT+2.65:line="TACTICAL NUKE INCOMING!"
+		elif t>=PASS and t<PASS+.67:
+			draw_rect(Rect2(Vector2.ZERO,size),Color(1.,.94,.76,1.-smoothstep(PASS,PASS+.66,t)))
+		elif t>=PASS+7. and t<PASS+10.55:line="All clear. Have a nice day."
+		if line!="":
+			var base=Vector2(0,size.y*.88)
 			draw_string_outline(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,6,Color.BLACK)
 			draw_string(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,Color.WHITE)
-		elif strike.time>=ALERT and strike.time<ALERT+2.7:
-			draw_rect(Rect2(x-150,y-22,300,44),Color("300d06d9"))
-			draw_string(font,Vector2(x-150,y+7),"TACTICAL NUKE INCOMING",HORIZONTAL_ALIGNMENT_CENTER,300,18,Color("ffdaa2"))
-		elif strike.time>=PASS:
-			draw_rect(Rect2(Vector2.ZERO,size),Color(1.,.94,.76,1.-smoothstep(PASS,PASS+.66,strike.time)))

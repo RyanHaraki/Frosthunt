@@ -24,28 +24,62 @@ func _process(_delta):
 		if valley.outside_hunt(valley.return_point(beyond)):errors.append("return")
 		u.p=beyond
 		check_perimeter(1,u)
-		elapsed+=4.99
+		elapsed+=perimeter.GRACE-.01
 		check_perimeter(1,u)
 		if not u.has("return_by") or u.hp<=0:errors.append("early")
 		u.p=home
 		check_perimeter(1,u)
 		if u.has("return_by") or perimeter.remaining>0. or perimeter.radio.playing:errors.append("cancel")
+	# A different cause of death during the warning must cancel the strike.
 	u.p=Vector3.RIGHT*(valley.extent+2.)
 	check_perimeter(1,u)
-	elapsed+=5.
+	var health=u.hp
+	u.hp=0
+	elapsed+=perimeter.GRACE
+	check_perimeter(1,u)
+	if u.has("return_by") or perimeter.remaining>0. or perimeter.radio.playing or not perimeter.strikes.is_empty():errors.append("death during warning")
+	u.hp=health
+	var mask_before=cam.cull_mask
+	check_perimeter(1,u)
+	elapsed+=perimeter.GRACE
 	check_perimeter(1,u)
 	if u.hp>0 or not perimeter.filming():errors.append("deadline")
 	var shot=perimeter.strikes[1]
-	for i in 135:perimeter.advance(self,1./60.)
-	if not shot.cabin.visible or shot.wing.payload.visible:errors.append("cockpit")
-	for i in 240:perimeter.advance(self,1./60.)
-	if shot.cabin.visible or shot.wing.global_position.y-u.p.y<120.:errors.append("flyover")
-	for i in 150:perimeter.advance(self,1./60.)
-	if not shot.wing.payload.visible or shot.blast:errors.append("release")
-	for i in 100:perimeter.advance(self,1./60.)
-	if not perimeter.strikes[1].blast:errors.append("no explosion")
-	for i in 540:perimeter.advance(self,1./60.)
-	if not perimeter.strikes.is_empty() or perimeter.filming():errors.append("cleanup")
+	if shot.time!=0. or shot.cabin.visible or shot.blast:errors.append("launch")
+	if absf(perimeter.SCORE.get_length()-perimeter.END)>.05:errors.append("score duration")
+	var incoming_end=perimeter.ALERT+3.3
+	if perimeter.PASS-incoming_end<6.:errors.append("incoming line too close to impact")
+	var cleanup_at=perimeter.PASS+11.
+	perimeter.advance(self,perimeter.CABIN-.01-shot.time)
+	if shot.cabin.visible or cam.global_position.distance_to(shot.wing.global_position)>150.:errors.append("approach")
+	perimeter.advance(self,perimeter.CABIN+.01-shot.time)
+	if not perimeter.lens.visible or not shot.cabin.visible or shot.wing.payload.visible or cam.global_position.distance_to(shot.cabin.global_position)>4.:errors.append("cockpit")
+	perimeter.advance(self,perimeter.REAR-.01-shot.time)
+	if not shot.cabin.visible:errors.append("early cockpit cut")
+	perimeter.advance(self,perimeter.REAR+.01-shot.time)
+	if shot.cabin.visible or (cam.global_position-shot.wing.global_position).dot(shot.wing.across)>=0.:errors.append("rear")
+	perimeter.advance(self,perimeter.BAY+.1-shot.time)
+	if shot.cabin.visible or cam.global_position.y>=shot.wing.global_position.y:errors.append("bay")
+	perimeter.advance(self,perimeter.LOOK_UP-.1-shot.time)
+	if not shot.wing.payload.visible or cam.global_position.distance_to(shot.wing.global_position)>40.:errors.append("bay doors")
+	perimeter.advance(self,perimeter.LOOK_UP+.01-shot.time)
+	if cam.cull_mask!=perimeter.Bomber.SKY_LAYER or cam.global_position.distance_to(shot.at)>3. or shot.wing.global_position.y-u.p.y<120.:errors.append("flyover")
+	var release_at=lerpf(perimeter.LOOK_UP,perimeter.PASS,perimeter.Bomber.RELEASE/perimeter.Bomber.IMPACT)
+	perimeter.advance(self,release_at-.01-shot.time)
+	if not shot.wing.payload.visible or shot.wing.payload.global_position.distance_to(shot.wing.global_position)>5.:errors.append("early release")
+	perimeter.advance(self,(release_at+perimeter.PASS)*.5-shot.time)
+	if not shot.wing.payload.visible or shot.wing.payload.global_position.y>=shot.wing.global_position.y-10. or shot.blast:errors.append("release")
+	perimeter.advance(self,perimeter.PASS-.01-shot.time)
+	if shot.blast or shot.wreckage or cam.cull_mask!=perimeter.Bomber.SKY_LAYER:errors.append("early impact")
+	perimeter.advance(self,perimeter.PASS+.01-shot.time)
+	if not shot.blast or not shot.wreckage or cam.cull_mask!=mask_before or shot.wing.payload.visible:errors.append("impact")
+	perimeter.advance(self,cleanup_at-.01-shot.time)
+	if perimeter.strikes.is_empty() or not is_instance_valid(shot.blast) or shot.blast.is_queued_for_deletion():errors.append("early cleanup")
+	perimeter.advance(self,cleanup_at+.01-shot.time)
+	if not perimeter.strikes.is_empty() or perimeter.filming() or perimeter.lens.visible:errors.append("cleanup")
+	for node in [shot.wing,shot.cabin,shot.blast,shot.sky]:
+		if is_instance_valid(node) and not node.is_queued_for_deletion():errors.append("temporary node retained")
+	if not is_instance_valid(shot.wreckage) or shot.wreckage.is_queued_for_deletion() or not shot.wreckage.is_inside_tree():errors.append("lost wreckage")
 	print("Perimeter ",valley.reserve," failures ",errors)
 	perimeter.stop_audio()
 	# Allow the audio thread to release the rapid sequence of test voices.
