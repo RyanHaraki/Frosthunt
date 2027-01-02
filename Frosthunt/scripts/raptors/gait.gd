@@ -1,4 +1,5 @@
 extends RefCounted
+const WaterPose=preload("res://scripts/animals/water_pose.gd")
 const HIP=Vector3(0,-.53,-.35)
 const CALF=Vector3(0,-.498,.562)
 const PAD=Vector3(0,-.434,-.35)
@@ -14,7 +15,9 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var feeding=d.activity>=3
 	h.crouch=move_toward(h.crouch,1. if h.posture!=0 or d.activity==1 or feeding else 0.,.15 if h.posture==1 else .085)
 	h.lean=move_toward(h.lean,float(h.posture)*.5 if abs(h.posture)==2 else 0.,.054)
-	var low=smoothstep(0.,1.,h.crouch)
+	var swim=d.get("swim",0.)
+	var wade=d.get("wade",0.)
+	var low=smoothstep(0.,1.,h.crouch)*(1.-wade)
 	var peek=smoothstep(-1.,1.,h.lean)*2.-1.
 	var run=smoothstep(2.,13.,d.speed)
 	var retreat=d.cool>.75
@@ -36,6 +39,7 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var bite=clampf((d.cool-.83)/.31,0.,1.)
 	var dip=move_toward(d.get("dip",0.),1. if feeding else 0.,.055)
 	d.dip=dip
+	dip*=1.-wade
 	var pitch=tilt-dip*(.43+.1*sin(clock*3.+d.id))-.086*run-.14*bite+.048*jump-.085*snap+.065*coil-.067*clamp(d.stun*15.,0.,1.)
 	var stance=.43 if retreat else lerpf(.55,.24,run)
 	var step_length=-step_distance(3.45) if retreat else step_distance(d.speed)
@@ -43,11 +47,13 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var roll=.045*cos(beat)*stride
 	var twist=.085*sin(d.phase+.3)*stride
 	pitch+=.022*sin(2.*beat)*stride
+	pitch=lerpf(pitch,.088+.015*cos(2.*d.phase),swim)
+	roll=lerpf(roll,WaterPose.roll(d.phase),swim)
 	if pin:
 		pitch=tilt*1.48-.31-.24*drive+.26*jump
 	r.rotation=Vector3(pitch,d.a,bank+roll)
-	var bounce=(-.065*cos(2.*beat))*stride
-	r.position=base+Vector3.UP*(bounce-.15*d.sneak-.42*low+.08*abs(peek)+.25*jump-.15*coil-.095*run+.014*sin(clock*2.3)*(1.-run))
+	var bounce=lerpf(-.065*cos(2.*beat)*stride,WaterPose.bob(d.phase),swim)
+	r.position=base+Vector3.UP*(bounce-.15*d.sneak*(1.-wade)-.42*low+.08*abs(peek)+.25*jump-.15*coil-.095*run+.014*sin(clock*2.3)*(1.-run))
 	if pin:
 		r.position=base+Vector3.UP*(.51*jump-.19-.07*drive)
 	# Rotate the chest, shoulder sockets and neck together around the hips.
@@ -62,7 +68,8 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var local=r.global_transform.affine_inverse()
 	for side in ["L","R"]:
 		var signum=1 if side=="L" else -1
-		var cycle=fposmod(d.phase/TAU+(.5 if side=="L" else 0.),1.)
+		var stroke=d.phase+(PI if side=="L" else 0.)
+		var cycle=fposmod(stroke/TAU,1.)
 		var lift=clampf((cycle-stance)/(1.-stance),0.,1.)
 		var arc=sin(lift*PI)
 		var swing=lift*lift*(3.-2.*lift)
@@ -75,7 +82,9 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		var target=base+heading*Vector3(-.22*signum,0,-.11-extension*stride)
 		if pin:
 			target=base+heading*Vector3(-.39*signum,0,-.51-.22*signum)
-		var pad=local*valley.floor_at(target)
+		# Blend off the bed as the hips float. Never pull a leg down a drop.
+		var pad=local*valley.floor_at(target) if swim<1. else Vector3.ZERO
+		if swim>0.:pad.y=maxf(pad.y,-.12)
 		# Lift the heel past the hips, fold the ankle, then cast the foot forward.
 		var gather=smoothstep(.0,.40,lift)*(1.-smoothstep(.40,.71,lift))
 		var reach=smoothstep(.45,.73,lift)*(1.-smoothstep(.75,1.,lift))
@@ -87,14 +96,19 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		# Keep the hock behind the moving knee until the foot starts its forward sweep.
 		var tuck=smoothstep(.145,.415,lift)*(1.-smoothstep(.415,.66,lift))
 		var rise=.18*arc if retreat else (.206*gather+.25*reach+.095*arc)*stride+.19*jump
+		rise+=.105*arc*stride*wade
 		pad.y+=rise
 		if not retreat:pad.z+=(.46*trail+.24*gather-.13*reach+.30*tuck)*stride
+		foot_angle=lerpf(foot_angle,-.48-.27*sin(stroke),swim)
+		toe_pitch=lerpf(toe_pitch,foot_angle+pitch,swim)
 		var flex=Basis(Vector3.RIGHT,toe_pitch-pitch-foot_angle)
 		var joint=Vector3(0,-.404,-.25)
 		var digits=Transform3D(flex,joint-flex*joint)
 		foot.get_node("Flex").set_bone_pose(1,digits)
 		var contact=digits*PAD
 		pad.y+=.01+maxf(0.,.36*sin(-toe_pitch)-rise*.83)
+		if swim>0.:
+			pad=pad.lerp(Vector3(-.30*signum,0,-.11)+WaterPose.paddle(stroke,1.45),swim)
 		var ankle=pad-contact.rotated(Vector3.RIGHT,foot_angle)
 		var delta=ankle-thigh.position
 		# A soft knee limit prevents the folded calf from passing through the thigh.
@@ -103,8 +117,8 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		var max_height=-sqrt(maxf(.04,min_reach*min_reach-delta.z*delta.z))
 		var soft=.17
 		var t=clampf((delta.y-max_height+soft)/(2.*soft),0.,1.)
-		if lift>0.:
-			ankle.y-=(maxf(delta.y-max_height-soft,0.)+soft*t*t)*stride
+		if lift>0. or swim>0.:
+			ankle.y-=(maxf(delta.y-max_height-soft,0.)+soft*t*t)*maxf(stride,swim)
 			delta=ankle-thigh.position
 		var lateral=atan2(delta.x,-delta.y)
 		var outturn=Basis(Vector3.BACK,lateral)
@@ -124,6 +138,7 @@ func pose(d,r,base,tilt,bank,valley,clock):
 		arm.position=core.position+core.basis*Vector3(-.29*signum,0.,-.88)
 		arm.rotation.y=.49*peek+twist
 		arm.rotation.x=.48*low+signum*.20*sin(d.phase+.38)*stride+.47*run+.82*jump+.42*bite
+		arm.rotation.x=lerpf(arm.rotation.x,-.48+.24*cos(stroke),swim)
 		arm.rotation.z=-signum*(.055+.15*run+.19*jump)
 		if pin:
 			arm.rotation.x=.66+.18*drive+.43*jump
@@ -131,7 +146,8 @@ func pose(d,r,base,tilt,bank,valley,clock):
 	var tail=r.get_node("Tail")
 	tail.position=core.position+core.basis*Vector3(0,0,.50)
 	tail.rotation.y=-.31*peek+.095*sin(d.phase-1.22)*stride-bank*1.84
-	tail.rotation.x=.012*cos(2.*beat-.4)-pitch*.84+.15*jump
+	tail.rotation.y=lerpf(tail.rotation.y,WaterPose.sweep(d.phase),swim)
+	tail.rotation.x=.012*cos(2.*beat-.4)-pitch*.84+.15*jump-WaterPose.tail_lift(valley,base,d.a,wade,3.48)
 	if pin:tail.rotation.y=-.16*sin(time*TAU/1.5)
 	var skull=r.get_node("Skull")
 	skull.position=core.position+core.basis*Vector3(0,.54,-1.39)

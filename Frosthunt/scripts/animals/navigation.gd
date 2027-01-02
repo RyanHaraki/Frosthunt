@@ -1,4 +1,32 @@
 extends RefCounted
+const Water=preload("res://scripts/animals/water.gd")
+var draft:float
+var grade_limit:float # Plan with a margin of 10% below the maximum slope.
+
+# Route points need the same vertical support as the moving body.
+func surface(land,p):
+	return Water.support(land,land.floor_at(p),draft)
+
+# Subdivide lunges as well as ordinary steps so no animal tunnels through
+# a solid. Resolve decks first, then apply the species' floating height.
+static func step(land,p,kind):
+	var feet=land.walk(p,true,kind.body_radius,null,true)
+	return Water.support(land,feet,kind.float_depth)
+
+static func travel(land,before:Vector3,target:Vector3,kind):
+	var delta=target-before
+	delta.y=0.
+	var count=maxi(1,ceili(delta.length()/.22))
+	var p=before
+	for i in count:
+		var next=step(land,p+delta/count,kind)
+		if Vector2(next.x-p.x,next.z-p.z).length_squared()>.28*.28:break
+		if is_finite(kind.max_grade_squared) and next.y>land.water_level(next) and land.gradient(next).length_squared()>kind.max_grade_squared:break
+		if land.push_stones(next,kind.body_radius-.01)!=next:break
+		if land.district and land.district.crosses_model(p,next):break
+		p=next
+	return p
+
 
 # Sweep the animal's width, not a line from its eyes. Gather once per
 # decision so all candidate headings use the same nearby obstacles.
@@ -46,15 +74,15 @@ func clearance(dir:Vector3,reach:float,origin:Vector3)->float:
 const HORIZON=32.
 const LEGS=6
 
-func clear_leg(land,a:Vector3,b:Vector3,dry:bool)->bool:
+func clear_leg(land,a:Vector3,b:Vector3)->bool:
 	var delta=Vector3(b.x-a.x,0.,b.z-a.z)
 	var length=delta.length()
 	if length<.01:return true
 	if clearance(delta/length,length,a)<length-.001:return false
-	if dry and (b.y<19.7 or land.gradient(b).length_squared()>.42):return false
+	if is_finite(grade_limit) and b.y>land.water_level(b) and land.gradient(b).length_squared()>grade_limit:return false
 	return not land.district or not land.district.blocked(a+Vector3.UP,b+Vector3.UP)
 
-func arc(land,d,end:Vector3,dry:bool)->PackedVector3Array:
+func arc(land,d,end:Vector3)->PackedVector3Array:
 	var delta=end-start
 	var partial_path=PackedVector3Array()
 	var lateral=delta.cross(Vector3.UP).normalized()*d.get("pass_side",d.side)
@@ -64,8 +92,8 @@ func arc(land,d,end:Vector3,dry:bool)->PackedVector3Array:
 			var prev=start
 			for i in range(1,LEGS+1):
 				var t=float(i)/LEGS
-				var p=land.floor_at(start+delta*t+lateral*(sign_*width*4.*t*(1.-t)))
-				if not clear_leg(land,prev,p,dry):break
+				var p=surface(land,start+delta*t+lateral*(sign_*width*4.*t*(1.-t)))
+				if not clear_leg(land,prev,p):break
 				points.append(p)
 				prev=p
 			if points.size()==LEGS:
@@ -144,7 +172,7 @@ const CELL=.8
 func cell(v:Vector3)->Vector2i:
 	return Vector2i(roundi(v.x/CELL),roundi(v.z/CELL))
 
-func search(land,end:Vector3,dry:bool)->PackedVector3Array:
+func search(land,end:Vector3)->PackedVector3Array:
 	var grid=AStarGrid2D.new()
 	var target=cell(end-start)
 	grid.region=Rect2i(Vector2i.ZERO,Vector2i.ONE).expand(target).grow(11)
@@ -177,8 +205,8 @@ func search(land,end:Vector3,dry:bool)->PackedVector3Array:
 		var next=i
 		for j in range(raw.size()-1,i,-1):
 			var id=raw[j]
-			var p=end if id==target else land.floor_at(start+Vector3(id.x*CELL,0,id.y*CELL))
-			if not clear_leg(land,prev,p,dry):continue
+			var p=end if id==target else surface(land,start+Vector3(id.x*CELL,0,id.y*CELL))
+			if not clear_leg(land,prev,p):continue
 			result.append(p)
 			prev=p
 			next=j
@@ -190,7 +218,8 @@ func search(land,end:Vector3,dry:bool)->PackedVector3Array:
 func course(game,d,goal:Vector3,desired:Vector3,reach:float)->Vector3:
 	var land=game.valley
 	var pad=d.kind.body_radius+.32
-	var dry=d.kind.dry_ground
+	draft=d.kind.float_depth
+	grade_limit=d.kind.max_grade_squared*.81
 	var delta=Vector3(goal.x-d.p.x,0.,goal.z-d.p.z)
 	var distance=delta.length()
 	if distance<.01:
@@ -223,18 +252,18 @@ func course(game,d,goal:Vector3,desired:Vector3,reach:float)->Vector3:
 			# across a rock to skip it.
 			var near=clampf(d.speed*.16+.45,.65,2.6)
 			while plan.points.size()>1 and start.distance_to(plan.points[0])<near:
-				if not clear_leg(land,start,plan.points[1],dry):break
+				if not clear_leg(land,start,plan.points[1]):break
 				plan.points.remove_at(0)
-			if start.distance_to(plan.points[0])<near or not clear_leg(land,start,plan.points[0],dry):
+			if start.distance_to(plan.points[0])<near or not clear_leg(land,start,plan.points[0]):
 				plan=null
-	var end=land.floor_at(start+direct*length)
+	var end=surface(land,start+direct*length)
 	var free=clearance(direct,length,start)
 	if plan==null and free<length-.01 and length>2.:
 		# In dense cover a single arc often leads into a second barrier.
 		var simple=recovery<=0. and discs.size()+rocks.size()<10
-		var points=arc(land,d,end,dry) if simple else PackedVector3Array()
+		var points=arc(land,d,end) if simple else PackedVector3Array()
 		if points.size()<LEGS:
-			var path=search(land,end,dry)
+			var path=search(land,end)
 			if not path.is_empty():points=path
 		if not points.is_empty():plan={goal=goal,origin=start,points=points}
 	d.path_plan=plan
@@ -247,13 +276,13 @@ func course(game,d,goal:Vector3,desired:Vector3,reach:float)->Vector3:
 		var step=minf(reach,start.distance_to(next))
 		if clearance(shifted,step,start)>=step:return shifted
 		return heading
-	var heading=steer(land,d,desired,reach,dry)
+	var heading=steer(land,d,desired,reach)
 	d.waypoint=end
 	if free<length-.01 or heading.dot(direct)<.995:
-		d.waypoint=land.floor_at(start+heading*clearance(heading,reach,start))
+		d.waypoint=surface(land,start+heading*clearance(heading,reach,start))
 	return heading
 
-func steer(land,d,desired:Vector3,reach:float,dry:bool)->Vector3:
+func steer(land,d,desired:Vector3,reach:float)->Vector3:
 	desired=Vector3(desired.x,0.,desired.z).normalized()
 	if reach<.01 or desired==Vector3.ZERO:return desired
 	var best=-INF
@@ -266,9 +295,9 @@ func steer(land,d,desired:Vector3,reach:float,dry:bool)->Vector3:
 		var candidate=desired.rotated(Vector3.UP,angle*preferred)
 		var free=clearance(candidate,reach,start)
 		if free<minf(.35,reach):continue
-		if dry:
-			var ground=land.floor_at(start+candidate*minf(free,4.5))
-			if ground.y<19.7 or land.gradient(ground).length_squared()>.42:continue
+		if is_finite(grade_limit):
+			var ground=surface(land,start+candidate*minf(free,4.5))
+			if ground.y>land.water_level(ground) and land.gradient(ground).length_squared()>grade_limit:continue
 			if land.district and land.district.blocked(start+Vector3.UP,ground+Vector3.UP):continue
 		var score=free/reach-absf(angle)*.29
 		if angle<0. and d.has("pass_side"):score-=.32

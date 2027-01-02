@@ -183,7 +183,7 @@ func _draw():
 		draw_string(ThemeDB.fallback_font,Vector2(488,121),notice,HORIZONTAL_ALIGNMENT_CENTER,304,16,GOLD)
 	if local_low and me:
 		draw_texture_rect(preload("res://textures/ui/crouch.svg"),Rect2(1208,640,44,44),false,Color(1,1,1,.72))
-	if game.gear==2 and not game.device.visible:
+	if game.gear==2 and not game.device.visible and not game.valley.hunter_swimming(game.pos):
 		var ink=Color("111a14e0")
 		for i in range(-8,9):
 			var h=10 if i%4==0 else 4
@@ -223,12 +223,17 @@ func instrument(u):
 	draw_set_transform(pos)
 	draw_colored_polygon(PackedVector2Array([Vector2(-6,-56),Vector2(6,-56),Vector2(0,-44)]),Color("f9be61"))
 	draw_set_transform(Vector2.ZERO)
-	var plasma=game.gear==1 and game.weapon.charge_profile!=null
+	var swimming=game.valley.hunter_swimming(game.pos)
+	var plasma=game.gear==1 and game.weapon.charge_profile!=null and not swimming
 	var panel=Rect2(28,633,233+(184 if plasma else 0),59)
 	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
 	draw_line(Vector2(149,644),Vector2(149,681),Color("766043"),1.)
-	if game.radio_held:
+	if swimming:
+		txt(46,657,"STAMINA",12,cream)
+		draw_rect(Rect2(46,668,84,5),Color("594a33"))
+		draw_rect(Rect2(46,668,84*game.breath,5),GOLD)
+	elif game.radio_held:
 		txt(46,657,"%d/Z   RADIO" % game.item_count(),12,cream)
 		txt(46,676,"LMB   OFF" if game.radio_on else "LMB   ON",12,cream)
 	elif game.caller_open:
@@ -238,12 +243,12 @@ func instrument(u):
 		txt(46,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.item_count(),12,cream)
 		txt(46,676,"%d/B   BINOCS" % (game.weapons.size()+1),12,cream)
 	var capacity=game.weapon.capacity
-	if game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
+	if not swimming and game.gear==1 and (plasma or capacity>5 or game.weapons.size()>1):
 		var title=game.weapon.title.to_upper()
 		var font_size=12 if ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x<=95. else 11
 		draw_string(ThemeDB.fallback_font,Vector2(46,657),title,HORIZONTAL_ALIGNMENT_LEFT,95,font_size,cream)
 		txt(46,676,"%d / %d" % [u.ammo,capacity],14,cream)
-	for j in (capacity if game.gear==1 and not plasma and capacity<=5 and game.weapons.size()==1 else 0):
+	for j in (capacity if game.gear==1 and not swimming and not plasma and capacity<=5 and game.weapons.size()==1 else 0):
 		var x=50+j*19
 		var ink=Color("dba552") if j<u.ammo else Color("736042")
 		draw_rect(Rect2(x,656,10,18),ink)

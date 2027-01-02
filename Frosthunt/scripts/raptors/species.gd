@@ -120,7 +120,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	if playing and (d.speed>.45 or d.cool>.71) and int(d.phase/PI)!=r.get_meta("stride",0):
 		var contact=int(d.phase/PI)
 		r.set_meta("stride",contact)
-		if distance<(RUN_REACH if d.speed>=6. else 42.) and d.lunge<=0:
+		if d.get("swim",0.)<.5 and distance<(RUN_REACH if d.speed>=6. else 42.) and d.lunge<=0:
 			var plant=r.get_node("FootL" if contact%2 else "FootR").global_position
 			plant.y=maxf(d.p.y,valley.h(plant.x,plant.z))
 			if d.speed>=6.:

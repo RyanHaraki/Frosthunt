@@ -380,6 +380,10 @@ func h(x,z):
 	var c=sample_at(i,j+1)
 	if u+v<1:return sample_at(i,j)*(1-u-v)+b*u+c*v
 	return sample_at(i+1,j+1)*(u+v-1)+b*(1-v)+c*(1-u)
+func water_level(p):
+	if reserve in [BASIN,ASHLANDS] and district:return district.water_level(p)
+	return 20.
+
 func floor_at(p):return Vector3(p.x,h(p.x,p.z),p.z)
 func ground(x,z):return Vector3(x,h(x,z),z)
 func mat(tex):
@@ -614,6 +618,9 @@ func upload_relief():
 	var image=Image.create_from_data(1025,1025,false,Image.FORMAT_RF,heights.to_byte_array())
 	relief=ImageTexture.create_from_image(image)
 	earth.set_shader_parameter("relief",relief)
+	if water and reserve==BASIN:
+		water.set_shader_parameter("relief",relief)
+		water.set_shader_parameter("cell_size",CELL)
 	reeds.set_shader_parameter("relief",relief)
 	reeds.set_shader_parameter("cell_size",CELL)
 	var grass=grove.short_grass.surface_get_material(0)
@@ -981,8 +988,15 @@ func gradient(p:Vector3)->Vector2:
 		return Vector2(b-a,c-a)/CELL
 	var e=sample_at(i+1,j+1)
 	return Vector2(e-c,e-b)/CELL
+# A swimmer's root follows the surface. The riverbed remains available to
+# wildlife, shots and collision tests. Use resolved feet so decks stay dry.
+const SWIM_DRAFT=1.38
+func hunter_swimming(p:Vector3)->bool:
+	return reserve==BASIN and water_level(p)-p.y>=SWIM_DRAFT-.001
+
 # Slow climbs and descents symmetrically. Leave contour travel and stairs alone.
 func slope_pace(p:Vector3,direction:Vector3)->float:
+	if hunter_swimming(p):return 1.
 	var grade=absf(gradient(p).dot(Vector2(direction.x,direction.z)))
 	if grade<=.5 or (district and district.on_deck(p)):return 1.
 	return lerpf(1.,.34,smoothstep(.5,MAX_GRADE,grade))
@@ -1006,6 +1020,7 @@ func return_point(p:Vector3)->Vector3:
 	return q
 
 func accessible(p:Vector3)->bool:
+	if hunter_swimming(p):return true
 	if reserve==ASHLANDS:
 		var point=Vector2(p.x,p.z)
 		if p.y<18.65 or in_crater(point):return false
@@ -1016,7 +1031,7 @@ func accessible(p:Vector3)->bool:
 # A single flat triangle can sit inside a steep or impassable cliff.
 func can_land(p:Vector3)->bool:
 	# Leave a margin below the walking limit for arrivals on exposed ridges.
-	if outside_hunt(p):return false
+	if outside_hunt(p) or hunter_swimming(p):return false
 	if gradient(p).length_squared()>.49 and not (district and district.on_deck(p)):return false
 	if not accessible(p):return false
 	# The heightfield inside the mountain is only exposed in the three passages.
@@ -1106,7 +1121,7 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 		if not accessible(q) or absf(q.y-floor_y)>MAX_GRADE*slide.length()+.0001:break
 		p=rock_step(p,q,jump,crossing)
 	return p
-func walk(p,hunter=false,pad=.31,crossing=null):
+func walk(p,hunter=false,pad=.31,crossing=null,animal=false):
 	var limit=extent+(128. if hunter else 0.)
 	p.x=clamp(p.x,-limit,limit)
 	p.z=clamp(p.z,-limit,limit)
@@ -1121,8 +1136,9 @@ func walk(p,hunter=false,pad=.31,crossing=null):
 	p.z=clampf(p.z,-limit,limit)
 	if district:
 		p=district.resolve(p,hunter)
+		if hunter and not animal and reserve==BASIN:p.y=maxf(p.y,water_level(p)-SWIM_DRAFT)
 		# Keep the hunter at wading depth while the company calls them back.
-		if hunter and offshore(p):p.y=18.66
+		if hunter and not animal and offshore(p):p.y=18.66
 		return p
 	return floor_at(p)
 func clear_line(a,b):

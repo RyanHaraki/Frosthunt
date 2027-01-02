@@ -273,10 +273,12 @@ func rush_warning(d,closing):
 
 
 func pounce(d,id):
+	if d.swim>0.:return false
 	var u=game.players[id]
 	var to=u.p-d.p
 	to.y=0.
 	var landing=raptor_move(d.p,u.p-to.normalized()*1.34)
+	if game.valley.water_level(landing)-landing.y>d.kind.float_depth*.75:return false
 	if not game.bite_clear(landing,u) or landing.distance_to(u.p)>1.85:return false
 	d.a=atan2(-to.x,-to.z)
 	d.p=landing
@@ -330,23 +332,12 @@ func maul_tick(d,dt):
 
 
 func raptor_step(p):
-	return game.valley.walk(p,true,.51)
+	return Navigation.step(game.valley,p,game.raptors)
 
+const Navigation=preload("res://scripts/animals/navigation.gd")
+const Water=preload("res://scripts/animals/water.gd")
 func raptor_move(before,target):
-	# Even lunges and delayed simulation ticks must cross a solid in
-	# increments smaller than the animal's radius.
-	var delta=target-before
-	delta.y=0.
-	var count=maxi(1,ceili(delta.length()/.22))
-	var p=before
-	for i in count:
-		var next=raptor_step(p+delta/count)
-		if Vector2(next.x-p.x,next.z-p.z).length_squared()>.28*.28:break
-		if game.valley.push_stones(next,.50)!=next:break
-		if game.valley.district and game.valley.district.crosses_model(p,next):break
-		p=next
-	return p
-
+	return Navigation.travel(game.valley,before,target,game.raptors)
 
 func follow_structure(d,dt):
 	if d.prey==0 or d.hunt.mode=="escape" or d.stun>0 or d.cool>0 or d.lunge>0 or d.reaction>0:
@@ -386,7 +377,7 @@ func follow_structure(d,dt):
 	d.steering=diff.normalized()
 	d.a=rotate_toward(d.a,atan2(-diff.x,-diff.z),dt*8.)
 	var before=d.p
-	var speed=6.8*d.mobility*smoothstep(-.18,.8,Vector3.FORWARD.rotated(UP,d.a).dot(d.steering))
+	var speed=Water.pace(d,6.8)*d.mobility*smoothstep(-.18,.8,Vector3.FORWARD.rotated(UP,d.a).dot(d.steering))
 	d.p=raptor_move(d.p,before+d.steering*minf(diff.length(),dt*speed))
 	d.speed=before.distance_to(d.p)/dt
 	d.phase+=dt*d.kind.gait.phase(d.speed)
@@ -396,6 +387,9 @@ func follow_structure(d,dt):
 
 func move_raptor(d,dt):
 	d.activity=0
+	if d.swim>0.:
+		d.lunge=0.
+		d.charge=0.
 	# A stopped animal has no active waypoint, even if a previous plan remains.
 	d.waypoint=d.p
 	d.steering=Vector3.ZERO
@@ -455,7 +449,7 @@ func move_raptor(d,dt):
 		var start=d.p
 		d.waypoint=d.hunt.point
 		d.steering=start.direction_to(d.waypoint)
-		d.p=raptor_move(d.p,start.move_toward(d.waypoint,tactical*dt*d.mobility))
+		d.p=raptor_move(d.p,start.move_toward(d.waypoint,Water.pace(d,tactical)*dt*d.mobility))
 		d.speed=start.distance_to(d.p)/dt
 		d.phase+=dt*d.kind.gait.phase(d.speed)
 		d.a=rotate_toward(d.a,atan2(d.p.x-d.goal.x,d.p.z-d.goal.z),dt*5.)
@@ -464,7 +458,7 @@ func move_raptor(d,dt):
 		var delta9=d.goal-d.p
 		if d.pause9<=0 and delta9.length()>4.:d.waypoint=d.goal
 		d.a=rotate_toward(d.a,atan2(-delta9.x,-delta9.z),dt*2.45)
-		d.speed=move_toward(d.speed,2.35 if d.pause9<=0 and delta9.length()>4. else 0.,dt*9.)
+		d.speed=move_toward(d.speed,Water.pace(d,2.35) if d.pause9<=0 and delta9.length()>4. else 0.,dt*9.)
 		d.p=raptor_move(d.p,d.p+Vector3.FORWARD.rotated(UP,d.a)*dt*d.speed)
 		d.phase+=dt*d.kind.gait.phase(d.speed)
 		return
@@ -501,7 +495,7 @@ func move_raptor(d,dt):
 		var arc=(.38 if wide else d.arc)*d.side
 		arc*=smoothstep(10.,27.,dist)
 		d.steer=move_toward(d.steer,arc,dt*.85)
-		if d.charge<=0 and d.cool<=0 and d.stun<=0 and d.reaction<=0 and dist<13. and dist>2 and forward.dot(dir)>.8 and d.fresh>0:
+		if d.swim==0. and d.charge<=0 and d.cool<=0 and d.stun<=0 and d.reaction<=0 and dist<13. and dist>2 and forward.dot(dir)>.8 and d.fresh>0:
 			choose_attack(d)
 		if d.fresh>0 and d.lunge<=0:
 			# Extrapolate only measured motion. Never read a hunter's input.
@@ -584,7 +578,7 @@ func move_raptor(d,dt):
 		d.steering=dir
 	if forward.dot(dir)<-.1 and d.charge<=0:speed*=.2
 	d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*turn)
-	d.speed=move_toward(d.speed,speed*d.mobility,dt*(49 if d.stun>0 else 39))
+	d.speed=move_toward(d.speed,Water.pace(d,speed)*d.mobility,dt*(49 if d.stun>0 else 39))
 	forward=Vector3.FORWARD.rotated(UP,d.a)
 	var next=raptor_move(d.p,d.p+forward*dt*d.speed)
 	if d.lunge<=0. and not d.navigation.space_free(game.pack,d,next):next=d.p

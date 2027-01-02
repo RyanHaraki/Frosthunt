@@ -17,7 +17,9 @@ var caller_plate:Texture2D
 var caller_sounds=[]
 var caller_range=230.
 var body_radius=.51
-var dry_ground=false
+var float_depth=1.60
+var swim_speed=3.4
+var max_grade_squared=INF
 var predator=false
 var feeding_bones=false
 var organs=[]

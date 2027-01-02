@@ -5,6 +5,8 @@ uniform sampler2D scene : hint_screen_texture,repeat_disable,filter_linear;
 uniform sampler2D zbuffer : hint_depth_texture,repeat_disable,filter_nearest;
 #include "res://shaders/hollow.gdshaderinc"
 uniform bool blackwater;
+uniform sampler2D relief : filter_linear,repeat_disable;
+uniform float cell_size;
 uniform float reach=192.;
 uniform vec3 mist : source_color;
 varying vec3 w;
@@ -64,7 +66,14 @@ void fragment(){
  ALBEDO=mix(col,reflection,fresnel)+vec3(1.,.82,.54)*sparkle+vec3(.12,.14,.12)*shore;
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
- if(blackwater) ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
+ if(blackwater){
+   // Use vertical depth, independent of the reflected view or a passing swimmer.
+   vec2 size=vec2(textureSize(relief,0));
+   float depth=w.y-textureLod(relief,.5+p/(cell_size*size),0.).r;
+   float channel=smoothstep(.67,2.85,depth+.17*(b.r-.5));
+   ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
+   ALBEDO*=mix(vec3(1.),vec3(.32,.56,.85),channel);
+ }
  if(blackwater && abs(p.y+602.)<26. && abs(p.x+4.)<30.){
    vec2 q=p+vec2(4.,602.8);
    float d=length(vec2(max(abs(q.x)-3.7,0.),q.y+.054*q.x*q.x));

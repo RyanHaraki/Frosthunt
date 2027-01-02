@@ -1,4 +1,5 @@
 extends RefCounted
+const Water=preload("res://scripts/animals/water.gd")
 
 # Only the host runs perception and movement. Slots are contiguous per species.
 const Limbs=preload("res://scripts/paras/limbs.gd")
@@ -257,13 +258,13 @@ func advance(game,d,dt,speed):
 	var heading=d.navigation.guide(game,d,d.goal,dt,9. if running else 5.5,.12 if running else .32)
 	d.a=rotate_toward(d.a,atan2(-heading.x,-heading.z),dt*(2.35 if running else 1.15))
 	var forward=Vector3.FORWARD.rotated(UP,d.a)
-	var target=speed*d.mobility*smoothstep(.03,.75,heading.dot(forward))
+	var target=Water.pace(d,speed)*d.mobility*smoothstep(.03,.75,heading.dot(forward))
 	d.speed=move_toward(d.speed,target,dt*7.5)
 	if d.speed<.01:return
 	var before=d.p
-	var next=game.valley.walk(before+forward*dt*d.speed,false,.83)
+	var next=d.navigation.travel(game.valley,before,before+forward*dt*d.speed,d.kind)
 	var moved=Vector2(next.x-before.x,next.z-before.z).length()
-	if not d.navigation.space_free(game.pack,d,next) or next.y<19.55 or game.valley.gradient(next).length_squared()>.52 or moved>dt*d.speed+.03 or moved<.35*dt*d.speed:
+	if not d.navigation.space_free(game.pack,d,next) or moved>dt*d.speed+.03 or moved<.35*dt*d.speed:
 		d.navigation.blocked+=dt
 		h.blocked+=dt
 		if h.blocked>.12:

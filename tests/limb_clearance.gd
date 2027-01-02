@@ -6,6 +6,8 @@ const Limbs=preload("res://scripts/paras/limbs.gd")
 var failures=[]
 var seen={}
 class Flat:
+	var level=0.
+	func water_level(_p):return level
 	func ground(x,z):return Vector3(x,0,z)
 
 func check_pose(key,r):
@@ -80,6 +82,50 @@ func check_stride(r,speed):
 	if not contacts[0] or not contacts[1] or (speed<=3.8 and contacts.has(false)):
 		failures.append(["missing contact",speed,contacts])
 
+# Sample the transition as well as full strokes. At float depth every
+# limb must clear the virtual bed, and the head must stay above water.
+func check_water(game,d,r):
+	var pool=Flat.new()
+	var start=d.p
+	var draft=d.kind.float_depth
+	var key=d.kind.key
+	d.speed=d.kind.swim_speed
+	for fraction in [.4,.75,.84,.92,1.]:
+		pool.level=start.y+fraction*draft
+		preload("res://scripts/animals/water.gd").sample(pool,d)
+		var reach=[]
+		for frame in 48:
+			d.phase=TAU*frame/48.
+			game.elapsed+=1./30.
+			d.kind.animate(game,d,r,start,0.,0.,Vector3.FORWARD,120.,1./30.)
+			check_pose(key,r)
+			if d.kind.landmarks(r)[1].y<pool.level:
+				failures.append([key,"submerged head",fraction,frame])
+			var pads=[]
+			if key==&"parasaurolophus":
+				for j in 4:
+					var x=(Limbs.REAR if j<2 else Limbs.FRONT)*(-1. if j%2==0 else 1.)
+					var point=Vector3(x,.012,.599) if j<2 else Vector3(x,.021,-1.225)
+					var joint=Vector3(x,.57,.94) if j<2 else Vector3(x,.247,-1.18)
+					var b=7+j*4
+					if (r.get_bone_pose(b+1)*joint).distance_to(r.get_bone_pose(b+2)*joint)>.002:
+						failures.append(["swim ankle or wrist gap",fraction,frame,j])
+					pads.append(r.get_bone_pose(10+j*4)*point)
+			elif key==&"utahraptor":
+				for side in ["L","R"]:
+					pads.append(r.get_node("Foot"+side).transform*d.kind.gait.PAD)
+			if fraction<1.:continue
+			for i in pads.size():
+				if pads[i].y<.05:failures.append([key,"grounded paddle",i,frame,pads[i]])
+				if frame==0:reach.append(Vector2(pads[i].z,pads[i].z))
+				reach[i].x=minf(reach[i].x,pads[i].z)
+				reach[i].y=maxf(reach[i].y,pads[i].z)
+		for span in reach:
+			if span.y-span.x<.36:failures.append([key,"static paddle",span])
+	d.p=start
+	d.wade=0.
+	d.swim=0.
+
 func _initialize():run.call_deferred()
 func run():
 	for entry in Catalog.ENTRIES:
@@ -99,6 +145,11 @@ func run():
 					print(failures)
 					quit(1)
 					return
+		check_water(game,d,r)
+		if failures:
+			print(failures.slice(0,5))
+			quit(1)
+			return
 		for speed in [0.,2.,8.]:
 			d.speed=speed
 			for i in 32:

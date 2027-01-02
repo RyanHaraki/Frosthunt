@@ -139,6 +139,7 @@ func limb(upper,lower,end,start,target,pole,a,b,parent,tip):
 	sk.set_bone_pose_rotation(bones[end],bottom.inverse()*tip)
 
 var vaporized=false
+var paddle=0.
 func step_pose(dt,u,w,land=null,blocked=Callable(),plasma_fx=null):
 	if u.hp<=0:
 		var prop=get_node_or_null("Held")
@@ -196,21 +197,23 @@ func animate_pose(dt,u,w,land,blocked):
 	local.x*=.30
 	clock+=dt
 	crouch=move_toward(crouch,float(u.low),dt*4.2)
-	var calling=u.get("calling",false) and u.hp>0
-	var radio=u.get("radio_held",false) and u.hp>0
+	var swimming=land and land.hunter_swimming(u.p)
+	paddle=move_toward(paddle,float(swimming),dt*5.)
+	var calling=u.get("calling",false) and u.hp>0 and not swimming
+	var radio=u.get("radio_held",false) and u.hp>0 and not swimming
 	radio_pose=move_toward(radio_pose,float(radio),dt*4.)
-	var scan=u.get("scanning",false) and not calling
+	var scan=u.get("scanning",false) and not calling and not swimming
 	call_pose=move_toward(call_pose,float(calling),dt*4.)
-	var equipped=u.gear==1 and not scan and not calling
+	var equipped=u.gear==1 and not scan and not calling and not swimming
 	var aiming=u.get("aiming",false) and equipped
 	look=lerpf(look,clampf(u.get("pitch",0.),-1.,1.),1.-exp(-dt*17.))
 	focus=move_toward(focus,float(aiming),dt*5.)
 	gun_pose=move_toward(gun_pose,float(equipped),dt/w.draw_time())
-	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan and not calling),dt*4.)
+	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan and not calling and not swimming),dt*4.)
 	scan_pose=move_toward(scan_pose,float(scan),dt*5.)
 	# The caller takes both hands. Finish putting away even a heavy rifle before it rises.
 	var other_pose=1.-smoothstep(0.,.32,maxf(call_pose,radio_pose))
-	gun_pose=minf(gun_pose,other_pose)
+	gun_pose=minf(gun_pose,minf(other_pose,1.-paddle))
 	bino_pose=minf(bino_pose,other_pose)
 	scan_pose=minf(scan_pose,other_pose)
 	if u.reload>last_reload+.001:
@@ -225,8 +228,10 @@ func animate_pose(dt,u,w,land,blocked):
 	var breath=sin(clock*2.55)*.006
 	var drop=crouch*.46
 	var hips=Vector3(.03*swing,.93-drop-.07*moving-.03*run+.034*absf(swing),crouch*.145)
+	hips=hips.lerp(Vector3(.028*swing,.97+.025*sin(clock*3.),.19*moving),paddle)
 	var twist=-.42*gun_pose+.13*swing*(1.-gun_pose)
 	var lean=-.055-.49*crouch-.27*run+.36*look
+	lean=lerpf(lean,-.09-.37*moving,paddle)
 	var spine=Quaternion(UP,twist)*Quaternion(RIGHT,lean)
 	var head=Quaternion(RIGHT,clampf(look-.075*scan_pose-.22*call_pose,lean-.60,lean+.82))*Quaternion(UP,.11*sin(clock*.87)*(1.-maxf(gun_pose,bino_pose)))
 	sk.set_bone_pose_rotation(bones.Hips,Quaternion.IDENTITY)
@@ -306,7 +311,9 @@ func animate_pose(dt,u,w,land,blocked):
 			var sample=transform*foot
 			foot.y+=clampf(land.h(sample.x,sample.z)-position.y,-.16,.16)
 		foot.y+=lift*(.154+.125*run-.057*crouch)
-		var ankle=Quaternion(RIGHT,.34*lift*sin(phase))*Quaternion(UP,-s*.1)
+		var kick=sin(phase+clock*1.8)
+		foot=foot.lerp(hips+Vector3(.18*s,-.69+.24*moving+.09*kick,.18+.32*moving-.10*kick),paddle)
+		var ankle=Quaternion(RIGHT,.34*lift*sin(phase)-.69*paddle)*Quaternion(UP,-s*.1)
 		limb("Thigh"+k,"Shin"+k,"Foot"+k,hips+Vector3(s*.103,-.025,0),foot,Vector3(.33*s,0,-1),.42,.42,Quaternion.IDENTITY,ankle)
 		var root=waist+spine*Vector3(SHOULDER[skin_id]*s,.355,0)
 		var idle=root+Vector3(.083*s,-.555+.112*run+.07*crouch,.23*stride-.086-.14*run)
@@ -338,6 +345,11 @@ func animate_pose(dt,u,w,land,blocked):
 			palm=palm.slerp(handset.quaternion*Quaternion(RIGHT,2.96),hand_grip)
 			amount=maxf(amount,hand_grip)
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
+		if paddle>0.:
+			var stroke=phase+clock*1.8*(1.-moving)
+			var reach=Vector3(s*(.225+.12*sin(stroke)),-.07+.12*cos(stroke),-.17-.27*cos(stroke))
+			target=target.lerp(root+reach,paddle)
+			tip=tip.slerp(Quaternion(RIGHT,.96),paddle)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)
 
 # Solve in a frame facing the attacker. Keep the hunter's own yaw intact,

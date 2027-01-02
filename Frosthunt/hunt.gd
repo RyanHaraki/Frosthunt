@@ -1691,7 +1691,7 @@ func start_jump(state):
 func jump_request(life:int):
 	if not multiplayer.is_server():return
 	var u=players.get(multiplayer.get_remote_sender_id())
-	if u and u.hp>0 and not restrained(u) and u.life==life:start_jump(u)
+	if u and u.hp>0 and not restrained(u) and u.life==life and not valley.hunter_swimming(u.p):start_jump(u)
 
 func jump_tick(state,ground,dt):
 	if not state.has("rise"):return false
@@ -1720,6 +1720,7 @@ func sprint_allowed():
 	return gear!=2 and (consumed_aim or not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT))
 
 func hunt_input(event):
+	if valley.hunter_swimming(pos) and not event is InputEventMouseMotion:return
 	if event is InputEventKey and event.pressed and not event.echo and last_hp>0:
 		if event.keycode==KEY_SPACE or (event.keycode==KEY_SHIFT and sprint_allowed()):
 			crouched=false
@@ -1807,6 +1808,7 @@ func turn_view(delta:Vector2):
 	pitch=clampf(pitch+delta.y,-1.38,1.38)
 var reload_buffer=false
 func request(reload):
+	if valley.hunter_swimming(pos):return
 	if reload:hold_charge(false)
 	if scanner.lift>.08:
 		scanner.dismiss()
@@ -1877,7 +1879,7 @@ func set_charge(id,index,on):
 		state.sounding=false
 		state.started=-1.
 		return
-	if restrained(u) or state.started>=0. or u.hp<=0 or u.reload>0 or state.vent>0:return
+	if valley.hunter_swimming(u.p) or restrained(u) or state.started>=0. or u.hp<=0 or u.reload>0 or state.vent>0:return
 	if u.ammo<w.ammo_cost:
 		fire(id,Vector3.FORWARD,true)
 		return
@@ -1890,7 +1892,7 @@ func update_actions(id,u,dt):
 		var state=u.actions[index]
 		var w=weapons[index]
 		state.advance(dt,w)
-		if u.hp<=0 or u.gear!=1 or u.slot!=index:
+		if u.hp<=0 or u.gear!=1 or u.slot!=index or valley.hunter_swimming(u.p):
 			if state.sounding:hunt_event(windup_cue,id,index,u.p,false)
 			state.cancel()
 			continue
@@ -1970,7 +1972,7 @@ func update_charge_ui(u,live,dt):
 func fire(id,dir,reload,continuation=false):
 	if not players.has(id):return
 	var u=players[id]
-	if u.hp<=0 or restrained(u) or u.gear!=1:return
+	if u.hp<=0 or restrained(u) or u.gear!=1 or valley.hunter_swimming(u.p):return
 	var base=weapons[u.slot]
 	if u.cd>0:
 		if base.charge_profile:set_charge(id,u.slot,false)
@@ -2127,8 +2129,9 @@ func send_history(id):
 	if not data.is_empty():receive_marks.rpc_id(id,data,elapsed)
 func record_tracks(d):
 	if d.hp<=0:return
-	trails.foot(d,elapsed)
-	trails.disturb(d,elapsed)
+	if d.swim<=.5:
+		trails.foot(d,elapsed)
+		trails.disturb(d,elapsed)
 	d.kind.ambient(self,d)
 
 func startled(d,id,incoming,shot,wounded):
@@ -2473,8 +2476,7 @@ const DEEP_STEPS=[preload("res://audio/movement/wade0.wav"),preload("res://audio
 
 # Use resolved foot height. Terrain can be underwater beneath a dry deck.
 func water_level(feet):
-	if valley.reserve in [valley.BASIN,valley.ASHLANDS]:return valley.district.water_level(feet)
-	return 20.
+	return valley.water_level(feet)
 
 func water_steps(feet,low=false):
 	var depth=water_level(feet)-feet.y
@@ -2648,7 +2650,9 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	var now=Time.get_ticks_msec()
 	var before=u.p
 	var flat=Vector3(p.x,before.y,p.z)
-	u.p=move_hunter(id,before,before.move_toward(flat,clamp((now-u.stamp)*.009,.27,2.)*u.mobility),u)
+	var limit=clampf((now-u.stamp)*.009,.27,2.)
+	if valley.hunter_swimming(before):limit*=SWIM_SPEED/7.6
+	u.p=move_hunter(id,before,before.move_toward(flat,limit*u.mobility),u)
 	u.stamp=now
 	u.a=a
 	u.aiming=aiming
@@ -2657,6 +2661,12 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
+	if valley.hunter_swimming(u.p):
+		u.aiming=false
+		u.scanning=false
+		u.calling=false
+		u.low=false
+		u.noise=SWIM_NOISE if before.distance_squared_to(u.p)>.000001 else 0.
 	if not u.has("rise"):check_debris(id,u,before)
 @rpc("authority","unreliable_ordered")
 func snapshot(ids:PackedInt64Array,data:PackedFloat32Array,first:int):
@@ -2683,6 +2693,7 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array,first:int):
 		d.phase=absf(data[j+5])
 		d.speed=data[j+6]
 		d.kind.decode_pose(d,data[j+7])
+		if d.hp>0:AnimalWater.sample(valley,d,false)
 		# Living animals use the unused death timer for head rotation.
 		d.dead=data[j+8] if d.hp<=0. else 0.
 		d.hunt.head_yaw=data[j+8] if d.hp>0. else 0.
@@ -2717,7 +2728,7 @@ func scanner_sound(id:int,source:Vector3,burst:int):
 func record_scan(id,life,burst):
 	if burst<0 or burst>=scanner.BURSTS.size():return
 	var u=players.get(id)
-	if u==null or u.hp<=0 or restrained(u) or u.life!=life:return
+	if u==null or u.hp<=0 or restrained(u) or u.life!=life or valley.hunter_swimming(u.p):return
 	# The host owns the position and range. Keep this separate from footfalls.
 	if elapsed<u.get("scan_ready",0.):return
 	u.scan_ready=elapsed+scanner.COOLDOWN
@@ -2917,7 +2928,7 @@ func use_caller(id,life,selection=0):
 	if selection<0 or selection>=roster.size():return
 	var kind=roster[selection]
 	var u=players.get(id)
-	if practice or not u or u.life!=life or u.hp<=0 or restrained(u):return
+	if practice or not u or u.life!=life or u.hp<=0 or restrained(u) or valley.hunter_swimming(u.p):return
 	# Choose once on the host so every hunter hears the same take.
 	if u.get("call_kind",-1)!=selection or u.call_bag.is_empty():
 		u.call_kind=selection
@@ -2949,8 +2960,10 @@ func caller_sound(id:int,source:Vector3,take:int,selection:int):
 
 const MAUL_TIME=3.
 const GET_UP=.85
+const AnimalWater=preload("res://scripts/animals/water.gd")
 func think(d,dt):
 	d.kind.think(self,d,dt)
+	if d.hp>0:AnimalWater.sample(valley,d)
 
 func bite_clear(p,u):
 	var feet=u.p+UP*u.get("lift",0.)
@@ -3043,6 +3056,9 @@ func server(dt):
 		if u.noise>0 and u!=players.get(1) and Time.get_ticks_msec()-u.stamp>200:u.noise=0.
 		u.cd-=dt
 		update_actions(hunter_id,u,dt)
+		if valley.hunter_swimming(u.p):
+			u.reload=0.
+			continue
 		if u.reload>0:
 			u.reload-=dt
 			if u.reload<=0:
@@ -3102,9 +3118,20 @@ const RUN_REACH=78.
 func run_gain(distance):
 	return -1.-12.*smoothstep(2.,54.,distance)
 
+const SWIM_SPEED=2.6
+const SWIM_NOISE=24.
+func swim_stroke(feet,velocity,side,local):
+	var hand=feet+velocity.slide(UP).normalized().rotated(UP,side*.86)*.43
+	if not local and DisplayServer.get_name()!="headless" and hand.distance_to(pos)<foot_spray.RANGE:
+		foot_spray.ripple(Vector3(hand.x,water_level(hand),hand.z),1.25)
+	splash(hand,local,-9. if local else -10.,cue_rng.randf_range(.81,.97),42.,false,false,velocity,1.14)
+
 func remote_footstep(feet,u,velocity,side):
 	var speed=velocity.length()
 	if u.hp<=0 or u.get("lift",0.)>0. or speed<=.1:return
+	if valley.hunter_swimming(feet):
+		swim_stroke(feet,velocity,side,false)
+		return
 	var fast=speed>5. and not u.low
 	var level=0 if u.low else (2 if fast else 1)
 	var boot=boot_contact(feet,velocity,u.a,side,fast)
@@ -3138,7 +3165,8 @@ func animate(dt):
 			var reflex=sin(PI*t)*t*.012
 			bank-=local.x*reflex
 			tilt+=local.z*reflex
-		d.kind.animate(self,d,r,base,tilt,bank,slope,distance,dt)
+		d.kind.animate(self,d,r,base,tilt*(1.-d.swim),bank,slope,distance,dt)
+		if playing:AnimalWater.stroke(self,d,r,distance,slope)
 	for id in others.keys():
 		if not players.has(id):
 			others[id].queue_free()
@@ -3336,7 +3364,16 @@ func _physics_process(dt):
 		previous_gear=0
 		raised=0.
 		pending_gear=-1
-	if pending_gear>=0:
+	var swimming=valley.hunter_swimming(pos)
+	if swimming:
+		if caller_open:stow_caller()
+		radio_held=false
+		preview=-1
+		overlay.inventory_until=0.
+		reload_buffer=false
+		pending_gear=-1
+		raised=move_toward(raised,0.,dt*6.)
+	elif pending_gear>=0:
 		raised=move_toward(raised,0.,dt/(.15*sqrt(weapon.inertia())))
 		if raised<=0.:
 			draw_gear(pending_gear,pending_slot)
@@ -3346,14 +3383,19 @@ func _physics_process(dt):
 	# The map owns the cursor and weapon controls, but leaves movement active.
 	if u.hp<=0 and chat.entry.visible:chat.close()
 	var can_move=u.hp>0 and not restrained(u) and not chat.entry.visible and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
-	var live=can_move and not overlay.opened
-	scanner.advance(self,can_move,dt)
+	var live=can_move and not overlay.opened and not swimming
+	scanner.advance(self,can_move and not swimming,dt)
 	update_charge_ui(u,live,dt)
 	tracking.update(self,live,dt)
+	# Stand before the camera reaches the waterline, even when tracking.
+	if valley.reserve==valley.BASIN and water_level(pos)-pos.y>.83:
+		crouched=false
+		tracking.reading=null
+		tracking.blend=0.
 	var manual_crouch=crouched and u.hp>0
 	var low=manual_crouch or (live and tracking.reading!=null)
 	overlay.local_low=low
-	var run=can_move and key(KEY_SHIFT)>0 and not low and sprint_allowed()
+	var run=can_move and not swimming and key(KEY_SHIFT)>0 and not low and sprint_allowed()
 	auto_wait=maxf(0.,auto_wait-dt)
 	if live and not consumed_click and preview<0 and gear==1 and weapon.automatic and u.ammo>0 and u.reload<=0 and Input.is_mouse_button_pressed(1):request(false)
 	var aiming_input=not consumed_aim and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
@@ -3371,15 +3413,19 @@ func _physics_process(dt):
 		if multiplayer.is_server():record_contact(u,pos,1,[0.,18.,0.])
 	if v.length()>0:
 		var pace=(2. if low else (7.6 if run else 4.3))*(1.-aim*.55)
+		if swimming:pace=lerpf(1.35,SWIM_SPEED,smoothstep(0.,.38,breath))
 		pace*=valley.slope_pace(pos,v)*u.mobility
 		var before=pos
 		pos=move_hunter(id,pos,pos+v*dt*pace,jumping)
 		if practice:pos=pos.clamp(practice.LINE-Vector3.RIGHT*3.,practice.LINE+Vector3.RIGHT*3.)
 		noise=STEP_NOISE[0 if low else (2 if run else 1)] if before.distance_squared_to(pos)>.000001 else 0.
+		if swimming and noise>0.:noise=SWIM_NOISE
 		if jumping.has("rise"):noise=0.
 		var old=step
 		if not jumping.has("rise"):step+=minf(before.distance_to(pos),pace*dt*1.1)*PI/(1.35 if low else (2.67 if run else 1.93))
-		if floor(old/PI)!=floor(step/PI):
+		if swimming and floor(old/PI)!=floor(step/PI):
+			swim_stroke(pos,v,1 if int(step/PI)%2 else -1,true)
+		elif floor(old/PI)!=floor(step/PI):
 			var step_db=-7.+linear_to_db(RUN_VOLUME) if run else -11.+linear_to_db(WALK_VOLUME)
 			var boot=boot_contact(pos,v,yaw,1 if int(step/PI)%2 else -1,run)
 			foot_sound(boot,true,-20. if low else step_db,randf_range(1.04,1.24),low,v,1.32 if run else 1.)
@@ -3418,7 +3464,12 @@ func _physics_process(dt):
 	cam.position=pos+UP*(jumping.get("lift",0.)-landing_dip+lerpf(1.67,1.04,crouch) if u.hp>0 else .45)
 	moving=move_toward(moving,v.length(),dt*5.)
 	var steady=aim>.88 and key(KEY_SHIFT)>0 and not recovering
-	breath=clamp(breath+dt*(-.24 if steady else .155),0.,1.)
+	# Reuse breath. Fatigue slows the stroke but never traps a swimmer.
+	var effort=-.24 if steady else .155
+	if swimming:
+		effort=-.065 if noise>0. else .09
+		cam.position.y+=.035*sin(step)*moving
+	breath=clampf(breath+dt*effort,0.,1.)
 	if breath<=0:recovering=true
 	if breath>.58:recovering=false
 	var drift=(.004+.009*moving)*(.13 if steady else 1.)*(.58 if low else 1.)*aim
@@ -3433,7 +3484,7 @@ func _physics_process(dt):
 	else:
 		pin_camera=null
 		if u.hp<=0 and not perimeter.filming():frame_fall()
-	if gear==2 and not restrained(u) and device.lift<=0. and handset.lift<=0.:
+	if gear==2 and not swimming and not restrained(u) and device.lift<=0. and handset.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
 	kick=move_toward(kick,0.,dt*6.)
@@ -3490,10 +3541,10 @@ func _physics_process(dt):
 	if handheld:scanner.hide()
 	weapon_camera.fov=74. if handheld else cam.fov
 	flash.position=gun.transform*blink.position
-	glass.visible=gear==2 and not restrained(u) and not handheld and not overlay.opened
+	glass.visible=gear==2 and not swimming and not restrained(u) and not handheld and not overlay.opened
 	optic.visible=gear==1 and not restrained(u) and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
-	gun.visible=u.hp>0 and not restrained(u) and not handheld and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
+	gun.visible=u.hp>0 and (not swimming or raised>.01) and not restrained(u) and not handheld and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
 	hud.text=""
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)

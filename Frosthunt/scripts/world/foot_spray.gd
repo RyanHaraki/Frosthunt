@@ -62,3 +62,33 @@ func burst(surface:Vector3,motion:Vector3,power:float):
 		fx.mesh.material.set_shader_parameter("force",power)
 		fx.restart()
 		fx.emitting=true
+
+# Anchor each ripple to its stroke so a turn leaves a curved trail.
+var ripples=[]
+func ripple(point:Vector3,width:float):
+	for wave in ripples:
+		if not wave.visible:
+			start_wave(wave,point,width)
+			return
+	if ripples.size()>=LIMIT*2:return
+	var wave=MeshInstance3D.new()
+	wave.mesh=PlaneMesh.new()
+	wave.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/wake.gdshader")
+	mat.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
+	mat.render_priority=124
+	wave.material_override=mat
+	add_child(wave)
+	ripples.append(wave)
+	start_wave(wave,point,width)
+
+func start_wave(wave,point,width):
+	wave.global_position=point+Vector3.UP*.013
+	wave.scale=Vector3(width,1.,width)
+	wave.show()
+	var tween=wave.create_tween()
+	var mat=wave.material_override
+	mat.set_shader_parameter("age",0.)
+	tween.tween_method(func(t):mat.set_shader_parameter("age",t),0.,1.,1.54)
+	tween.tween_callback(wave.hide)

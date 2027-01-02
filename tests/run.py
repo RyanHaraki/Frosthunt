@@ -17,6 +17,7 @@ with tempfile.TemporaryDirectory() as tmp:
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/grass_sight.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/peek.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/obstacles.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/animal_water.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/dense.gd")], check=True, timeout=120)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/para_tracks.gd")], check=True, timeout=45)
     script = project / "hunt.gd"
@@ -36,7 +37,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for test in ("menus.gd", "exits.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60"], check=True, timeout=45)
-    for test in ("raptor_pin.gd", "basin.gd", "water_steps.gd", "bamboo.gd", "replay.gd", "structures.gd", "fauna_fall.gd"):
+    for test in ("raptor_pin.gd", "basin.gd", "water_steps.gd", "hunter_swim.gd", "bamboo.gd", "replay.gd", "structures.gd", "fauna_fall.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)
     script.write_text(source)

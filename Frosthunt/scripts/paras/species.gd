@@ -13,7 +13,9 @@ var herd=preload("res://scripts/paras/herd.gd").new()
 func _init():
 	anatomy=Anatomy.new()
 	body_radius=.85
-	dry_ground=true
+	float_depth=2.05
+	swim_speed=2.8
+	max_grade_squared=.52
 	vision_scale=.85
 	survey_step=Limbs.stride(SURVEY_SPEED)*.5
 	print_scale=1.68
@@ -125,7 +127,7 @@ func restore(r,pose):
 		r.head.transform=pose.bones[3].translated_local(Model.HEAD)
 	else:
 		r.set_meta("pose",pose)
-		r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.))
+		r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.),pose.get("fore_speed",-1.),pose.get("wade",0.),pose.get("swim",0.),pose.get("tail_lift",0.))
 	if r.has_meta("hits"):upload(r,r.get_meta("hits"))
 
 func update_body(body,_dt):
@@ -139,7 +141,10 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var raised=move_toward(prev.get("raised",1.),0. if d.activity==herd.GRAZE else 1.,dt*1.65)
 	var call=move_toward(prev.get("call",0.),float(d.activity==herd.CALL),dt*4.)
 	var front=fore_speed(prev.get("fore_speed",d.speed),d.speed,dt)
-	restore(r,{time=game.elapsed+d.id*3.7,speed=d.speed,fore_speed=front,raised=raised,call=call,phase=d.phase,yaw=d.hunt.head_yaw})
+	var wade=d.get("wade",0.)
+	var tail_lift=Model.WaterPose.tail_lift(game.valley,base,d.a,wade,5.1)
+	restore(r,{time=game.elapsed+d.id*3.7,speed=d.speed,fore_speed=front,raised=raised,call=call,phase=d.phase,yaw=d.hunt.head_yaw,
+		wade=wade,swim=d.get("swim",0.),tail_lift=tail_lift})
 	d.eye_offset=(r.head.global_position-base).rotated(Vector3.UP,-d.a)
 	d.chest_offset=(center(r)-base).rotated(Vector3.UP,-d.a)
 	# Clients get phase from the pose snapshot. Play each contact only once,
@@ -147,7 +152,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var step=contacts(d.phase,d.speed)
 	var previous=r.get_meta("foot_contacts",step)
 	r.set_meta("foot_contacts",step)
-	if step==previous or d.speed<.34 or distance>84.:return
+	if d.get("swim",0.)>=.5 or step==previous or d.speed<.34 or distance>84.:return
 	var running=Limbs.biped(front)>=.5
 	for i in (1 if running else 2):
 		if step[i]<=previous[i]:continue

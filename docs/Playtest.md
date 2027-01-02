@@ -63,6 +63,12 @@ Open **Hunt solo** or **Host hunt** and select **The Ashlands**. Press **M** to 
 
 ## Blackwater Basin
 
+Find the dark channels between the three river bridges. The deepest pools reach 5.4 m. Use the bridges or the shallow fords beside them to keep your weapon ready.
+
+Walk into a dark channel to swim. At 1.38 m the hunter stows the weapon and starts to paddle. Moving drains stamina and makes noise. Stop to recover. Low stamina slows you down. You can still reach the bank. The hunter draws the weapon again in shallow water.
+
+Watch a pursuing Utahraptor lift its feet and start paddling. Its strokes leave ripples. It can resume a pounce when it regains its footing. Animals that die in deep water float.
+
 Start at the lab screen beside the broken egg. Check the flight log at Observation Post 3. Look for matching tags in the wreck and at the Nursery. Use binoculars to read distant records. No interaction key is necessary.
 
 Look for the egg under the lab lamp at Research Station 01. Climb to the telescope at Observation Post 3. Cross the flooded sump on the catwalk at Pumping Station 02. Check the open cage inside the helicopter.

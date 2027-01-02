@@ -104,6 +104,7 @@ func strike(label,local_point,impulse):
 func _physics_process(dt):
 	if not model or bodies.is_empty():return
 	age+=dt
+	buoyancy()
 	for label in bodies:
 		var body=bodies[label]
 		model.get_node(label).global_transform=body.global_transform*offsets[label]

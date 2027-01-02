@@ -97,9 +97,17 @@ y-=3.9*smooth(1-basement/4)
 trench=smooth((5-abs(x+571))/2)
 y+=(60-3.9*smooth((-z-58)/9)-y)*trench*smooth((z+70)/2)*smooth((-z-53)/3)
 clear=np.maximum(clear,smooth((8-abs(x+571))/3)*smooth((z+85)/4)*smooth((-z-53)/3))
+# Broad scour pools on the outside bends. Leave the approaches to every
+# bridge shallow, including a ford on each side. Anchor the channel to the
+# existing river so the two tributaries and the southern marsh stay walkable.
+reach=smooth((z+351)/35)*smooth((270-z)/35)*smooth((abs(z-80)-29)/35)
+bend=hill(-45,-230,39,50)+hill(6,-100,40,53)+hill(20,190,42,46)
+width=10+13*bend+rough*.47
+cut=(2.85+1.87*bend)*smooth((width-channel)/(width*.76))
+y=np.maximum(y,19.25)-reach*cut
 water=y<20
 wet=smooth(1-distance_transform_edt(~water)/8)
-alt=np.rint(np.clip(y,19.25,220)*200).astype('uint16')
+alt=np.rint(np.clip(y,0,220)*200).astype('uint16')
 Image.fromarray(np.dstack([alt>>8,alt%256,wet*255]).astype('uint8')).save(out/'altitude.png')
 forest=np.clip(.87+knolls*.13+rough*.07-.62*marsh-.38*hill(200,-125,206,167),.12,1)
 path=np.maximum.reduce([smooth((6-road)/3),.54*smooth((3.5-paths)/2.8),.68*smooth((4-flood)/2),clear])
@@ -109,7 +117,7 @@ slope_z,slope_x=np.gradient(gaussian_filter(y,1.7),cell)
 color=np.array([141,145,81])+forest[:,:,None]*[-104,-72,-35]
 color*=np.clip(.98+.7*slope_x+.63*slope_z+grain*.035,.51,1.35)[:,:,None]
 color*=1-.21*(y%10<.72)[:,:,None]
-for mask,tint in [(wet*.55,[150,134,78]),(water,[53,109,110]),(smooth((4-road)/2),[197,149,79])]:
+for mask,tint in [(wet*.55,[150,134,78]),(water,[53,109,110]),(smooth((19-y)/3),[28,70,81]),(smooth((4-road)/2),[197,149,79])]:
     color+=(tint-color)*mask[:,:,None]
 Image.fromarray(color.clip(0,255).astype('uint8')).resize((768,768),Image.Resampling.LANCZOS).save(out/'atlas.png')
 print('water fraction',water.mean())

@@ -34,12 +34,23 @@ The catalog supplies the menu, replay selection, caller order, expected survey s
 
 Every call to `Entity.create` gives the animal a private [navigation controller](../Frosthunt/scripts/animals/navigation.gd). Use it for patrol, pursuit and escape. Keep species decisions about goals, speed, turning and attacks in the behavior code.
 
-1. Set `body_radius` in metres for spacing and clearance. Set `dry_ground` for species that avoid water and steep slopes.
+1. Set `body_radius` in metres for spacing and clearance. Set `max_grade_squared` to limit land slopes. The default permits all grades.
 2. Call `d.navigation.guide(game,d,goal,dt)` once per movement tick. Use its returned heading to turn the animal. The controller sets `d.waypoint` and `d.steering` for the host and debug clients.
-3. Apply terrain collision to the proposed step. Check `d.navigation.space_free(game.pack,d,next)` before moving. Add `dt` to `d.navigation.blocked` when movement fails. Reset it to zero when movement succeeds.
+3. Call `d.navigation.travel(game.valley,d.p,target,d.kind)` for the proposed step. Check `d.navigation.space_free(game.pack,d,next)` before moving. Add `dt` to `d.navigation.blocked` when movement fails. Reset it to zero when movement succeeds.
 4. Skip navigation while the animal rests. A new goal resets the progress check. After 0.35 seconds of blocked movement or 3 seconds without enough progress, the controller discards the route and checks nearby animals again.
 
 The controller checks up to 32 m ahead. It tries curves around isolated obstacles and uses a local A* grid for dense cover or recovery. It checks shortcuts against the actual rock hulls and trunk clearances. The debug line shows the checked section of the route.
+
+## Share wading and swimming
+
+Set `float_depth` in metres from the standing foot anchor to the swimming waterline. Set `swim_speed` in metres per second. The defaults are 1.60 m and 3.4 m/s. Parasaurolophus uses 2.05 m and 2.8 m/s.
+
+- Use [Water.pace](../Frosthunt/scripts/animals/water.gd) on the target speed before acceleration. Advance the normal gait phase during swimming.
+- Use the resolved position for deck crossings. The navigation controller limits descent to the float depth. The host and guests derive `d.wade` and `d.swim` from that same position.
+- Blend the rig with [WaterPose](../Frosthunt/scripts/animals/water_pose.gd). Lift the feet during wading. Use the shared paddle, roll, tail lift and bob functions as `d.swim` approaches 1.
+- Stop footfall sounds at `d.swim >= .5`. The hunt handles stroke sounds, ripples and track suppression. Disable attacks that need firm footing.
+- Call `buoyancy()` from the ragdoll physics tick before applying bone transforms.
+- Test each new rig in `tests/limb_clearance.gd`. Include a crossing and a floating ragdoll in `tests/animal_water.gd`. Use a test spawn for species outside the Blackwater roster.
 
 ## Add behavior and sound
 

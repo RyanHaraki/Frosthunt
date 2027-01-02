@@ -110,6 +110,7 @@ func strike(label,local_point,impulse):
 func _physics_process(dt):
 	if bodies.is_empty():return
 	age+=dt
+	buoyancy()
 	var inv=model.global_transform.affine_inverse()
 	for i in BONES.size():
 		var label=BONES[i]

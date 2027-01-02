@@ -6,6 +6,7 @@ var bodies={}
 var offsets={}
 var model
 var age=0.
+var water_world
 var ground_body
 var velocity
 
@@ -27,6 +28,7 @@ func collider(parent,shape,at,axis=Vector3.UP):
 	parent.add_child(c)
 
 func terrain(valley,base,radius=11):
+	water_world=valley if valley.has_method("water_level") else null
 	ground_body=StaticBody3D.new()
 	add_child(ground_body)
 	ground_body.collision_layer=2
@@ -56,3 +58,15 @@ func hinge(parent,body,frame,lower,upper):
 	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,upper)
 	joint.node_a=joint.get_path_to(parent)
 	joint.node_b=joint.get_path_to(body)
+
+# Displace water per segment. The submerged parts slow first, letting the
+# joints swing freely as the torso rolls and comes to rest at the surface.
+func buoyancy():
+	if not water_world:return
+	for body in bodies.values():
+		var p=body.global_position
+		var depth=water_world.water_level(p)-p.y
+		if depth<-.16:continue
+		var wet=smoothstep(-.16,.4,depth)
+		var lift=Vector3.UP*15.-body.linear_velocity*3.5
+		body.apply_central_force(lift*wet*body.mass)
