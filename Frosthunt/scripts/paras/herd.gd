@@ -6,7 +6,10 @@ const UP=Vector3.UP
 const CONTACT=0
 const ALARM=1
 const DISTRESS=2
-const CALLS=[preload("res://audio/paras/contact.wav"),preload("res://audio/paras/alarm.wav"),preload("res://audio/paras/distress.wav")]
+const CALLS=[
+	[preload("res://audio/paras/contact0.wav"),preload("res://audio/paras/contact1.wav"),preload("res://audio/paras/contact2.wav"),preload("res://audio/paras/contact3.wav")],
+	[preload("res://audio/paras/alarm0.wav"),preload("res://audio/paras/alarm1.wav"),preload("res://audio/paras/alarm2.wav")],
+	[preload("res://audio/paras/distress0.wav"),preload("res://audio/paras/distress1.wav"),preload("res://audio/paras/distress2.wav")]]
 const LURES=[preload("res://audio/paras/lure0.wav"),preload("res://audio/paras/lure1.wav"),preload("res://audio/paras/lure2.wav")]
 const GRAZE=1
 const ALERT=2
@@ -14,10 +17,28 @@ const CALL=3
 const FLEE=4
 const FLIGHT_TIME=10.
 
-func play_call(game,at,kind):
-	if kind<0 or kind>=CALLS.size():return
+# Each herd uses every recording before a repeat. Keep cosmetic choices
+# on the host cue stream so other hunters hear the same individual.
+var voices={}
+func next_take(rng,group,kind):
+	var key=Vector2i(group,kind)
+	if not voices.has(key):voices[key]={bag=[],last=-1}
+	var state=voices[key]
+	if state.bag.is_empty():
+		state.bag=range(CALLS[kind].size())
+		for i in range(state.bag.size()-1,0,-1):
+			var j=rng.randi_range(0,i)
+			var item=state.bag[i]
+			state.bag[i]=state.bag[j]
+			state.bag[j]=item
+		if state.bag.back()==state.last:state.bag.reverse()
+	state.last=state.bag.pop_back()
+	return state.last
+
+func play_call(game,at,kind,take,pitch):
+	if kind<0 or kind>=CALLS.size() or take<0 or take>=CALLS[kind].size():return
 	var reach=145. if kind==CONTACT else 225.
-	game.sample_sound(CALLS[kind],at+UP*2.7,false,-10. if kind==CONTACT else -6.,game.cue_rng.randf_range(.94,1.06),reach,true,true)
+	game.sample_sound(CALLS[kind][take],at+UP*2.7,false,-10. if kind==CONTACT else -6.,pitch,reach,true,true)
 
 func pasture(land,p):
 	return p.y>20.42 and p.y<124. and land.gradient(p).length_squared()<.085 and land.walk(p,false,.86).distance_squared_to(p)<.001
@@ -78,8 +99,47 @@ func setup(d,first_id,land,dens):
 	d.eye_offset=Vector3(0.,2.75,-2.85)
 	d.phase=randf()*TAU
 	d.herd={group=group,offset=(group-first_id)*7.,route=route(land,center),watch=0.,focus=d.p,flight=0.,delay=0.,
-		voice=0.,next_call=randf_range(15.,46.),confidence=0.,plan=0.,dir=Vector3.ZERO,
+		voice=0.,next_call=randf_range(4.,15.),confidence=0.,plan=0.,dir=Vector3.ZERO,
 		trip=Vector3.ZERO,blocked=0.,detour=0.,side=d.side,call_lock=0.}
+
+# Natural contact calls are independent of danger and player caller cues.
+# Remember a sound position, never a moving target or visual evidence.
+func quiet_group(game,d):
+	for mate in game.pack:
+		if not mate.has("herd") or mate.herd.group!=d.herd.group:continue
+		mate.herd.erase("social")
+		mate.herd.next_call=maxf(mate.herd.next_call,randf_range(8.,18.))
+
+func exchange(game,d):
+	var group=[]
+	var listeners=[]
+	for mate in game.pack:
+		if mate.hp<=0. or not mate.has("herd") or mate.herd.group!=d.herd.group:continue
+		if mate.p.distance_squared_to(d.p)>85.*85.:continue
+		var state=mate.herd
+		if state.flight>0. or state.watch>0. or state.voice>0. or state.has("reply") or mate.stun>0.:
+			d.herd.next_call=randf_range(5.,11.)
+			return
+		group.append(mate)
+		if mate.id!=d.id:listeners.append(mate)
+	# Schedule the whole exchange here. No reply can start another chorus.
+	var interval=randf_range(12.,20.)
+	for mate in group:
+		mate.herd.next_call=interval+randf_range(0.,8.)+(6. if mate.id==d.id else 0.)
+	call_out(game,d,CONTACT)
+	if listeners.is_empty():return
+	listeners.shuffle()
+	var reply_at=game.elapsed+randf_range(2.2,3.1)
+	for i in listeners.size():
+		var mate=listeners[i]
+		var start=game.elapsed+randf_range(.14,.64)+mate.p.distance_to(d.p)/343.
+		var answer=INF
+		if i==0:answer=reply_at
+		elif i==1 and randf()<.27:answer=reply_at+randf_range(2.2,3.1)
+		elif randf()<.5:continue
+		var stop=answer+1.5 if is_finite(answer) else start+randf_range(1.2,2.3)
+		mate.herd.social={start=start,stop=stop,source=d.p,answer=answer}
+	d.herd.social={start=game.elapsed,stop=reply_at+1.65,source=listeners[0].p,answer=INF}
 
 func hear_caller(game,d,source):
 	if d.hp<=0. or d.herd.flight>0. or d.p.distance_to(source)>d.kind.caller_range:return
@@ -87,15 +147,18 @@ func hear_caller(game,d,source):
 	# The first living listener answers for the herd. Repeated calls within
 	# a short window hold its attention without producing a chorus.
 	if game.elapsed<d.herd.get("answered",0.):return
+	quiet_group(game,d)
 	for mate in game.pack:
 		if not mate.has("herd") or mate.herd.group!=d.herd.group:continue
 		mate.herd.answered=game.elapsed+14.
 	d.herd.reply=game.elapsed+randf_range(1.8,2.7)
 
 func call_out(game,d,kind):
-	d.herd.voice=1.45 if kind==CONTACT else .85
+	var take=next_take(game.cue_rng,d.herd.group,kind)
+	var pitch=.94+.04*(d.id%GROUP_SIZE)+game.cue_rng.randf_range(-.015,.015)
+	d.herd.voice=CALLS[kind][take].get_length()/pitch-.12
 	d.activity=CALL
-	game.hunt_event(game.animal_call,d.id,d.p,kind)
+	game.hunt_event(game.animal_call,d.id,d.p,kind,0,take,pitch)
 	if kind==CONTACT:return
 	# Only idle predators investigate. They get the position of the call,
 	# never the shooter's location or the moving herd's current position.
@@ -119,6 +182,8 @@ func alarm(game,d,origin):
 		state.call_lock=7.
 		state.delay=gap/343.+(.22 if member.id!=d.id else .1) if state.flight<=0. else 0.
 		state.erase("reply")
+		state.erase("social")
+		state.next_call=maxf(state.next_call,randf_range(16.,26.))
 		state.flight=FLIGHT_TIME
 		state.trip=d.p+away*123.+(member.home-d.home)
 		state.plan=0.
@@ -137,6 +202,7 @@ func alarm(game,d,origin):
 func notice(game,d,where):
 	var h=d.herd
 	if h.watch<=0.:
+		quiet_group(game,d)
 		# A neighbour can see the lookout raise its head, but this does not
 		# supply its missing visual evidence or trigger a second warning.
 		for other in game.pack:
@@ -262,7 +328,19 @@ func think(game,d,dt):
 		d.hunt.mode="roam"
 		if (game.tick+d.id)%6==0:sense(game,d)
 	var looking=h.watch>0. and h.flight<=0.
-	var glance=angle_difference(d.a,atan2(d.p.x-h.focus.x,d.p.z-h.focus.z)) if looking else .2*sin(game.elapsed*1.3+d.id)
+	if h.next_call<=0. and h.flight<=0. and not looking and d.stun<=0.:exchange(game,d)
+	var social=h.get("social")
+	if social and (game.elapsed>=social.stop or looking or h.flight>0. or d.stun>0.):
+		h.erase("social")
+		social=null
+	var listening=social!=null and game.elapsed>=social.start
+	var glance=.2*sin(game.elapsed*1.3+d.id)
+	if looking or listening:
+		var source=h.focus if looking else social.source
+		glance=angle_difference(d.a,atan2(d.p.x-source.x,d.p.z-source.z))
+	if listening and game.elapsed>=social.answer:
+		social.answer=INF
+		call_out(game,d,CONTACT)
 	d.hunt.head_yaw=move_toward(d.hunt.head_yaw,clampf(glance,-.75,.75),dt*2.7)
 	if d.stun>0. or h.delay>0. or looking:
 		d.speed=0.
@@ -284,14 +362,14 @@ func think(game,d,dt):
 			d.speed=0.
 			# One sentry at a time keeps its head up while others feed.
 			d.activity=ALERT if int(time/6.)%GROUP_SIZE==d.id-h.group else GRAZE
-			if h.next_call<=0.:
-				call_out(game,d,CONTACT)
-				h.next_call=randf_range(64.,120.)
+			if listening:
+				d.activity=ALERT
+				d.a=rotate_toward(d.a,d.a+glance,dt*.54)
 	if game.elapsed>=h.get("distress",INF):
 		h.erase("distress")
 		call_out(game,d,DISTRESS)
 	if game.elapsed>=h.get("reply",INF):
 		h.erase("reply")
 		call_out(game,d,CONTACT)
-		h.next_call=randf_range(64.,120.)
+		h.next_call=randf_range(12.,24.)
 	if h.voice>0.:d.activity=CALL

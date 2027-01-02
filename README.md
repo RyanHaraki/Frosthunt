@@ -28,7 +28,7 @@ Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species a
 
 ### Parasaurolophus in Frostpine Valley
 
-Look for three herds of four near low, open ground. One animal watches while the others graze. If a head lifts, stop moving. A frightened herd can trample you. Nearby raptors can investigate an alarm call.
+Look for three herds of four near low, open ground. One animal watches while the others graze. Listen for a low contact call. A nearby herd member turns toward the caller and answers after two to three seconds. Sometimes a third animal joins in. If several animals turn toward you, stop moving. A frightened herd can trample you. Nearby raptors can investigate an alarm call.
 
 Press **8** to raise the caller. Scroll to **Parasaurolophus** and left-click. Listen for one animal to answer. Look for broad, round-toed prints. Hold **E** to identify a print. Press **E** near a kill to examine the wound path.
 

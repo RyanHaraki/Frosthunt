@@ -2,6 +2,7 @@ extends "res://scripts/animals/ragdoll.gd"
 const Limbs=preload("res://scripts/paras/limbs.gd")
 const BONES=preload("res://scripts/paras/anatomy.gd").BONES
 const MASS_KG=2500.
+const MAX_GAPE=.25
 var spin:Vector3
 
 # Skin vertices and shot coordinates share bind space. Offset each rigid
@@ -29,8 +30,13 @@ func segment(i,parent,pivot,end,radius,mass,angle):
 	bodies[label]=body
 	offsets[label]=Transform3D(Basis.IDENTITY,-mid)
 	if parent<0:return
+	if i==4:
+		# Limits are relative to the jaw angle at impact, even mid-call.
+		var opening=(model.get_bone_pose(3).basis.inverse()*model.get_bone_pose(4).basis).get_euler().x
+		hinge(bodies.Skull,body,frame.translated_local(pivot),-angle-opening,-opening)
+		return
 	if i>=7:
-		leg_hinge(bodies[BONES[parent]],body,frame.translated_local(pivot),angle)
+		hinge(bodies[BONES[parent]],body,frame.translated_local(pivot),-angle,angle)
 		return
 	var joint=ConeTwistJoint3D.new()
 	add_child(joint)
@@ -63,7 +69,7 @@ func setup(r,valley,motion):
 	var tip=Vector3(0,3.34,-1.72)
 	crest.height=tip.distance_to(r.HEAD)+.194
 	collider(bodies.Skull,crest,offsets.Skull*((tip+r.HEAD)*.5),tip-r.HEAD)
-	segment(4,3,Vector3(0,2.563,-2.914),Vector3(0,2.45,-3.62),.074,16.,.16)
+	segment(4,3,r.JAW,Vector3(0,2.45,-3.62),.074,16.,MAX_GAPE)
 	var tail=Vector3(0,1.704,2.86)
 	segment(5,0,Vector3(0,2.,1.27),tail,.33,285.,.45)
 	segment(6,5,tail,Vector3(0,1.59,5.1),.126,85.,.62)
@@ -107,7 +113,17 @@ func _physics_process(dt):
 	var inv=model.global_transform.affine_inverse()
 	for i in BONES.size():
 		var label=BONES[i]
-		model.set_bone_pose(i,inv*bodies[label].global_transform*offsets[label])
+		var pose=inv*bodies[label].global_transform*offsets[label]
+		# The solver tolerates small gaps under load. Keep the skin attached
+		# to the anatomical pivot, retaining each simulated rotation.
+		if i==3 or i==4:
+			var pivot=model.HEAD if i==3 else model.JAW
+			var parent=model.get_bone_pose(i-1)
+			if i==4:
+				var angle=(parent.basis.inverse()*pose.basis).get_euler().x
+				pose.basis=parent.basis*Basis(Vector3.RIGHT,clampf(angle,-MAX_GAPE,0.))
+			pose.origin=parent*pivot-pose.basis*pivot
+		model.set_bone_pose(i,pose)
 	model.body_frame=model.get_bone_pose(0)
 	var skull=model.get_bone_pose(3)
 	model.head.transform=skull.translated_local(model.HEAD)

@@ -3,6 +3,7 @@ const Limbs=preload("res://scripts/paras/limbs.gd")
 
 # Limb order: thigh, shank, hock, foot for each hind leg, then both forelegs.
 const HEAD := Vector3(0,2.75,-2.85)
+const JAW := Vector3(0,2.563,-2.914)
 const NECK := Vector3(0,1.91,-1.315)
 const CENTER := Vector3(0,1.85,0)
 static var mesh: ArrayMesh
@@ -65,7 +66,7 @@ func pose(time: float, speed: float, alert: float, calling: float, phase := -1.,
 	head.transform = body_frame*Transform3D(gaze,pivot)
 	var chewing := (1.-raised)*.049*(.5+.5*cos(7.*time))
 	var gape := (chewing+.242*calling)
-	set_bone_pose(4,body_frame*skull*_around(Vector3(0,2.563,-2.914),Basis(Vector3.RIGHT,-gape)))
+	set_bone_pose(4,body_frame*skull*_around(JAW,Basis(Vector3.RIGHT,-gape)))
 	# Short blink, with the lids shut after a fall.
 	var blink := 1.-smoothstep(.012,.128,absf(fposmod(time+sin(.7*time)*.47,4.83)-3.82))
 	eyelids(body_frame*skull,blink)

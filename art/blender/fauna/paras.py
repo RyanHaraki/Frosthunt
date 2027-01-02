@@ -42,23 +42,46 @@ def sheet(section, width, left, right, bottom, top):
         return .13*np.exp(-((d+w)/w)**2)-.24*np.exp(-(d/w)**2)
 
     if section == "face":
-        # Dark eye mask running from the nasal opening across the jaw joint.
-        u = z+3.
-        row = 2.766 + .274*u-.29*u*u
-        v = y-row+.18*wear
-        c = blend(color("dfc388"), "b57037", smooth(-.22, -.08, v))
-        c = blend(c, "242b29", smooth(-.133, -.066, v)*smooth(.125, .073, v))
-        c = blend(c, "141919", oval(-3.006, 2.795, .15, .079))
-        c = blend(c, "f4da97", smooth(.028, .006, abs(v-.108))*smooth(-3.54,-3.18,z))
-        c = blend(c, "fbe0a0", smooth(.019,.006,abs(v+.127))*.8)
-        c = blend(c, "3c3627", smooth(.24, .10, abs(z+3.62)))
-        c = blend(c, "824027", smooth(2.87, 2.974, y+wear*.4))
-        # Small break-up scales below the eyes, tapered toward the muzzle.
-        c = blend(c, "ffda8c", smooth(.84,.98,np.sin(114*z+medium)+.45*bits)*oval(-3.,2.643,.268,.038))
-        texture += -.56*oval(-3.44,2.616,.116,.048)+.23*oval(-3.42,2.678,.123,.032)
-        texture += .21*oval(-2.945,2.907,.173,.043)-.24*oval(-3.24,2.688,.137,.06,.38)
+        # A smoky cheek stripe sweeps from the nostril to the back of the head.
+        u = z+3.006
+        v = y-(2.78+.23*u-.26*u*u)+.11*wear
+        c = blend(color("d9bd87"), "b7773f", smooth(-.225, -.11, v))
+        c = blend(c, "303329", smooth(-.143, -.054, v)*smooth(.136, .061, v))
+        c = blend(c, "202823", oval(-3.006,2.795,.21,.09))
+        eyebrow = smooth(-3.55,-3.18,z)*smooth(-2.56,-2.97,z)
+        c = blend(c, "e9c887", smooth(.043,.008,abs(v-.098))*eyebrow)
+        c = blend(c, "332619", smooth(.20, .10, abs(z+3.65)))
+        c = blend(c, "8f3c22", smooth(2.844, 3.02, y+wear*.31))
+        # Taper the pale dashes on the cheek to pinpoints at the muzzle.
+        spots = np.sin(117*z+.57*medium)+.31*bits+.19*grit
+        c = blend(c, "edc579", smooth(.66,1.26,spots)*oval(-3.,2.663,.236,.022,.22))
+        texture *= .63
+        texture += .079*oval(-2.945,2.897,.173,.043)-.21*oval(-3.24,2.688,.137,.06,.38)
         for i in range(6):
             texture += fold(u+.19*(y-2.66)-.205-.025*i+.038*np.sin(y*23.),.005)*oval(-2.765,2.633,.12,.147)
+        # Orbital folds around a warm lid. The iris covers the crease until it closes.
+        h = y-2.795
+        orbit = np.hypot(u/.086,h/.064)
+        c = blend(c,"171715",smooth(1.53,.8,orbit))
+        c = blend(c,"62523a",smooth(1.28,.57,orbit))
+        crease = h-3.2*u*u
+        for d in [.85,1.08,1.29]:
+            texture += fold(orbit-d,.072)*.85
+        taper = smooth(.078,.045,abs(u))
+        texture += fold(crease,.005)*taper
+        c = blend(c,"150f0b",smooth(.008,.002,abs(crease))*taper)
+        # The keratin margin becomes darker toward the lower edge of the bill.
+        lip = y-(2.456+.125*(z+3.54))
+        c = blend(c,"65472d",smooth(.048,.0,abs(lip))*smooth(-2.88,-3.36,z))
+        horn = smooth(-3.57,-3.69,z+.14*wear)
+        c = blend(c,"292220",horn)
+        c = blend(c,"927d62",horn*smooth(.002,.101,lip-.23*(z+3.67)))
+        texture += horn*(.066*np.sin(312*z-73*y+.7*bits)+.037*np.cos(618*z-102*y+.9*grit))
+        # A soft ochre rim follows the recessed nasal aperture.
+        nose = np.hypot((z+3.49)/.060,(y-2.60-.20*(z+3.49))/.023)
+        c = blend(c,"875531",smooth(2.34,1.06,nose))
+        texture += fold(nose-1.63,.18)*.84
+        c = blend(c,"140f0e",smooth(1.24,.72,nose))
     elif section == "leg":
         t = y+wear
         c = blend(color("47392e"),"ad7440",smooth(.03,1.05,t))

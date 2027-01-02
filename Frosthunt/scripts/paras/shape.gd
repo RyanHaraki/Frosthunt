@@ -3,7 +3,7 @@ const Limbs=preload("res://scripts/paras/limbs.gd")
 
 # Loft the skin in rest space. Each contour describes [axis, center, width, depth].
 # For a limb the axis is height and the center follows the leg in Z.
-const REGION = {"body":.20,"leg":.30,"skull":.40,"fold":.40,"crest":.50,"beak":.60,"jaw":.70}
+const REGION = {"body":.20,"leg":.30,"jaw":.70,"gums":.95}
 var vertices := PackedVector3Array()
 var colors := PackedColorArray()
 var uv := PackedVector2Array()
@@ -14,6 +14,13 @@ var weights := PackedFloat32Array()
 var normals := PackedVector3Array()
 
 func ring(rows: Array, bone: int, style: String, x := 0.0, sides := 14, limb := false, subdivisions := 2) -> void:
+	# The crown spans contour rows 12–18. Leave this window open for the crest.
+	var crown := style == "body"
+	var front := 12*subdivisions
+	var back := 18*subdivisions
+	var rim := PackedInt32Array()
+	var far_rim := PackedInt32Array()
+	var previous := PackedInt32Array()
 	var begin := vertices.size()
 	var segments := (rows.size()-1)*subdivisions
 	for i in segments+1:
@@ -22,7 +29,17 @@ func ring(rows: Array, bone: int, style: String, x := 0.0, sides := 14, limb := 
 		var c := Vector4.ZERO
 		for k in 4:
 			c[k] = cubic_interpolate(rows[j][k],rows[j+1][k],rows[maxi(0,j-1)][k],rows[mini(j+2,rows.size()-1)][k],float(i-j*subdivisions)/subdivisions)
+		var current := PackedInt32Array()
 		for a in sides:
+			if crown and i>front and i<back and a>6 and a<18:
+				current.append(-1)
+				continue
+			current.append(vertices.size())
+			if crown and i>=front and i<=back:
+				if i==front and a>=6 and a<=18 or i>front and a==18:
+					rim.append(vertices.size())
+				elif i==back and a>=6 and a<18 or i>front and a==6:
+					far_rim.append(vertices.size())
 			var t := TAU*a/sides
 			var v := sin(t)
 			var w := cos(t)
@@ -34,7 +51,7 @@ func ring(rows: Array, bone: int, style: String, x := 0.0, sides := 14, limb := 
 			paint.a=.075 if bone>=23 else REGION.get(style,1.)
 			var influence := float(bone)
 			if style == "body":
-				influence = smoothstep(1.22,1.94,-p.z)+smoothstep(1.94,2.56,-p.z)+smoothstep(2.5,2.92,-p.z)
+				influence = smoothstep(1.22,1.94,-p.z)+smoothstep(1.94,2.22,-p.z)+smoothstep(2.22,2.716,-p.z)
 				if p.z > 1.1:
 					influence = 5.+smoothstep(2.35,3.8,p.z)
 					if p.z < 2.35:
@@ -70,17 +87,27 @@ func ring(rows: Array, bone: int, style: String, x := 0.0, sides := 14, limb := 
 			normals.append(Vector3.ZERO)
 		if i > 0:
 			for a in sides:
-				var a0 := begin+(i-1)*sides+a
-				var a1 := begin+(i-1)*sides+(a+1)%sides
-				triangle(a0,a0+sides,a1)
-				triangle(a1,a0+sides,a1+sides)
+				var a0 := previous[a]
+				var a1 := previous[(a+1)%sides]
+				var a2 := current[a]
+				var a3 := current[(a+1)%sides]
+				if a0<0 or a1<0 or a2<0 or a3<0:
+					continue
+				triangle(a0,a2,a1)
+				triangle(a1,a2,a3)
+		previous = current
 
 	# Seal both ends. Some wide caps, such as the toenails, are visible
 	# when the animal rolls onto its back.
-	var end := begin+segments*sides
+	var end := previous[0]
 	for a in range(1,sides-1):
 		triangle(begin,begin+a,begin+a+1)
 		triangle(end,end+a+1,end+a)
+
+	if crown:
+		far_rim.reverse()
+		rim.append_array(far_rim)
+		crest(rim)
 
 func triangle(a:int,b:int,c:int) -> void:
 	indices.append_array(PackedInt32Array([a,b,c]))
@@ -91,12 +118,10 @@ func triangle(a:int,b:int,c:int) -> void:
 func shade(v:float,style:String) -> Color:
 	# The shader replaces the vertex color on painted regions.
 	match style:
-		"body","crest","skull","jaw","leg","fold":
+		"body","jaw","leg":
 			return Color.WHITE
 		"gums":
-			return Color("53221d")
-		"beak":
-			return Color("302720").lerp(Color("85735a"),smoothstep(-.62,.82,v))
+			return Color("39201d")
 		"toes":
 			return Color("503f34").lerp(Color("89633e"),smoothstep(-.33,.81,v))
 		"claw":
@@ -110,14 +135,16 @@ func sculpt(p:Vector3,v:float,w:float,style:String,limb_x:float) -> Vector3:
 	var y := p.y
 	match style:
 		"body":
+			if z <= -2.616:
+				return face(p,v,w)
 			# A narrow keel above the vertebrae breaks into low dorsal scales.
 			var ridge := smoothstep(-1.91,-.55,z)*(1.-smoothstep(1.15,3.65,z))
 			p.y += ridge*(.081+.028*sin(40.*z))*pow(maxf(0.,v),46.)
-			p.x *= 1.-.44*smoothstep(.43,.995,v)
-			p.x *= 1.+.043*sin(6.*z+1.8*sin(y*2.4))*smoothstep(.48,.92,absf(w))
+			p.x *= 1.-.44*smoothstep(.43,.995,v)*smoothstep(-2.616,-2.16,z)
+			p.x *= 1.+.043*smoothstep(-2.616,-2.16,z)*sin(6.*z+1.8*sin(y*2.4))*smoothstep(.48,.92,absf(w))
 			# Throat folds, tendons along the neck and paired muscle masses on the tail.
-			var throat := smoothstep(-2.93,-2.54,z)*(1.-smoothstep(-2.24,-1.52,z))
-			p.y -= throat*.176*pow(maxf(-v,0.),5.)
+			var throat := smoothstep(-2.616,-2.27,z)*(1.-smoothstep(-2.24,-1.52,z))
+			p.y -= throat*.133*pow(maxf(-v,0.),5.)
 			p.x *= 1.+throat*(.067*sin(11.*v+z)-.1*v+.022*sin(32.*z+6.*y))
 			p.x *= 1.+smoothstep(1.,2.,z)*(.08*cos(9.*v+2.)-.24*v)
 		"leg":
@@ -126,23 +153,82 @@ func sculpt(p:Vector3,v:float,w:float,style:String,limb_x:float) -> Vector3:
 			var channel := sin(8.*v+3.*y)
 			p.x += signf(limb_x)*bulge*smoothstep(.25,1.,outward)*(.016+.022*channel)
 			p.x -= signf(limb_x)*smoothstep(1.56,2.48,y)*.245
-		"skull":
-			p.x *= 1.-.142*sin(v*5.2)*smoothstep(-3.37,-3.,z)
-			p.x *= 1.-.046*cos((z+3.)*21.)
-		"crest":
-			# Shallow gutter along the two lobes of the crest.
-			p.x *= 1.-.19*(1.-smoothstep(.0,.39,absf(v-.21)))
-			p.y -= .015*smoothstep(.9,1.,v)
-		"beak","jaw","claw":
+		"jaw","claw":
 			p.x *= 1.+.28*v*v
-			if style=="beak":p.y-=.028*w*w*smoothstep(-3.866,-3.82,z)
 	return p
+
+# A continuous surface from the cropping edge to the neck. Indent the
+# nostril, sweep the cheekbone back and raise the eye rim from this skin.
+func face(p:Vector3, v:float, w:float) -> Vector3:
+	var z := p.z
+	var y := p.y
+	var bill := 1.-smoothstep(-3.72,-3.48,z)
+	p.x *= 1.+bill*(.35*v*v-.19*v)
+	p.y -= bill*.026*w*w*smoothstep(-3.87,-3.8,z)
+	var nose := Vector2((z+3.49)/.065,(y-2.60-.20*(z+3.49))/.028).length()
+	var eye := Vector2((z+3.006)/.087,(y-2.795)/.059).length()
+	var cheek := Vector2((z+2.922)/.257,(y-2.66-.30*(z+2.922))/.061).length()
+	var brow := Vector2((z+2.983)/.151,(y-2.866-.07*(z+2.983))/.045).length()
+	var relief := .017*exp(-7.*(nose-1.04)*(nose-1.04))-.036*exp(-1.9*nose*nose)
+	relief += .03*exp(-cheek*cheek)+.036*exp(-brow*brow)
+	relief += .012*exp(-12.*(eye-1.)*(eye-1.))-.006*exp(-2.*eye*eye)
+	# Two soft folds above the hinge of the beak.
+	relief += .006*sin(102.*z-21.*y)*exp(-pow((z+2.725)/.126,2.)-pow((y-2.56)/.135,2.))
+	p.x += relief*w
+	return p
+
+# Extrude the crest directly from the crown. Every vertex along the
+# border belongs to both the skull and the crest, including its weights.
+func crest(border:PackedInt32Array) -> void:
+	var last := border
+	var count := border.size()
+	# Axis Z, center height, width, depth, tilt from vertical.
+	for row in [
+		[-2.838,3.05,.176,.222,.66],[-2.767,3.111,.175,.211,.84],
+		[-2.674,3.162,.165,.185,1.02],[-2.524,3.215,.154,.164,1.13],
+		[-2.346,3.267,.134,.142,1.23],[-2.174,3.318,.116,.122,1.35],
+		[-2.006,3.349,.101,.103,1.49],[-1.856,3.352,.094,.095,1.56],
+		[-1.735,3.343,.087,.091,1.67],[-1.658,3.326,.077,.084,1.77],
+		[-1.62,3.31,.051,.058,1.84],[-1.602,3.303,.027,.031,1.84],
+		[-1.596,3.30,.003,.003,1.84]
+	]:
+		var current := PackedInt32Array()
+		for a in count:
+			var base := vertices[border[a]]
+			var angle := atan2((-base.z-2.91)/.194,base.x/.179)
+			var v := sin(angle)
+			var w := cos(angle)
+			var p := Vector3(w*row[2],row[1]+sin(row[4])*v*row[3],row[0]-cos(row[4])*v*row[3])
+			p.x *= 1.-.16*exp(-pow((v-.19)/.234,2.))
+			var lead := smoothstep(.0,1.,v)
+			p.y -= .108*lead*(1.-smoothstep(-2.94,-2.21,row[0]))
+			current.append(vertices.size())
+			vertices.append(p)
+			normals.append(Vector3.ZERO)
+			colors.append(Color(0.,1.,1.,.2))
+			bones.append_array(PackedInt32Array([3,3,0,0]))
+			weights.append_array(PackedFloat32Array([1.,0.,0.,0.]))
+			uv.append(Vector2(p.z,p.y))
+			wrap.append(Vector2(p.x,smoothstep(.56,.94,absf(v))))
+		for a in count:
+			var b := (a+1)%count
+			triangle(last[a],current[a],last[b])
+			triangle(last[b],current[a],current[b])
+		last = current
+	for i in range(1,count-1):
+		triangle(last[0],last[i+1],last[i])
 
 func build() -> ArrayMesh:
 	# A compressed tail, deep pelvic girdle, hanging rib cage and narrower neck.
 	ring([
-		[-2.97,2.66,.012,.03],[-2.87,2.64,.186,.224],[-2.72,2.64,.251,.305],
-		[-2.52,2.574,.267,.326],[-2.32,2.43,.289,.35],[-2.12,2.28,.327,.398],
+		[-3.866,2.401,.004,.003],[-3.847,2.416,.115,.031],[-3.791,2.454,.189,.064],
+		[-3.728,2.492,.218,.087],[-3.661,2.521,.198,.104],[-3.59,2.547,.178,.117],
+		[-3.524,2.569,.177,.128],[-3.48,2.589,.176,.138],[-3.428,2.604,.167,.146],
+		[-3.353,2.632,.163,.157],[-3.263,2.666,.179,.168],[-3.18,2.708,.202,.193],
+		[-3.104,2.738,.232,.235],[-3.051,2.746,.247,.263],[-3.006,2.742,.258,.284],
+		[-2.96,2.731,.267,.308],[-2.9,2.711,.274,.334],[-2.818,2.682,.268,.357],
+		[-2.716,2.654,.246,.359],[-2.616,2.626,.237,.349],[-2.52,2.574,.254,.339],
+		[-2.32,2.43,.289,.35],[-2.12,2.28,.327,.398],
 		[-1.9,2.095,.357,.444],[-1.66,1.98,.438,.542],[-1.41,1.88,.519,.683],
 		[-1.2,1.816,.558,.775],[-.97,1.77,.589,.828],[-.65,1.728,.672,.876],
 		[-.32,1.736,.715,.899],[.02,1.784,.725,.908],[.4,1.879,.707,.926],
@@ -150,7 +236,7 @@ func build() -> ArrayMesh:
 		[1.65,2.054,.386,.589],[1.96,1.969,.312,.52],[2.39,1.883,.25,.435],
 		[2.86,1.795,.184,.351],[3.48,1.662,.139,.252],[4.09,1.598,.092,.164],
 		[4.61,1.584,.052,.092],[5.04,1.603,.019,.037],[5.2,1.62,.001,.001]
-	],0,"body",0.,32,false,4)
+	],0,"body",0.,48,false,4)
 	head()
 	for s in [-1.,1.]:
 		leg(s,true,7 if s<0. else 11)
@@ -178,57 +264,24 @@ func build() -> ArrayMesh:
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	return mesh
 
-func eye(x:float,y:float,z:float,w:float,h:float,d:float,paint:String) -> void:
-	oval(x,y,z,w,h,d,paint,23 if x<0. else 24)
-
-func oval(x:float,y:float,z:float,w:float,h:float,d:float,paint:String,bone := 3) -> void:
-	var rows := []
-	for i in 9:
-		var a := i*PI/8
-		rows.append([z-cos(a)*d,y,w*sin(a),h*sin(a)])
-	ring(rows,bone,paint,x,12,false,1)
-
-
 func head() -> void:
-	# High nasal bridge. The cheeks flare out behind the tooth row.
-	ring([[-3.735,2.46,.03,.03],[-3.66,2.51,.158,.097],[-3.536,2.559,.186,.125],
-		[-3.39,2.618,.165,.156],[-3.242,2.69,.185,.187],[-3.118,2.738,.224,.22],
-		[-3.014,2.738,.248,.256],[-2.911,2.729,.272,.299],[-2.78,2.736,.268,.308],
-		[-2.63,2.765,.224,.274],[-2.516,2.787,.159,.187],[-2.466,2.795,.016,.015]],3,"skull",0.,24,false,3)
-	# The paired nasal passages continue from above the nostrils into a
-	# narrow, backwards swept crest. Its flattened end dips below the apex.
-	ring([[-3.563,2.62,.023,.013],[-3.385,2.689,.101,.09],[-3.191,2.821,.149,.096],
-		[-3.034,2.926,.196,.137],[-2.87,3.015,.21,.16],[-2.675,3.127,.178,.185],
-		[-2.454,3.224,.141,.16],[-2.22,3.298,.111,.126],[-2.032,3.327,.095,.101],
-		[-1.858,3.337,.082,.092],[-1.73,3.328,.077,.093],[-1.648,3.307,.047,.073],
-		[-1.607,3.286,.002,.005]],3,"crest",0.,24,false,3)
-	# Broad keratin cropping edge and the inset lower bill.
-	ring([[-3.866,2.398,.005,.003],[-3.848,2.425,.159,.041],[-3.794,2.449,.234,.067],
-		[-3.736,2.482,.235,.085],[-3.664,2.514,.199,.094],[-3.57,2.53,.183,.108],
-		[-3.497,2.518,.162,.049],[-3.397,2.514,.114,.016]],3,"beak",0.,20,false,3)
-	ring([[-3.811,2.368,.014,.003],[-3.778,2.367,.161,.039],[-3.698,2.383,.193,.05],
+	# Lower bill moves separately. The upper bill is part of the skull.
+	ring([[-3.823,2.382,.008,.004],[-3.809,2.377,.093,.022],[-3.777,2.37,.149,.038],[-3.698,2.383,.183,.052],
 		[-3.54,2.408,.15,.058],[-3.406,2.434,.131,.064],[-3.265,2.457,.144,.083],
-		[-3.14,2.467,.19,.115],[-3.015,2.467,.213,.127],[-2.879,2.49,.233,.15],
+		[-3.14,2.453,.17,.091],[-3.015,2.467,.213,.127],[-2.879,2.49,.233,.15],
 		[-2.737,2.523,.217,.153],[-2.626,2.539,.158,.117],[-2.592,2.54,.016,.006]],4,"jaw",0.,18)
-	ring([[-3.82,2.39,.08,.008],[-3.734,2.422,.194,.011],[-3.541,2.451,.157,.021],
-		[-3.411,2.47,.152,.026],[-3.26,2.493,.149,.022],[-3.096,2.528,.182,.032],
+	ring([[-3.816,2.389,.036,.006],[-3.734,2.417,.19,.013],[-3.541,2.451,.158,.016],
+		[-3.411,2.47,.147,.017],[-3.26,2.504,.161,.025],[-3.096,2.528,.204,.016],
 		[-2.962,2.565,.18,.027]],4,"361e1c",0.,14)
-	ring([[-3.318,2.515,.02,.017],[-3.253,2.518,.099,.042],[-3.151,2.524,.143,.077],
-		[-3.039,2.549,.18,.092],[-2.925,2.63,.181,.106],[-2.836,2.66,.029,.076]],3,"gums")
+	ring([[-3.318,2.515,.02,.017],[-3.253,2.518,.099,.042],[-3.151,2.524,.127,.074],
+		[-3.039,2.549,.168,.092],[-2.925,2.63,.181,.106],[-2.836,2.66,.029,.076]],3,"gums")
 	for side in [-1.,1.]:
-		# The lower orbit sits in a raised bony rim. Each eye can blink.
-		oval(.236*side,2.791,-3.006,.04,.082,.099,"422d21")
-		oval(.25*side,2.786,-3.006,.034,.069,.087,"211911")
-		eye(.269*side,2.789,-3.006,.023,.049,.057,"da9133")
-		eye(.284*side,2.789,-3.009,.013,.034,.035,"170f0b")
-		eye(.295*side,2.805,-3.027,.004,.007,.009,"ffecbe")
-		ring([[-3.16,2.802,.001,.001],[-3.095,2.837,.029,.026],[-3.008,2.857,.056,.035],
-			[-2.924,2.855,.044,.031],[-2.796,2.859,.023,.022],[-2.743,2.851,.001,.001]],3,"fold",side*.23,12)
-		# Swept cheekbone and lower rim of the orbit.
-		ring([[-3.113,2.664,.001,.001],[-3.044,2.667,.049,.023],[-2.962,2.68,.071,.04],
-			[-2.844,2.704,.072,.051],[-2.707,2.75,.048,.038],[-2.615,2.79,.001,.001]],3,"fold",side*.221,12)
-		oval(.17*side,2.604,-3.483,.023,.041,.102,"96582c")
-		oval(.188*side,2.604,-3.486,.012,.026,.066,"2b1c15")
+		# The eye retracts into the lid during each blink. No exposed socket.
+		var eye := []
+		for i in 13:
+			var angle := i*PI/12.
+			eye.append([-3.006-cos(angle)*.087,2.795,.04*sin(angle),.066*sin(angle)])
+		ring(eye,23 if side<0. else 24,"281a13",.245*side,16,false,1)
 
 func leg(s:float,rear:bool,b:int) -> void:
 	var x := s*(Limbs.REAR if rear else Limbs.FRONT)

@@ -31,7 +31,7 @@ The catalog supplies the menu, replay selection, caller order, expected survey s
 
 Run decisions in `think` on the host. Advance bleeding, death timers and respawns. Update position, yaw, speed, gait phase and activity. Use the terrain and cover queries in the hunt. Handle nearby shots in `startled` and hits in `after_hit`.
 
-Set `caller_plate`, `caller_range` and a nonempty `caller_sounds` array. Implement `hear_caller` for the response. The host selects each sound variation. For animal calls, send `game.hunt_event(game.animal_call,d.id,d.p,event)`. Resolve the event in `play_call`. Use `ambient` for occasional movement cues. Set `predator` and implement `hear_alarm` to investigate herd calls.
+Set `caller_plate`, `caller_range` and a nonempty `caller_sounds` array. Implement `hear_caller` for the response. The host selects each sound variation. For animal calls, send `game.hunt_event(game.animal_call,d.id,d.p,event,0,take,pitch)`. Use a separate set of recordings for each call type. Use the cue generator for variations. Parasaurolophus cycles through four contact calls, three alarms and three distress calls per herd. See [the audio preparation script](../art/audio/herd_voices.py). Resolve the event in `play_call`. Use `ambient` for occasional movement cues. Set `predator` and implement `hear_alarm` to investigate herd calls.
 
 Use `art/caller_controls.py` for the caller display. The reference sound generator is `art/audio/paras.py`.
 
@@ -44,7 +44,8 @@ Use `art/caller_controls.py` for the caller display. The reference sound generat
 - Save serializable pose data in `capture`. Rebuild the pose in `restore`. Use the same joint transforms for inspection, or store animation inputs in the shot pose under `animation`.
 - Return a physics rig from `new_ragdoll`. Extend [ragdoll.gd](../Frosthunt/scripts/animals/ragdoll.gd). Implement `setup`, `strike` and `shove`.
 - Start the rig from the current pose and velocity. Map impacts to the same joint names and local coordinates as the hit volumes.
-- Keep leg contact with the torso enabled. Trim colliders at embedded pivots. Use `leg_hinge` for joints that flex in one plane.
+- Keep leg contact with the torso enabled. Trim colliders at embedded pivots. Use `hinge` for joints that flex in one plane.
+- Join the skull and neck with shared vertices. Check the jaw limits during a call and after a fall. See [the Parasaurolophus geometry checks](../tests/para_fall.gd).
 - Apply the final transforms before calling `freeze_pose()` and emitting `settled`. The host sends this pose to guests.
 - Include the settled joints in `capture` and `restore`. The shared code restores late joins and restarts physics on another hit.
 - Use `update_body` for skin or wound updates. The shared code handles impacts and cleanup.

@@ -46,13 +46,13 @@ func terrain(valley,base,radius=11):
 
 # Keep knees in their plane of flexion. Leave torso contact enabled even
 # on the first link. Trim colliders at embedded pivots instead of disabling them.
-func leg_hinge(parent,body,frame,angle):
+func hinge(parent,body,frame,lower,upper):
 	var joint=HingeJoint3D.new()
 	add_child(joint)
 	joint.global_transform=frame.rotated_local(Vector3.UP,PI*.5)
 	joint.exclude_nodes_from_collision=parent!=bodies.Core
 	joint.set_flag(HingeJoint3D.FLAG_USE_LIMIT,true)
-	joint.set_param(HingeJoint3D.PARAM_LIMIT_LOWER,-angle)
-	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,angle)
+	joint.set_param(HingeJoint3D.PARAM_LIMIT_LOWER,lower)
+	joint.set_param(HingeJoint3D.PARAM_LIMIT_UPPER,upper)
 	joint.node_a=joint.get_path_to(parent)
 	joint.node_b=joint.get_path_to(body)

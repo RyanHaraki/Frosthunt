@@ -36,8 +36,8 @@ func startled(game,d,_id,incoming,_shot,_wounded):
 	herd.alarm(game,d,d.p-incoming.normalized()*10.)
 func after_hit(game,d,source):
 	herd.alarm(game,d,source)
-func play_call(game,at,kind,_listener,_take,_pitch):
-	herd.play_call(game,at,kind)
+func play_call(game,at,kind,_listener,take,pitch):
+	herd.play_call(game,at,kind,take,pitch)
 func hear_caller(game,d,source):
 	herd.hear_caller(game,d,source)
 

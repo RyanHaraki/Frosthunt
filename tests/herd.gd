@@ -8,6 +8,19 @@ func _process(_dt):
 	select_animals(0,2)
 	var grazer=slots[0]
 	var sim=grazer.herd
+	var rng=RandomNumberGenerator.new()
+	rng.seed=951
+	for kind in sim.CALLS.size():
+		var bank=sim.CALLS[kind]
+		var last=-1
+		if bank.size()<3:errors.append("too few calls")
+		for cycle in 8:
+			var used={}
+			for j in bank.size():
+				var take=sim.next_take(rng,-1,kind)
+				if last==take or used.has(bank[take]):errors.append("repeated call")
+				used[bank[take]]=true
+				last=take
 	var sites=sim.roll_dens(valley,12)
 	var u=players[1]
 	var raptor=raptors.Entity.create(12,raptors,Vector3.ZERO,raptors.TACTICS.new())
@@ -81,5 +94,50 @@ func _process(_dt):
 	u.p=sentry.p+Vector3.FORWARD
 	sim.advance(self,sentry,1./60.,11.2)
 	if u.hp>0.:errors.append("missed trample")
+	check_social(sim,errors)
 	print("Herd checks ",errors)
 	get_tree().quit(int(not errors.is_empty()))
+
+func check_social(sim,errors):
+	elapsed=0.
+	for i in 4:pack[i]=beast(i)
+	var calls=[]
+	var looked=false
+	# Observe a full minute without a hunter or a nearby predator. Count the
+	# onset of the visible speaking pose, not every frame of an open mouth.
+	for frame in 3600:
+		elapsed+=1./60.
+		tick+=1
+		for i in 4:
+			var d=pack[i]
+			var previous=d.activity
+			think(d,1./60.)
+			if previous!=sim.CALL and d.activity==sim.CALL:
+				calls.append([i,elapsed])
+			if d.herd.has("social") and d.activity==sim.ALERT and absf(d.hunt.head_yaw)>.28:
+				looked=true
+	print("Contact exchanges ",calls)
+	if not looked:errors.append("no social head turn")
+	if calls.size()<4 or calls.size()>15:errors.append("contact frequency")
+	var replies=0
+	for i in range(1,calls.size()):
+		var gap=calls[i][1]-calls[i-1][1]
+		if gap<2.1:errors.append("overlapping calls")
+		if gap<3.2:
+			replies+=1
+			if calls[i][0]==calls[i-1][0]:errors.append("self reply")
+	if replies<2:errors.append("no replies")
+	for i in 4:
+		pack[i].herd.voice=0.
+		pack[i].herd.erase("social")
+	# Neither a remote listener nor a dead one may answer.
+	var first=pack[0]
+	pack[1].hp=0.
+	pack[2].p=first.p+Vector3.LEFT*120.
+	sim.exchange(self,first)
+	if pack[1].herd.has("social") or pack[2].herd.has("social") or not pack[3].herd.has("social"):
+		errors.append("wrong listeners")
+	sim.hear_caller(self,first,first.p+Vector3.BACK*50.)
+	if not first.herd.has("reply") or pack[3].herd.has("social"):errors.append("caller priority")
+	sim.alarm(self,first,first.p+Vector3.FORWARD*15.)
+	if first.herd.has("reply") or first.herd.has("social"):errors.append("alarm priority")
