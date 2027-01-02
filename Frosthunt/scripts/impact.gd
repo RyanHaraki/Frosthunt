@@ -3,6 +3,9 @@ extends RefCounted
 const LIMIT=12
 const OVERLAY=preload("res://scripts/impact.gdshader")
 
+static func bullet_radius(profile):
+	return .053 if profile.projectiles>1 else clampf(.076+profile.projectile_grams*.001,.076,.116)
+
 static func capture(path,w,profile):
 	var label=path.spans[0][2]
 	var inv=path.pose[label].affine_inverse()
@@ -29,7 +32,7 @@ static func capture(path,w,profile):
 				point=rot.inverse()*(point-center)+Vector3.DOWN*.21
 				axis=rot.inverse()*axis
 			else:point-=Vector3(side*.103,.905 if thigh else .485,0)
-	var radius=.053 if profile.projectiles>1 else clampf(.076+profile.projectile_grams*.001,.076,.116)
+	var radius=bullet_radius(profile)
 	if w.has("burn_radius"):radius=-w.burn_radius
 	return [label,point,axis,radius]
 

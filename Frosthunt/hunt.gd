@@ -1024,7 +1024,7 @@ func fauna_frame(data:PackedFloat32Array):
 	if wildlife:wildlife.receive(data)
 
 @rpc("authority","call_remote","reliable")
-func wildlife_fall(id,k,at,rotations,velocity,shot,offset,vapor=0):
+func wildlife_fall(id,k,at,rotations,velocity,shot,offset,vapor=0,marks=[]):
 	if not wildlife or wildlife.lost.has(id):return
 	if not wildlife.animals.has(id):
 		# A reliable kill can arrive after an empty wildlife snapshot.
@@ -1047,12 +1047,12 @@ func wildlife_fall(id,k,at,rotations,velocity,shot,offset,vapor=0):
 	a.node.transform=at
 	a.velocity=velocity
 	wildlife.apply_pose(a.rig,rotations)
-	finish_wildlife(id,shot,offset,vapor)
+	finish_wildlife(id,shot,offset,vapor,marks)
 
-func finish_wildlife(id,shot,offset,vapor):
+func finish_wildlife(id,shot,offset,vapor,marks):
 	scanner.contacts.erase(Vector2i(1,id))
 	if vapor:plasma_fx.disintegrate(wildlife.animals[id].node,vapor==2)
-	wildlife.strike(id,shot,offset,vapor!=0)
+	wildlife.strike(id,shot,offset,vapor!=0,marks)
 
 @rpc("authority","call_remote","reliable")
 func wildlife_rest(id,at,rotations):
@@ -2326,12 +2326,16 @@ func ballistics(dt):
 		elif animal:
 			var a=wildlife.animals[animal[0]]
 			var offset=endpoint-a.node.position
-			if not animal_hits.has(animal[0]):animal_hits[animal[0]]=[Vector3.ZERO,offset,plasma_level(b)]
+			if not animal_hits.has(animal[0]):
+				animal_hits[animal[0]]={push=Vector3.ZERO,offset=offset,vapor=0,marks=[]}
+			var shot=animal_hits[animal[0]]
+			shot.vapor=maxi(shot.vapor,plasma_level(b))
 			# Wildlife has no penetration solver. Use a partial transfer.
-			animal_hits[animal[0]][0]+=dir*b.profile.impact_strength(b.v.length(),b.limit-b.left+dist,.55)
+			shot.push+=dir*b.profile.impact_strength(b.v.length(),b.limit-b.left+dist,.55)
 			passing_shot(b,endpoint)
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
-			else:hunt_event(impact,endpoint)
+			elif not shot.vapor and shot.marks.size()<IMPACT.LIMIT:
+				shot.marks.append(wildlife.bullet_mark(a,animal[2],endpoint,dir,b.profile))
 			finish_projectile(i)
 		elif fallen_hit!=null:
 			if b.profile.energy_bolt:hunt_event(bolt_hit,endpoint,b.charged,-1)
@@ -2377,8 +2381,17 @@ func ballistics(dt):
 	for key in animal_hits:
 		var a=wildlife.animals[key]
 		var shot=animal_hits[key]
-		guest_event(wildlife_fall,key,a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,shot[0],shot[1],shot[2])
-		finish_wildlife(key,shot[0],shot[1],shot[2])
+		if not shot.vapor:
+			var mark=shot.marks[0]
+			var frame=a.rig.global_transform*a.rig.get_bone_global_pose(a.bones[mark[0]])
+			var entry=frame*mark[1]
+			var incoming=frame.basis*mark[2]
+			var severity=clampf(mark[3]*10.,.1,1.)
+			hunt_event(blood_spray,entry,incoming,severity,.18+.22*severity)
+			if entry.y-valley.h(entry.x,entry.z)<1.5:
+				trails.put(entry,atan2(incoming.x,incoming.z),severity,2.,trails.rng.randf(),elapsed)
+		guest_event(wildlife_fall,key,a.k,a.node.transform,wildlife.pose_data(a.rig),a.velocity,shot.push,shot.offset,shot.vapor,shot.marks)
+		finish_wildlife(key,shot.push,shot.offset,shot.vapor,shot.marks)
 	for serial in moved:hunt_event(disturb,serial,moved[serial])
 	for index in struck:
 		var hit=pack[index]
@@ -2411,12 +2424,12 @@ func ballistics(dt):
 		hit.cry=1.6
 		hunt_event(cue,"roar",hit.p,0)
 @rpc("authority","call_local","unreliable")
-func blood_spray(entry,incoming,severity):
+func blood_spray(entry,incoming,severity,drop_scale=1.):
 	if DisplayServer.get_name()=="headless" or cam.position.distance_to(entry)>valley.sight:return
 	var spray=CPUParticles3D.new()
 	spray.emitting=false
 	spray.one_shot=true
-	spray.amount=32+int(24*severity)
+	spray.amount=int((32+24*severity)*sqrt(drop_scale))
 	spray.lifetime=.36
 	spray.explosiveness=.96
 	spray.direction=(UP*.46-incoming).normalized()
@@ -2424,8 +2437,8 @@ func blood_spray(entry,incoming,severity):
 	spray.gravity=-UP*15.
 	spray.initial_velocity_min=.85
 	spray.initial_velocity_max=3.2+severity*1.3
-	spray.scale_amount_min=.22
-	spray.scale_amount_max=1.1
+	spray.scale_amount_min=.22*drop_scale
+	spray.scale_amount_max=1.1*drop_scale
 	spray.scale_amount_curve=Curve.new()
 	spray.scale_amount_curve.add_point(Vector2(0.,1.))
 	spray.scale_amount_curve.add_point(Vector2(.45,.76))

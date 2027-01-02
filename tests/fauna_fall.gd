@@ -46,7 +46,14 @@ func _process(_dt):
 			var snapshot=fall_test.snapshot(p)
 			var shot=Vector3.RIGHT
 			if k==3:shot*=weapons[1].impact_strength(weapons[1].projectile_speed,5.,.55)
-			fall_test.strike(k,shot,Vector3.UP*.02)
+			var center=a.rig.global_transform*a.rig.get_bone_global_pose(a.bones.Body)
+			var hit=fall_test.trace(center.origin+Vector3.LEFT,Vector3.RIGHT,1.5)
+			if not hit or hit[0]!=k:
+				fall_errors.append(["trace",k])
+				continue
+			var mark=fall_test.bullet_mark(a,hit[2],center.origin,Vector3.RIGHT,weapons[0])
+			if mark[0]!="Body" or mark[1].x>=0. or mark[3]<=0.:fall_errors.append(["skin entry",k,mark])
+			fall_test.strike(k,shot,Vector3.UP*.02,false,[mark])
 			fall_test.receive(snapshot)
 			if fall_test.animals.has(k) or not fall_test.lost.has(k):fall_errors.append(["revived",k])
 			var rag=fall_test.remains[k]
@@ -85,8 +92,38 @@ func _process(_dt):
 			if not p.is_finite() or p.y<surface-.08 or p.y>surface+.24:fall_errors.append(["floor",k,p])
 			if rag.is_physics_processing() or not rag.parts.is_empty():fall_errors.append(["active",k])
 			if not rag.model.visible:fall_errors.append(["missing",k])
+			var overlay=rag.model.find_children("*","MeshInstance3D")[0].material_overlay
+			if not overlay or overlay.get_shader_parameter("mark_count")!=1:fall_errors.append(["missing wound",k])
 			rag.ttl=0.
 	if fall_frame==333:
+		check_wildlife_shots()
 		if not fall_test.remains.is_empty():fall_errors.append("cleanup")
 		print("fauna fall errors ",fall_errors)
 		get_tree().quit(0 if fall_errors.is_empty() else 1)
+
+func check_wildlife_shots():
+	var p=valley.ground(-630.,504.)+UP*.62
+	wildlife.spawn(-10,wildlife.SAIGA,p)
+	var a=wildlife.animals[-10]
+	var pose=wildlife.pose_data(a.rig)
+	var at=a.node.transform
+	var mark=wildlife.bullet_mark(a,a.bones.Head,(a.rig.global_transform*a.rig.get_bone_global_pose(a.bones.Head)).origin,Vector3.LEFT,weapons[0])
+	# Simulate a guest whose last snapshot omitted this animal.
+	wildlife_fall(-11,a.k,at,pose,Vector3.ZERO,Vector3.RIGHT,Vector3.ZERO,0,[mark])
+	var guest=wildlife.remains[-11].model.find_children("*","MeshInstance3D")[0]
+	if guest.material_overlay.get_shader_parameter("mark_count")!=1:fall_errors.append("guest head wound")
+	wildlife.discard(-11)
+	var w=weapons[0]
+	for profile in weapons:
+		if profile.projectiles>1:
+			w=profile
+			break
+	var before=trails.history.size()
+	for pellet in IMPACT.LIMIT+2:
+		var src=p+Vector3.RIGHT+UP*(pellet-6)*.01
+		projectiles.append({owner=1,profile=w,charged=false,volley=1,pellet=pellet,p=src,v=Vector3.LEFT*w.projectile_speed,left=100.,limit=100.})
+	ballistics(.016)
+	var body=wildlife.remains[-10].model.find_children("*","MeshInstance3D")[0]
+	if body.material_overlay.get_shader_parameter("mark_count")!=IMPACT.LIMIT:fall_errors.append("pellet limit")
+	if trails.history.size()!=before+1 or trails.history[-1][4]!=2.:fall_errors.append("wildlife spatter")
+	wildlife.discard(-10)

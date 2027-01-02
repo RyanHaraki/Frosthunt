@@ -465,15 +465,39 @@ func trace(p,dir,limit):
 				var along=center.dot(dir)
 				var radius=dims.z if head else dims.x
 				if along<0. or along>limit or (center-dir*along).length_squared()>radius*radius:continue
-				result=[id,along]
+				result=[id,along,bone]
 				limit=along
 			continue
 		if d<0 or d>limit:continue
 		var r=[.09,.13,.2,.23,.21,.117,.18][a.k]
 		if (v-dir*d).length_squared()>r*r:continue
-		result=[id,d]
+		result=[id,d,a.bones.Body]
 		limit=d
 	return result
+
+const IMPACT=preload("res://scripts/impact.gd")
+const FALL=preload("res://scripts/world/wildlife_fall.gd")
+var skins={}
+
+# Trace returns the closest approach inside a generous hit volume. Project
+# onto the skin in the struck bone's rest frame without changing hit rules.
+func bullet_mark(a,bone,point,dir,profile):
+	if not skins.has(a.k):
+		var mesh=a.node.find_children("*","MeshInstance3D")[0]
+		skins[a.k]=mesh.mesh.generate_triangle_mesh()
+	var rest=a.rig.get_bone_global_rest(bone)
+	var frame=a.rig.global_transform*a.rig.get_bone_global_pose(bone)
+	var local=frame.affine_inverse()
+	var axis=(local.basis*dir).normalized()
+	var ray=rest.basis*axis
+	var center=rest*(local*point)
+	var skin=skins[a.k].intersect_ray(center-ray,ray)
+	if skin.is_empty():
+		# A grazing hit can miss the visible mesh. Aim toward the joint.
+		skin=skins[a.k].intersect_ray(center-ray,(rest.origin-center+ray).normalized())
+	var entry=rest.affine_inverse()*skin.get("position",center)
+	var radius=minf(IMPACT.bullet_radius(profile),FALL.CORE[a.k].x*.74)
+	return [String(a.rig.get_bone_name(bone)),entry,axis,radius]
 
 func pose_data(rig):
 	var rotations=[]
@@ -483,7 +507,7 @@ func pose_data(rig):
 func apply_pose(rig,rotations):
 	for i in rotations.size():rig.set_bone_pose_rotation(i,rotations[i])
 
-func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO,vaporized=false):
+func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO,vaporized=false,marks=[]):
 	if not animals.has(id):return
 	lost[id]=true
 	var a=animals[id]
@@ -492,7 +516,11 @@ func strike(id,shot=Vector3.RIGHT,offset=Vector3.ZERO,vaporized=false):
 	if vaporized:
 		a.node.queue_free()
 		return
-	var rag=preload("res://scripts/world/wildlife_fall.gd").new()
+	if not marks.is_empty():
+		var mesh=a.node.find_children("*","MeshInstance3D")[0]
+		IMPACT.overlay(mesh,marks,a.rig)
+		a.rig.skeleton_updated.connect(IMPACT.upload.bind(mesh.material_overlay,marks,a.rig))
+	var rag=FALL.new()
 	add_child(rag)
 	if remains.size()>=MAX_REMAINS:discard(remains.keys()[0])
 	rag.setup(a,land,a.velocity,shot,offset,next_slot)
