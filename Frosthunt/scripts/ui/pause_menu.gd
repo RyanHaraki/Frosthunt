@@ -6,7 +6,20 @@ func _ready():
 	color=Color("08090288")
 	hide()
 
+var settings=preload("res://scripts/ui/settings.gd").new()
+
+func setup(game):
+	add_child(settings)
+	settings.setup(game,toggle_settings)
+	settings.position=Vector2(445,216)
+
+func toggle_settings():
+	settings.visible=not settings.visible
+	for button in get_children():
+		if button is TextureButton:button.visible=not settings.visible
+
 func open():
+	if settings.visible:toggle_settings()
 	get_parent().move_child(self,-1)
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 	show()
@@ -21,4 +34,5 @@ func resume():
 func _input(event):
 	if visible and event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		resume()
+		if settings.visible:toggle_settings()
+		else:resume()

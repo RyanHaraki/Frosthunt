@@ -367,6 +367,8 @@ func quit_game():
 	tree.create_timer(.12,true,false,true).timeout.connect(tree.quit)
 
 var commands=Control.new()
+var mic_settings=preload("res://scripts/mic_settings.gd").new()
+var settings_panel=preload("res://scripts/ui/settings.gd").new()
 var page=Control.new()
 var guide=Control.new()
 var join_panel=Control.new()
@@ -398,10 +400,11 @@ func command(parent,texture,caption,x,y,callback):
 	return b
 
 func show_section(section):
-	for panel in [commands,network_menu,page,join_panel,reserves]:
+	for panel in [commands,network_menu,page,join_panel,reserves,settings_panel]:
 		panel.visible=panel==section
 	section_title.text="F R O S T P I N E     V A L L E Y"
 	if section==network_menu or section==join_panel:section_title.text="M U L T I P L A Y E R"
+	if section==settings_panel:section_title.text="S E T T I N G S"
 	if section==reserves:section_title.text="S E L E C T    R E S E R V E"
 	info.text=""
 	if section==join_panel:
@@ -504,6 +507,7 @@ func reserve_list():
 	command(reserves,preload("res://textures/ui/back.png"),"Back",72,465,back)
 
 func lobby():
+	mic_settings.load_settings()
 	menu.size=Vector2(1280,720)
 	var shade=ColorRect.new()
 	shade.size=menu.size
@@ -523,12 +527,15 @@ func lobby():
 		rule.color=Color("aa8b53")
 		rule.position=Vector2(x,191)
 		rule.size=Vector2(73,1)
-	for panel in [commands,network_menu,page,join_panel,reserves]:menu.add_child(panel)
+	for panel in [commands,network_menu,page,join_panel,reserves,settings_panel]:menu.add_child(panel)
 	command(commands,preload("res://textures/ui/command0.png"),"Hunt solo",72,216,select_reserve.bind(0))
 	command(commands,preload("res://textures/ui/command5.png"),"Shooting range",72,285,start_range)
 	command(commands,preload("res://textures/ui/multiplayer.png"),"Multiplayer",72,354,show_section.bind(network_menu))
 	command(commands,preload("res://textures/ui/command3.png"),"Field guide",72,423,show_section.bind(page))
-	command(commands,preload("res://textures/ui/command4.png"),"Quit",72,492,quit_game)
+	settings_panel.setup(self,back)
+	settings_panel.position=Vector2(72,216)
+	command(commands,preload("res://textures/ui/settings.png"),"Settings",72,492,show_section.bind(settings_panel))
+	command(commands,preload("res://textures/ui/command4.png"),"Quit",72,561,quit_game)
 	command(network_menu,preload("res://textures/ui/command1.png"),"Host hunt",72,216,select_reserve.bind(1))
 	command(network_menu,preload("res://textures/ui/command2.png"),"Join hunt",72,285,show_section.bind(join_panel))
 	command(network_menu,preload("res://textures/ui/back.png"),"Back",72,354,back)
@@ -572,8 +579,10 @@ func lobby():
 	info=label(menu,"",76,627,15,AMBER)
 	show_section(commands)
 	ui.add_child(pause_menu)
-	command(pause_menu,preload("res://textures/ui/resume.png"),"Resume",445,288,pause_menu.resume)
-	command(pause_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,366,leave)
+	command(pause_menu,preload("res://textures/ui/resume.png"),"Resume",445,249,pause_menu.resume)
+	command(pause_menu,preload("res://textures/ui/settings.png"),"Settings",445,327,pause_menu.toggle_settings)
+	pause_menu.setup(self)
+	command(pause_menu,preload("res://textures/ui/main_menu.png"),"Main menu",445,405,leave)
 	ui.add_child(death_menu)
 	death_menu.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	death_menu.color=Color("08090288")
@@ -599,7 +608,7 @@ func lobby():
 		var copy=Button.new()
 		sheet.add_child(copy)
 		copy.name="Invite"
-		copy.position=Vector2(445,219 if sheet==pause_menu else 477)
+		copy.position=Vector2(445,150 if sheet==pause_menu else 477)
 		copy.size=Vector2(390,48)
 		copy.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		copy.add_theme_font_size_override("font_size",19)
@@ -856,6 +865,7 @@ func _ready():
 	ui.add_child(chat)
 	var voice=preload("res://scripts/proximity_chat.gd").new()
 	voice.name="Voice"
+	voice.mic_settings=mic_settings
 	add_child(voice)
 	cue_rng.randomize()
 	add_child(wind)

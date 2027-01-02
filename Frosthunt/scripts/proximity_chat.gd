@@ -49,7 +49,7 @@ func _process(_dt):
 	for id in hunt.others:
 		var speaker=_speakers.get(id)
 		var active=speaker and listening.has(id) and audible(id,listening[id]) and hunt.cam.global_position.distance_to(speaker.global_position)<speaker.max_distance
-		hunt.others[id].show_voice(active,hunt.cam)
+		hunt.others[id].show_voice(active,hunt.cam,hunt.valley)
 
 func draw_mic_status():
 	if unavailable:

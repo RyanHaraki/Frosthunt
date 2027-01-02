@@ -47,10 +47,19 @@ func measure_held(held):
 	held_bounds.position-=OFFSET
 
 
-func overhead_position():
-	return sk.global_transform*sk.get_bone_global_pose(bones.Head).origin+UP*.32
+func head_position():
+	return sk.global_transform*sk.get_bone_global_pose(bones.Head).origin
 
-func show_voice(active,camera):
+func overhead_position():
+	return head_position()+UP*.32
+
+func show_voice(active,camera,land):
+	# The billboard can clear a low wall even when the hunter is completely hidden.
+	# Check the animated head first. Depth testing still masks the icon itself.
+	if active:
+		var eye=camera.global_position
+		var head=head_position()
+		active=land.clear_line(eye,head) and not land.screened(eye,head)
 	voice_icon.visible=active
 	if not active:return
 	voice_icon.global_position=overhead_position()

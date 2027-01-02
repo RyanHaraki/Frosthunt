@@ -8,6 +8,7 @@ const FRAME_MS := 40
 const PACKET_SIZE := RATE * FRAME_MS / 1000 # One μ-law byte per mono sample.
 const GATE := 0.004
 
+var mic_settings
 var transmitting := false
 var unavailable := false
 var _mic: AudioStreamPlayer
@@ -49,6 +50,7 @@ func talk(active: bool) -> void:
 			_tail = 0
 		return
 	if not _held:
+		if mic_settings:mic_settings.apply()
 		if not _mic:
 			_setup_input()
 		_held = true

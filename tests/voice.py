@@ -7,7 +7,9 @@ import time
 root = Path(__file__).resolve().parents[1]
 command = [os.environ.get("GODOT", "godot"), "--headless", "--max-fps", "60",
            "--path", str(root / "Frosthunt"), "--script"]
-subprocess.run(command + [str(root / "tests/voice_audio.gd")], check=True, timeout=20)
+for script in ("mic_settings.gd", "settings_menu.gd", "voice_cover.gd", "voice_audio.gd"):
+    args = ["--", "solo", "map=4"] if script == "voice_cover.gd" else []
+    subprocess.run(command + [str(root / "tests" / script)] + args, check=True, timeout=30)
 games = []
 try:
     for role in ("host", "join", "join"):
