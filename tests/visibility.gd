@@ -3,7 +3,7 @@
 var checked=false
 func hunter_test():
 	var d=beast(0)
-	d.p=Vector3(0,190,15)
+	d.p=Vector3(players[1].p.x,190,15)
 	d.a=0.
 	return d
 
@@ -42,10 +42,12 @@ func _process(_dt):
 	if valley.foliage_visibility(hunter_eye(u.p,true),b)>=thin:errors.append("crouch depth")
 	clump(8.,193.)
 	var deep=valley.foliage_visibility(a,b)
-	if not is_equal_approx(deep,1.-2.*valley.COVER_RADIUS*.22):errors.append(["chord",deep])
+	if deep!=0. or notice(false,0.)!=-1 or notice(true,0.)!=-1:errors.append(["single dense clump",deep])
 	if not is_equal_approx(deep,valley.foliage_visibility(b,a)):errors.append("direction")
 	var edge=valley.foliage_visibility(a+Vector3.RIGHT*1.38,b+Vector3.RIGHT*1.38)
 	if edge<=deep or edge>=1.:errors.append("edge")
+	# Move the whole sight line to the fringe to measure partial recognition.
+	u.p.x=1.26
 	var stand=notice(false,0.)
 	var crouch=notice(true,0.)
 	var walk=notice(false,18.)
@@ -54,13 +56,14 @@ func _process(_dt):
 	var d=hunter_test()
 	raptors.behavior.sense(d)
 	if not d.hunt.sound_only or d.hunt.quarry:errors.append("sprint through partial cover")
+	u.p.x=0.
 	clump(3.,193.)
 	if not valley.screened(a,b) or notice(false,30.)!=-1:errors.append("dense")
 	d=hunter_test()
 	raptors.behavior.sense(d)
 	if not d.hunt.sound_only:errors.append("hearing")
 	clump(12.,193.)
-	var near=d.p+Vector3.FORWARD*4.
+	var near=d.p+Vector3.FORWARD*3.1
 	var partial=senses_at(d,near,false,0.,false,false)[5]
 	if partial<=0. or partial>=1.:errors.append("short sight line")
 	# Walk past a hunter one metre to the side, including a rear check.
@@ -84,5 +87,5 @@ func _process(_dt):
 		tick+=6
 		raptors.behavior.sense(d)
 	if d.hunt.mode!="search":errors.append("crouch steps")
-	print("recognition ticks (open/tips/deep/crouch/walk/sprint) ",[open,tips,stand,crouch,walk,sprint]," errors ",errors)
+	print("recognition ticks (open/tips/edge/crouch/walk/sprint) ",[open,tips,stand,crouch,walk,sprint]," errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

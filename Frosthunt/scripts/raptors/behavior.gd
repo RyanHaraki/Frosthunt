@@ -7,7 +7,10 @@ func identified(d,id):
 	if not game.players.has(id) or not d.traces.has(id):return false
 	var t=d.traces[id]
 	var u=game.players[id]
-	return u.hp>0 and t.life==u.life and game.tick-t.stamp<=24 and (t.weight>=.62 or d.prey==id) and game.valley.clear_line(d.hunt.eye(d) if d.hunt.mode=="stalk" else d.p+UP*1.91,u.p+UP*(1. if u.low else 1.54))
+	if u.hp<=0 or t.life!=u.life or game.tick-t.stamp>24 or (t.weight<.62 and d.prey!=id):return false
+	# An earlier glimpse cannot reveal a shooter now behind foliage.
+	var sample=game.senses_at(d,u.p+UP*u.get("lift",0.),u.low,u.noise,true,false)
+	return sample!=null and sample[0]
 
 
 func alert(d,id,duration,wounded):

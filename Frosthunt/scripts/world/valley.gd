@@ -842,6 +842,10 @@ func screened(a,b):
 # Integrate the length inside each clump. Tips transmit more light than
 # the dense base. Clip both ends so standing inside cover also counts.
 const COVER_RADIUS=1.45
+# A full chord through a reed fan crosses several opaque layers. Keep
+# isolated tips and the much thinner outer fringe partially transparent.
+const REED_OPACITY=.46
+const REED_DENSE_DEPTH=.44
 func foliage_visibility(a,b):
 	var tested={}
 	var visibility=1.
@@ -873,10 +877,22 @@ func foliage_visibility(a,b):
 			if exit<=entry:continue
 			# Neighbouring bins can contain the same clump.
 			tested[bush]=true
-			var depth=h(bush.x,bush.y)+canopy[bush]-(a.y+ray.y*(entry+exit)*.5)
-			if depth<=0.:continue
-			var opacity=.39 if bamboo_sites.has(bush) else .22
-			visibility-=(exit-entry)*length_m*opacity*lerpf(.3,1.,smoothstep(0.,.55,depth))
+			var mid=(entry+exit)*.5
+			var depth=h(bush.x,bush.y)+canopy[bush]-(a.y+ray.y*mid)
+			var opacity=0.
+			if bamboo_sites.has(bush) or fern_sites.has(bush):
+				if depth<=0.:continue
+				opacity=(.39 if bamboo_sites.has(bush) else .22)*lerpf(.3,1.,smoothstep(0.,.55,depth))
+			else:
+				# Match the slope shear in the rendered grass. Sample both
+				# halves so a high eye at one end cannot erase the low half.
+				if depth < -1.5-absf(ray.y)*(exit-entry)*.5:continue
+				var slope=gradient(Vector3(bush.x,0,bush.y)).limit_length(.82)
+				depth+=slope.dot(delta*mid-diff)
+				var change=(slope.dot(delta)-ray.y)*(exit-entry)*.25
+				var density=.5*(smoothstep(0.,REED_DENSE_DEPTH,depth-change)+smoothstep(0.,REED_DENSE_DEPTH,depth+change))
+				opacity=REED_OPACITY*density
+			visibility-=(exit-entry)*length_m*opacity
 			if visibility<=.12:return 0.
 	return visibility
 func update_view(p):

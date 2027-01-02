@@ -186,6 +186,8 @@ Raptor intent shows nearby animals in first person. The radar shows the closest 
 
 The overhead view follows the closest animal. Red shows the raptor and its heading. White shows your position and heading. At the edge, the white arrow points toward your off-screen position.
 
+To check tall grass, enable vision and hearing. Crouch behind the center of a dense clump. Wait for SILENT. Check that UNSEEN persists while the grass screens both eyes. Move sideways to expose a gap. Check that the animal can see you again. SEARCHING can continue after you break sight.
+
 The shaded areas sample terrain and cover. Narrow obstacles can differ from the precise sight check. The status at the bottom uses the AI detection rules for your position. A calm raptor can see you before it identifies you. HUNTING means the nearest raptor has selected you as prey. SEARCHING means it has lost sight and is checking your last known location. The hearing status reports footsteps. Gunshots travel separately.
 
 ## Find a raptor
@@ -200,7 +202,7 @@ You can walk, sprint, crouch and jump with the map open. The mouse controls the 
 
 Select the tool after binoculars or press **8** to raise the electronic caller. Watch the amber pixels light up as you raise the caller and fade as you lower it. Listen for rising beeps on startup and falling beeps on shutdown. You can call during startup. The amber screen shows the selected species. Scroll to choose a species from the current hunt. Left-click or press **Enter** to call. Each press plays a new variation immediately. Press **8** or **Esc** to return to your previous gear. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
 
-Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. Grass can block sight in either direction. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
+Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. A single dense clump of tall grass can block sight in either direction. A view through the tips or along an edge can still give an animal time to identify you. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
 
 Try the western jungle for cover. Dense pockets of young palms and broad ferns interrupt long views. Watch for gaps near trails and shorelines. Crouch in brush to reduce noise and detection. Follow the central lake south to the river delta. Try the eastern sandstone formations for longer sight lines. Look for open snowfields in the north.
 
