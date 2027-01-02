@@ -62,20 +62,41 @@ func run():
 		var original=u.p
 		var relocated=false
 		var warned=false
-		for i in 420:
+		var seconds=0.
+		var sightings=0
+		var hidden=false
+		var deepest=0.
+		var sideways=0.
+		for i in 1680:
 			step(d)
-			if not relocated and d.get("dive",0.)>2.4:
+			if d.activity==B.STALK:
+				seconds+=1./60.
+				var dive=d.get("dive",0.)
+				deepest=maxf(deepest,dive)
+				sideways=maxf(sideways,absf(d.p.z-original.z))
+				if dive>2.28:hidden=true
+				if hidden and dive<1.88:
+					hidden=false
+					sightings+=1
+			# A fixed world-axis dodge can move straight into the flank.
+			# Step across the final bearing after the stalk instead.
+			if not relocated and d.activity==B.DIVE:
 				relocated=true
-				u.p=land.walk(u.p+Vector3.BACK*3.,true)
+				var lateral=d.hunt.flat(d.goal-d.p).cross(Vector3.UP)
+				if lateral.x>0.:lateral=-lateral
+				u.p=land.walk(u.p+lateral*3.,true)
 				if noisy:
 					u.noise=g.SWIM_NOISE
-					g.check_debris(1,u,u.p-Vector3.BACK*.1)
+					g.check_debris(1,u,u.p-lateral*.1)
 					u.noise=0.
 			if d.activity==B.WARN:
 				warned=true
 				check(d.goal==(u.p if noisy else original),"sound tracking")
 				if noisy:break
 			if d.activity==B.RECOVER:break
+		check(seconds>=B.Stalk.MIN_TIME-.02 and seconds<=B.Stalk.MAX_TIME+.02,["stalk duration",seconds])
+		check(hidden and deepest>2.4 and sightings in [1,2],["sail passes",sightings,deepest])
+		check(sideways>2.,["no flank",sideways])
 		check(relocated and warned,["submerged approach",d.p,d.activity])
 		if not noisy:check(d.activity==B.RECOVER and u.hp>0. and not u.has("drag"),"evaded")
 	# Distant intruders receive a display. The animal remembers the intrusion

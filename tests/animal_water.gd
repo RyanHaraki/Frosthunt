@@ -4,6 +4,35 @@ const Water=preload("res://scripts/animals/water.gd")
 var errors=[]
 func _initialize():run.call_deferred()
 
+func check_sail(game):
+	var rig=Node3D.new()
+	var d={p=Vector3(20.,14.8,190.),speed=2.,swim=1.,dive=2.58}
+	var start=game.elapsed
+	var rings=game.foot_spray.ripples
+	var count=rings.size()
+	for i in 360:
+		game.elapsed+=1./60.
+		Water.stroke(game,d,rig,10.,Vector3.FORWARD)
+	if rings.size()!=count:errors.append("deep paddle showed through river")
+	for depth in [2.3,1.94,1.8]:
+		d.dive=depth
+		Water.stroke(game,d,rig,10.,Vector3.FORWARD)
+	if rings.size()!=count+1 or rings.back().scale.x>1.:errors.append("expected one small sail ring")
+	game.elapsed+=4.
+	for depth in [1.72,2.41,1.81]:
+		d.dive=depth
+		Water.stroke(game,d,rig,10.,Vector3.FORWARD)
+	if rings.size()!=count+1:errors.append("repeated sail rings")
+	game.elapsed+=7.
+	Water.stroke(game,d,rig,10.,Vector3.FORWARD)
+	if rings.size()!=count+1:errors.append("steady sail leaves a trail")
+	for depth in [2.55,1.79]:
+		d.dive=depth
+		Water.stroke(game,d,rig,10.,Vector3.FORWARD)
+	if rings.size()!=count+2:errors.append("later sail ring missing")
+	game.elapsed=start
+	rig.free()
+
 func run():
 	var game=load("res://hunt.tscn").instantiate()
 	root.add_child(game)
@@ -21,9 +50,10 @@ func run():
 		errors.append("changed Valley water order")
 	land.load_ground(4)
 	game.mist.update(land)
+	check_sail(game)
 	# The depth buffer still contains submerged bodies. Mist must go
-	# under the Basin surface, but the pressure wave must stay above it.
-	game.foot_spray.ripple(Vector3(20.,20.,190.),2.4,true)
+	# under the Basin surface, but the surface ripple must stay above it.
+	game.foot_spray.ripple(Vector3(20.,20.,190.),1.5)
 	var wake=game.foot_spray.ripples.back().material_override
 	if not fog.get_shader_parameter("blackwater") or not (fog.render_priority<land.water.render_priority and land.water.render_priority<wake.render_priority):
 		errors.append("Basin fog, water and wake order")

@@ -102,7 +102,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var catching=action==Behavior.CATCH
 	var call=Voice.call_pose(d,game.elapsed)
 	if action==Behavior.DISPLAY:call=.74+.18*sin(game.elapsed*TAU*4.)
-	if action in [Behavior.CHARGE,Behavior.SWIPE,Behavior.BITE,Behavior.DRAG,Behavior.DIVE]:call=0.
+	if action in [Behavior.CHARGE,Behavior.SWIPE,Behavior.BITE,Behavior.DRAG,Behavior.STALK,Behavior.DIVE]:call=0.
 	# Aim the snout at the surface as the riverbed slopes away.
 	var dip=clampf(.56+(game.water_level(d.p)-d.p.y-.85)*.58,.1,.92) if fishing else 1.
 	var raised=move_toward(old.get("raised",1.),dip,dt*(1.7 if catching else .85))

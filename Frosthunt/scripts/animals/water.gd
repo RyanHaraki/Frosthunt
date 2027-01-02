@@ -41,13 +41,14 @@ static func stroke(game,d,r,distance,forward):
 	if distance<54. and previous_depth>.55 and depth<=.55 and d.swim>.5:
 		game.splash(d.p+forward*2.,false,-1.,.64,54.,true,false,forward,2.4)
 	if depth>.55:
-		# A submerged paddle leaves a spreading wake, without surface footsteps.
-		if DisplayServer.get_name()!="headless" and distance<game.foot_spray.RANGE and d.speed>.4 and game.elapsed>=r.get_meta("next_wake",0.):
-			r.set_meta("next_wake",game.elapsed+.21)
-			var bow=d.p+forward*2.
-			bow.y=game.water_level(bow)
-			for side in [-1.,1.]:
-				game.foot_spray.ripple(bow+forward.cross(Vector3.UP)*side*.62,2.4,true)
+		# A submerged animal leaves no trace. Only the first upward pass
+		# through the surface band can leave a small ring behind the sail.
+		var rising=previous_depth>1.88 and depth<=1.88 and depth>=1.5
+		if rising and distance<game.foot_spray.RANGE and game.elapsed>=r.get_meta("next_wake",0.):
+			r.set_meta("next_wake",game.elapsed+10.)
+			var at=d.p-forward*1.3
+			at.y=game.water_level(at)
+			game.foot_spray.ripple(at,.82)
 		return
 	var beat=int(d.phase/PI)
 	var previous=r.get_meta("paddle",beat)

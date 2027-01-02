@@ -6,10 +6,12 @@ const Voice=preload("res://scripts/spino/voice.gd")
 const Limbs=preload("res://scripts/spino/limbs.gd")
 const UP=Vector3.UP
 const CLAW_RANGE=3.6
-enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED}
+enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED, STALK}
 const Drag=preload("res://scripts/hunters/drag.gd")
 const Fishing=preload("res://scripts/spino/fishing.gd")
 const Predation=preload("res://scripts/spino/predation.gd")
+const Stalk=preload("res://scripts/spino/stalk.gd")
+var shadow=Stalk.new()
 var predation=Predation.new()
 var defend_until=0.
 var dive_ready=0.
@@ -84,7 +86,7 @@ func investigate(d,point):
 
 func hear_caller(game,d,source):
 	if d.hp<=0 or source.distance_to(d.p)>d.kind.caller_range:return
-	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER,RETREAT,DIVE,DRAG,DISPLAY,MAUL,FEED] or quarry:return
+	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER,RETREAT,STALK,DIVE,DRAG,DISPLAY,MAUL,FEED] or quarry:return
 	if reply>=0. or game.elapsed<maxf(caller_ready,alert_lock):return
 	reply=randf_range(.85,2.1)
 	caller_ready=game.elapsed+7.
@@ -158,11 +160,15 @@ func confront(game,d,point,gap):
 	next_sample=game.elapsed+.075
 	lead=Vector3.ZERO
 	ambush=false
-	if gap>8. and gap<32. and d.swim>.98 and game.elapsed>=dive_ready and game.water_level(point)>point.y:
-		dive_ready=game.elapsed+14.
+	var wet=game.water_level(point)>point.y
+	var bank=gap<26. and core and not game.valley.district.on_deck(point)
+	if gap>8. and gap<32. and d.swim>.98 and game.elapsed>=dive_ready and (wet or bank):
+		var delay=shadow.begin(game.valley,d)
+		dive_ready=game.elapsed+delay+14.
 		var contact=game.players[d.prey].get("crunch")
 		last_stroke=contact.until if contact else game.elapsed
-		enter(d,DIVE,6.)
+		if delay>0.:enter(d,STALK,delay)
+		else:enter(d,DIVE,7.)
 	elif core and gap>17. and game.elapsed>=defend_until:
 		defend_until=game.elapsed+24.
 		enter(d,DISPLAY,.68)
@@ -183,6 +189,11 @@ func stalk(game,d,dt):
 		last_stroke=sound.until
 		if sound.level>0 and game.water_level(sound.origin)>sound.origin.y and sound.origin.distance_to(d.p)<sound.reach*2.2:
 			d.goal=sound.origin
+	if d.activity==STALK:
+		if timer>0.:
+			shadow.swim(game,d,dt)
+			return
+		enter(d,DIVE,8.)
 	var gap=flat_distance(d.p,d.goal)
 	if timer<=0. or d.navigation.blocked>.45:
 		enter(d,RECOVER,1.4)
@@ -191,13 +202,13 @@ func stalk(game,d,dt):
 		enter(d,WARN,.55)
 	else:
 		d.dive=move_toward(d.get("dive",0.),2.58,dt*2.65)
-		move_to(game,d,dt,4.7 if timer>4.9 else 7.)
+		move_to(game,d,dt,7.)
 
 func turn(d,dir,dt,rate):
 	if dir.length_squared()>.001:d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*rate)
 
-func move_to(game,d,dt,speed):
-	var dir=d.navigation.guide(game,d,d.goal,dt,12.,.18)
+func move_to(game,d,dt,speed,point=null):
+	var dir=d.navigation.guide(game,d,d.goal if point==null else point,dt,12.,.18)
 	turn(d,dir,dt,1.85)
 	var forward=Vector3.FORWARD.rotated(UP,d.a)
 	var pace=Water.pace(d,speed)*smoothstep(.04,.85,forward.dot(dir))
@@ -351,7 +362,7 @@ func think(game,d,dt):
 		return
 	game.bleed(d,dt)
 	if d.hp<=0. or d.activity==DRAG:return
-	if d.activity not in [DIVE,DRAG] and d.get("dive",0.)>0.:
+	if d.activity not in [STALK,DIVE,DRAG] and d.get("dive",0.)>0.:
 		d.dive=move_toward(d.dive,0.,dt*4.6)
 	timer-=dt
 	d.mem=maxf(0.,d.mem-dt)
@@ -364,7 +375,7 @@ func think(game,d,dt):
 		for other in game.pack:
 			if other==d or other.hp<=0. or other.p.distance_squared_to(d.p)>24.*24.:continue
 			if game.valley.clear_line(d.p+UP*2.4,other.p+UP*1.45):other.kind.intimidate(game,other,d.p)
-	if d.activity==DIVE:
+	if d.activity in [STALK,DIVE]:
 		stalk(game,d,dt)
 		return
 	if d.activity==RETREAT:

@@ -106,7 +106,7 @@ Use `godot --path Frosthunt -- solo map=4 animals=4` for a single Spinosaurus. U
 
 ### Blackwater visibility and calls
 
-Keep the Basin mist pass below the river surface. Otherwise the depth buffer can reveal a submerged torso. Render the bow wave and spray after the water. Check the same swimmer from the bank, at the surface and underwater. At full depth the wake should give away the approach. Keep the grip visible at close range.
+Keep the Basin mist pass below the river surface. Otherwise the depth buffer can reveal a submerged torso. Render surface ripples and spray after the water. Check the same swimmer from the bank, at the surface and underwater. At full depth, neither the body nor a wake should reveal the approach. Keep the grip visible at close range.
 
 The scarred muzzle and dark sail use the existing skinned rig. Check the teeth at rest, during a call and in the bite pose.
 
@@ -114,7 +114,9 @@ The long call rises into a wavering whistle. A faster sequence of hoots signals 
 
 ### Ambushes and feeding
 
-The host sets `d.dive` in metres below the normal swimming position. `Water.sample` limits the dive to the riverbed. Guests recover depth from the transmitted foot position. Keep `d.p`, the rig and shot geometry together. Use `Water.stroke` for the wake. A dive follows the last recognized position and subsequent audible strokes. A submerged animal does not sample the hunter’s current position by sight.
+The host sets `d.dive` in metres below the normal swimming position. `Water.sample` limits the dive to the riverbed. Guests recover depth from the transmitted foot position. Keep `d.p`, the rig and shot geometry together. Use `Water.stroke` for one faint ripple as the sail rises. Limit these ripples to one every 10 seconds. A dive follows the last recognized position and subsequent audible strokes. A submerged animal does not sample the hunter’s current position by sight.
+
+[Stalking](../Frosthunt/scripts/spino/stalk.gd) uses the shared navigation system to flank the last known position. The host checks depth along possible routes. A suitable route adds 11–17 seconds of stalking before the final approach. The animal briefly raises its sail once or twice. The shared water code moves the entire rig, including the hit volumes. Close encounters and shallow routes skip the delay.
 
 The territory extends 38 m from each of the three deep points in the home pool. A display starts a 24-second defense period. The animal can still attack nearby threats outside the territory.
 

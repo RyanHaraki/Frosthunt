@@ -65,27 +65,18 @@ func burst(surface:Vector3,motion:Vector3,power:float):
 
 # Anchor each ripple to its stroke so a turn leaves a curved trail.
 var ripples=[]
-func ripple(point:Vector3,width:float,bow=false):
-	var count=0
+func ripple(point:Vector3,width:float):
 	for wave in ripples:
-		if wave.get_meta("bow")!=bow:continue
-		count+=1
 		if not wave.visible:
 			start_wave(wave,point,width)
 			return
-	if count>=(16 if bow else LIMIT*2):return
+	if ripples.size()>=LIMIT*2:return
 	var wave=MeshInstance3D.new()
 	wave.mesh=PlaneMesh.new()
-	wave.set_meta("bow",bow)
-	if bow:
-		wave.mesh.subdivide_width=32
-		wave.mesh.subdivide_depth=32
-		wave.extra_cull_margin=.3
 	wave.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mat=ShaderMaterial.new()
 	mat.shader=preload("res://shaders/wake.gdshader")
 	mat.set_shader_parameter("field",preload("res://textures/terrain/turbulence.png"))
-	mat.set_shader_parameter("bow",bow)
 	mat.render_priority=124
 	wave.material_override=mat
 	add_child(wave)
