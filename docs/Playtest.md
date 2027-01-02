@@ -16,6 +16,8 @@ Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species a
 
 ### Parasaurolophus in Frostpine Valley
 
+Watch a herd walk and flee. Check both sides for legs passing through the belly. Shoot a running animal on a slope. Check that its legs fold and its neck and tail follow the ground. Wait five seconds. Compare the resting pose with a second hunter. Shoot the body again to check that it moves.
+
 Look for three herds of four near low, open ground. One animal watches while the others graze. If a head lifts, stop moving. A frightened herd can trample you. Nearby raptors can investigate an alarm call.
 
 Press **8** to raise the caller. Scroll to **Parasaurolophus** and left-click. Listen for one animal to answer. Look for broad, round-toed prints. Hold **E** to identify a print. Press **E** near a kill to examine the wound path.
@@ -73,7 +75,7 @@ Cross the river at Observation Post 3. Head northeast to the Nursery or southeas
 
 Listen for the change from canopy birds and cicadas to frogs and bubbling water as you enter the wetlands. The waterfall fades behind the rock shelf at the Hollow. Drips echo inside the cave. The research station, pump house and observation post soften outdoor sounds. Listen for loose roofing and intermittent electrical noise. Stand still for two minutes. The background should stay steady during animal calls and twig snaps.
 
-Skimmers, frogs, fish, small runners and gliders roam freely. Gliders cruise 16–22 m above terrain or water and climb another 6 m when startled. Listen for a two-part ribbit and an occasional deeper croak near frogs. Runners stop to graze and drink at shallow banks. Wildlife flees within 3 m of a hunter, 48 m of a gunshot or 6 m of a passing projectile. All distances except projectile proximity use horizontal separation. Use the same build on all computers because wildlife updates include behavior and pace. Passive animals collapse when hit. Bullets leave bloody holes that move with the body. Near the ground, a shot also leaves blood on dry terrain. Their bodies remain for up to 90 seconds, with a limit of 16 per hunt at one time. Only Utahraptors count toward your score.
+Skimmers, frogs, fish, small runners and gliders roam freely. Gliders cruise 16–22 m above terrain or water and climb another 6 m when startled. Listen for a two-part ribbit and an occasional deeper croak near frogs. Runners stop to graze and drink at shallow banks. Wildlife flees within 3 m of a hunter, 48 m of a gunshot or 6 m of a passing projectile. All distances except projectile proximity use horizontal separation. Use the same build on all computers because wildlife updates include behavior and pace. Passive animals collapse when hit. Bullets leave bloody holes that move with the body. Near the ground, a shot also leaves blood on dry terrain. Their bodies remain for up to 90 seconds, with a limit of 16 per hunt at one time. Only selected huntable animals count toward your score.
 
 **Instant map teleport** is off by default. In solo play or as host, press **N**, then **6**. Press **M** and click the map. This skips confirmation, the delay and the 65 m safety buffer. Press **N**, then **6** again to restore normal travel.
 

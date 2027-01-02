@@ -109,6 +109,24 @@ func run():
 			if not game.players.has(guest):return fail("Guest vanished")
 		else:
 			mark(ready)
+		if mode=="mixed" and round_id==0:
+			phase="synchronizing the fallen herd animal"
+			if hosting:game.die(game.pack[-1],1,"Blood loss")
+			while game.remains.is_empty():await process_frame
+			var body=game.remains[0]
+			if hosting:
+				while body.rag.is_physics_processing():await process_frame
+				mark("rest",var_to_str(body.model.head.transform))
+				await wait_for("rest-ok")
+			else:
+				# Force local divergence. Only the host rest event can repair it.
+				body.rag.freeze_pose()
+				body.model.head.position=Vector3.ONE*80.
+				await wait_for("rest")
+				var target=str_to_var(FileAccess.get_file_as_string(room+"rest"))
+				while body.model.head.position.length()>70.:await process_frame
+				if body.model.head.position.distance_to(target.origin)>.002:return fail("pose mismatch")
+				mark("rest-ok")
 		if round_id==2:break
 
 		phase="ending hunt "+str(round_id)

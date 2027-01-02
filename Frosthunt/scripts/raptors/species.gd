@@ -106,38 +106,9 @@ func restore(r,pose):
 	for n in r.get_children():
 		if pose.has(str(n.name)):n.transform=pose[str(n.name)]
 	r.get_node("Cinder").sync()
-func fall(game,body,vel):
-	var r=body.model
-	var wounds=body.wounds
-	var cause=body.cause
-	var valley=game.valley
-	var rag=Fall.new()
-	game.add_child(rag)
-	if vel!=null:
-		rag.setup(r,valley,vel)
-		# Only the residual impulse survives into the fall. Delayed bleeding
-		# must never replay an old shot.
-		var momentum=Vector3.ZERO
-		for w in wounds:
-			if cause=="Blood loss" or w.age>=.16 or not w.has("contact"):continue
-			var c=w.contact
-			var impact=c[2]*(1.-w.age/.16)
-			momentum+=impact
-			rag.strike(c[0],c[1],impact)
-		if cause!="Blood loss":rag.shove(momentum)
-	else:rag.set_physics_process(false)
-	body.rag=rag
-func dispose_body(body):
-	body.rag.queue_free()
+func new_ragdoll():return Fall.new()
 func update_body(body,_dt):
 	if body.rag.is_physics_processing():body.model.get_node("Cinder").sync()
-func move_body(game,body,impacts):
-	if body.rag.bodies.is_empty():body.rag.setup(body.model,game.valley,Vector3.ZERO)
-	var momentum=Vector3.ZERO
-	for contact in impacts:
-		momentum+=contact[2]
-		body.rag.strike(contact[0],contact[1],contact[2])
-	body.rag.shove(momentum)
 
 func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var valley=game.valley

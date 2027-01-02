@@ -804,6 +804,26 @@ func fallen(index,at,pose,vel,serial,wounds,cause,ttl,vapor=0,marks=null):
 	var body={serial=serial,marks=marks,model=r,kind=kind,wounds=wounds,cause=cause,ttl=ttl,index=index}
 	kind.fall(self,body,vel)
 	remains.append(body)
+
+# All peers simulate immediately. The host corrects any residual divergence
+# after sleep, including for hunters who joined during a fall.
+func resting_animal(serial):
+	if closing or not multiplayer.is_server():return
+	for body in remains:
+		if body.serial!=serial:continue
+		body.kind.marks(body.model,body.marks)
+		if players.size()>1:guest_event(animal_rest,serial,body.kind.capture(body.model))
+		break
+
+@rpc("authority","call_remote","reliable")
+func animal_rest(serial,pose):
+	for body in remains:
+		if body.serial!=serial:continue
+		body.rag.freeze_pose()
+		body.kind.restore(body.model,pose)
+		body.kind.marks(body.model,body.marks)
+		break
+
 func bleed(d,dt):
 	if d.wounds.is_empty():return
 	var killer=blood_loss(d,dt)

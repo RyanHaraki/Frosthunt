@@ -1,6 +1,6 @@
 # Add a huntable animal
 
-Start with [the species contract](../Frosthunt/scripts/animals/species.gd). Use [Parasaurolophus](../Frosthunt/scripts/paras/species.gd) for a skinned herd animal. Use [Utahraptor](../Frosthunt/scripts/raptors/species.gd) for a predator with a physical fall.
+Start with [the species contract](../Frosthunt/scripts/animals/species.gd). Use [Parasaurolophus](../Frosthunt/scripts/paras/species.gd) for a skinned herd animal. Use [Utahraptor](../Frosthunt/scripts/raptors/species.gd) for a predator with rigid limb meshes.
 
 ## Register the species
 
@@ -42,8 +42,12 @@ Use `art/caller_controls.py` for the caller display. The reference sound generat
 - Set `anatomy` and `organs`. Extend [wounds.gd](../Frosthunt/scripts/animals/wounds.gd) for the shared penetration, heat and blood loss rules. Return sorted entry and exit spans and model-space joint transforms from `trace`.
 - Apply impact marks in `marks`. Set `trace_radius` to include the entire silhouette.
 - Save serializable pose data in `capture`. Rebuild the pose in `restore`. Use the same joint transforms for inspection, or store animation inputs in the shot pose under `animation`.
-- Start the death animation in `fall`. A null velocity means a guest joined after death. Restore a resting body in that case.
-- Use `update_body`, `move_body` and `dispose_body` for ongoing animation, impacts and cleanup.
+- Return a physics rig from `new_ragdoll`. Extend [ragdoll.gd](../Frosthunt/scripts/animals/ragdoll.gd). Implement `setup`, `strike` and `shove`.
+- Start the rig from the current pose and velocity. Map impacts to the same joint names and local coordinates as the hit volumes.
+- Keep leg contact with the torso enabled. Trim colliders at embedded pivots. Use `leg_hinge` for joints that flex in one plane.
+- Apply the final transforms before calling `freeze_pose()` and emitting `settled`. The host sends this pose to guests.
+- Include the settled joints in `capture` and `restore`. The shared code restores late joins and restarts physics on another hit.
+- Use `update_body` for skin or wound updates. The shared code handles impacts and cleanup.
 - Set `exam_distance` and `exam_pivot` for the inspection camera.
 
 The default network pose carries the activity number. Override `encode_pose` and `decode_pose` together for a more complex pose. Each animal has one float for this value. The host sends pages of up to 24 animals.
@@ -57,6 +61,8 @@ python3 tests/run.py
 python3 tests/restart.py --lan --quarry mixed
 python3 tests/restart.py --lan --quarry herd
 ```
+
+Add a case in `tests/limb_clearance.gd` for every catalog entry. Check each leg against the torso in model space. Include knee, ankle and foot positions. The test samples 32 poses at each speed and follows the ragdoll through settlement. Check the actual skin from both sides in the game. Joint samples cannot detect every mesh intersection.
 
 Add a solo and mixed case in `tests/species.gd`. Check the model, caller, tracks, wound path, score and body cleanup. Check late joins and both replay orders. Verify that an excluded species has no live slots or caller entry.
 

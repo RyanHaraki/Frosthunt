@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as tmp:
     args = [godot, "--headless", "--path", str(project)]
     subprocess.run(args + ["--import"], check=True, timeout=180)
     for mode in ("herd_only", "mixed"):
-        subprocess.run(args + ["--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
+        subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
     script = project / "hunt.gd"
     source = script.read_text()
     for test in ("herd.gd", "peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "caller.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd", "hunters.gd", "friendly_fire.gd"):
@@ -35,3 +35,5 @@ with tempfile.TemporaryDirectory() as tmp:
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/raptor_fall.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/para_fall.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/limb_clearance.gd")], check=True, timeout=45)

@@ -71,7 +71,12 @@ func run():
 	if not game.remains.is_empty():
 		var body=game.remains[0]
 		game.pos=d.p
-		for i in 85:game.update_bodies(1./60.)
+		check(body.rag.bodies.size()==23,"missing ragdoll")
+		var start=d.kind.center(body.model)
+		for i in 310:
+			await physics_frame
+			game.update_bodies(1./60.)
+		check(body.rag.bodies.is_empty() and d.kind.center(body.model).y<start.y-.45,"ragdoll settlement")
 		check(game.nearest==body and not body.has("collapse"),"corpse or fall")
 		if photos:await capture("fallen")
 		game.exam.open(body)
@@ -81,6 +86,13 @@ func run():
 		game.exam.rebuild()
 		if photos:await capture("wound")
 		game.close_exam()
+		var pose=d.kind.capture(body.model)
+		var copy=d.kind.model(game,0,false)
+		d.kind.restore(copy,pose)
+		check(copy.head.transform.is_equal_approx(body.model.head.transform),"rest pose")
+		copy.queue_free()
+		d.kind.move_body(game,body,[["Skull",body.model.HEAD,Vector3.RIGHT*20.]])
+		check(body.rag.bodies.size()==23,"wake")
 		body.ttl=0.
 		game.pos=view
 		game.update_bodies(.1)

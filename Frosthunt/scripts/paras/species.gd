@@ -55,25 +55,29 @@ func upload(r,hits):
 		if joint>=0:mapped.append([r.get_bone_name(joint),hit[1],hit[2],hit[3]])
 	Impact.upload(r.coat,mapped,r)
 
-# Store the animation inputs instead of sending a matrix per bone for every corpse.
+func new_ragdoll():
+	return preload("res://scripts/paras/fall.gd").new()
+
 func capture(r):
-	return r.get_meta("pose",{})
+	if not r.has_meta("ragdoll"):return r.get_meta("pose",{})
+	var bones=[]
+	for i in r.get_bone_count():bones.append(r.get_bone_pose(i))
+	return {bones=bones}
+
 func restore(r,pose):
-	r.set_meta("pose",pose)
-	r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("down",0.),pose.get("phase",0.),pose.get("yaw",0.))
+	if pose.has("bones"):
+		for i in pose.bones.size():r.set_bone_pose(i,pose.bones[i])
+		r.set_meta("ragdoll",true)
+		r.hide_mesh.extra_cull_margin=16.
+		r.body_frame=pose.bones[0]
+		r.head.transform=pose.bones[3].translated_local(Model.HEAD)
+	else:
+		r.set_meta("pose",pose)
+		r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("phase",0.),pose.get("yaw",0.))
 	if r.has_meta("hits"):upload(r,r.get_meta("hits"))
-func fall(_game,body,vel):
-	if vel==null:
-		restore(body.model,{down=1.})
-	else:body.collapse=capture(body.model).duplicate()
-func update_body(body,dt):
-	if not body.has("collapse"):return
-	var pose=body.collapse
-	pose.down=minf(1.,pose.get("down",0.)+dt/1.27)
-	pose.speed=move_toward(pose.get("speed",0.),0.,dt*16.)
-	pose.call=0.
-	restore(body.model,pose)
-	if pose.down>=1.:body.erase("collapse")
+
+func update_body(body,_dt):
+	if body.rag.is_physics_processing() and body.marks:upload(body.model,body.marks)
 
 func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	r.position=base

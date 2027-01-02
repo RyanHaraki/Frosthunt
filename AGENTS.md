@@ -23,6 +23,13 @@ Include a clickable **▶ Play latest build** link to the absolute path of `buil
 - Identify specific gaps in appearance, behavior and performance. Fix them directly or assign revisions. Repeat the relevant checks on the integrated result before presenting it.
 - Treat passing tests and subagent reports as supporting evidence. If a check is blocked, state what remains unverified.
 
+## Creature movement and death
+
+- Give every new huntable species a physics ragdoll. Use the shared animal death code.
+- Keep legs clear of the torso and each other. Use the same joint positions for the mesh, gait, hit volumes and physics.
+- Add limb checks for each species in `tests/limb_clearance.gd`. Test walking, running, falling and the resting pose.
+- Inspect both sides in the game. Check the longest stride, folded knees and falls on slopes. Fix visible clipping before delivery.
+
 ## Art direction
 
 - Use early-2000s hunting games and shooters as the visual reference. Keep shapes simple, proportions credible and materials consistent.

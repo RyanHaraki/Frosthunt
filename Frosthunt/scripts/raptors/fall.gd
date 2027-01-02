@@ -1,21 +1,9 @@
-extends Node3D
+extends "res://scripts/animals/ragdoll.gd"
 # Bones are rigid bodies with centres of mass between the joints.
 # Scale the original bone proportions to a single gameplay mass.
 const MASS_KG=350.
 const ORIGINAL_TOTAL=111.6
-var bodies={}
-var offsets={}
-var model
-var age=0.
-var ground_body
-var velocity
 var roll
-func collider(parent,shape,at,axis=Vector3.UP):
-	var c=CollisionShape3D.new()
-	c.shape=shape
-	c.position=at
-	c.quaternion=Quaternion(Vector3.UP,axis.normalized())
-	parent.add_child(c)
 # A single shoulder-to-wrist capsule leaves the bent elbow and claws exposed.
 # Split across the bend and keep complete triangles on either side so the
 # shapes overlap at the joint. All coats use the same rigid limb geometry.
@@ -84,22 +72,7 @@ func setup(r,valley,motion):
 	age=0.
 	set_physics_process(true)
 	model=r
-	ground_body=StaticBody3D.new()
-	add_child(ground_body)
-	ground_body.collision_layer=2
-	var faces=PackedVector3Array()
-	var base=r.get_node("Core").global_position
-	for x in range(-11,11):
-		for z in range(-11,11):
-			var a=valley.ground(base.x+x,base.z+z)
-			var b=valley.ground(base.x+x+1,base.z+z)
-			var c=valley.ground(base.x+x,base.z+z+1)
-			var d=valley.ground(base.x+x+1,base.z+z+1)
-			faces.append_array(PackedVector3Array([a,b,c,b,d,c]))
-	var surface=ConcavePolygonShape3D.new()
-	surface.backface_collision=true
-	surface.set_faces(faces)
-	collider(ground_body,surface,Vector3.ZERO)
+	terrain(valley,r.get_node("Core").global_position)
 	velocity=motion.limit_length(8.)
 	roll=Vector3.ZERO
 	bone("Core","",Vector3(0,0,.35),Vector3(0,0,-.89),0.,44.,0.)
@@ -135,6 +108,5 @@ func _physics_process(dt):
 		var body=bodies[label]
 		model.get_node(label).global_transform=body.global_transform*offsets[label]
 	if age>4.5:
-		for child in get_children():child.queue_free()
-		bodies.clear()
-		set_physics_process(false)
+		freeze_pose()
+		settled.emit()

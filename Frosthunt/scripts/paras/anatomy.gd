@@ -1,4 +1,5 @@
 extends "res://scripts/animals/wounds.gd"
+const Limbs=preload("res://scripts/paras/limbs.gd")
 # Skeleton transforms map bind-space points directly into model space.
 const BONES=["Core","Neck","Throat","Skull","Jaw","Tail","Tail tip",
 	"ThighL","ShinL","HockL","FootL","ThighR","ShinR","HockR","FootR",
@@ -16,27 +17,27 @@ func volume(i,point,radius):
 	volumes.append([null,BONES[i],point,radius])
 func _init():
 	organs=VITALS
-	volume(0,Vector3(0,1.86,.03),Vector3(.71,.89,1.72))
+	volume(0,Vector3(0,1.86,.03),Vector3(.73,1.02,1.72))
 	volume(0,Vector3(0,1.83,-.88),Vector3(.58,.74,.88))
 	volume(1,Vector3(0,2.07,-1.71),Vector3(.41,.49,.61))
 	volume(2,Vector3(0,2.43,-2.36),Vector3(.31,.35,.58))
 	volume(3,Vector3(0,2.75,-2.94),Vector3(.25,.275,.39))
-	volume(3,Vector3(0,2.58,-3.45),Vector3(.15,.13,.36))
+	volume(3,Vector3(0,2.58,-3.45),Vector3(.207,.14,.405))
 	volume(4,Vector3(0,2.46,-3.3),Vector3(.145,.078,.45))
-	for i in 5:volume(3,Vector3(0,3.04+i*.083,-2.84+i*.226),Vector3(.14-i*.014,.13,.21))
+	for i in 5:volume(3,Vector3(0,3.04+i*.083,-2.84+i*.274),Vector3(.14-i*.014,.13,.21))
 	for i in 9:
 		var z=1.41+.412*i
-		volume(5 if i<5 else 6,Vector3(0,clampf(2.03-(z-1.6)*.24,1.36,2.03),z),Vector3(.393-.042*i,.51-.054*i,.53))
+		volume(5 if i<5 else 6,Vector3(0,clampf(2.03-(z-1.6)*.17,1.59,2.03),z),Vector3(.393-.042*i,.57-.06*i,.53))
 	for side in [-1.,1.]:
 		var b=7 if side<0 else 11
-		volume(b,Vector3(side*.46,1.65,.52),Vector3(.3,.77,.49))
-		volume(b+1,Vector3(side*.46,.91,.59),Vector3(.18,.41,.44))
-		volume(b+2,Vector3(side*.46,.395,.83),Vector3(.13,.31,.17))
-		volume(b+3,Vector3(side*.46,.13,.61),Vector3(.18,.14,.32))
-		volume(b+8,Vector3(side*.425,1.39,-1.),Vector3(.17,.63,.23))
-		volume(b+9,Vector3(side*.425,.59,-1.),Vector3(.116,.42,.19))
-		volume(b+10,Vector3(side*.425,.23,-1.17),Vector3(.11,.16,.13))
-		volume(b+11,Vector3(side*.425,.094,-1.24),Vector3(.12,.098,.2))
+		volume(b,Vector3(side*Limbs.REAR,1.65,.52),Vector3(.37,.79,.49))
+		volume(b+1,Vector3(side*Limbs.REAR,.91,.59),Vector3(.18,.41,.44))
+		volume(b+2,Vector3(side*Limbs.REAR,.395,.83),Vector3(.13,.31,.17))
+		volume(b+3,Vector3(side*Limbs.REAR,.13,.61),Vector3(.18,.14,.32))
+		volume(b+8,Vector3(side*Limbs.FRONT,1.39,-1.),Vector3(.17,.63,.23))
+		volume(b+9,Vector3(side*Limbs.FRONT,.59,-1.),Vector3(.116,.42,.19))
+		volume(b+10,Vector3(side*Limbs.FRONT,.23,-1.17),Vector3(.11,.16,.13))
+		volume(b+11,Vector3(side*Limbs.FRONT,.094,-1.24),Vector3(.12,.098,.2))
 
 func trace(model,origin,dir,limit):
 	var inv=model.global_transform.affine_inverse()
