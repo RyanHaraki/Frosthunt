@@ -87,6 +87,14 @@ func run():
 			# Confirm that the second snapshot page updates on mixed hunts.
 			if not hosting:
 				while game.pack[-1].activity==0 and game.pack[-1].speed==0.:await process_frame
+				game.debug_panel.flags[4]=true
+				game.request_routes.rpc_id(1,true)
+				while game.debug_panel.route(game.pack[-1])==null:await process_frame
+				for animal in game.pack:
+					var route=game.debug_panel.route(animal)
+					if not route[3].is_empty() and route[3][0]!=route[1]:return fail("Guest route missed active waypoint")
+				game.request_routes.rpc_id(1,false)
+				game.debug_panel.flags[4]=false
 				game.device.selected=game.roster.size()-1
 				game.sound_caller(game.players[game.multiplayer.get_unique_id()])
 			else:

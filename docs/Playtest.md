@@ -181,10 +181,10 @@ Press N during a hunt. Click a switch or press its number. Press N again to resu
 | 2 | Cyan rings show crouch-walking, walking and sprinting. The active ring follows your movement. A dashed purple ring shows gunshot range with your current weapon. |
 | 3 | Press M to see current positions and headings for all living hunt animals. Switch this off to restore your survey and sightings. |
 | 4 | Pink silhouettes show hunt animals through trees, hills and fog. Each label gives an ID and distance. |
-| 5 | Raptor intent. The dashed gold line ends at the last clue. The solid green line ends at the next movement target. |
+| 5 | Raptor intent. The dashed gold line ends at the last clue. The solid green line shows the planned route. The green square marks the next waypoint. |
 | 6 | Instant map teleport. Press M and click your destination. Solo and host only. |
 
-Raptor intent shows nearby animals in first person. The radar shows the closest animal. SEEN marks a fresh observation. CLUE marks the last sound or remembered location. The gold ring can refer to another hunter in multiplayer. NO CLUE means the animal has no location to investigate. MOVE shows the distance to the green square. HOLD means the raptor has paused. The AI steers toward one waypoint at a time. The line updates when it turns or changes its plan.
+Raptor intent shows nearby animals in first person. The radar shows the closest animal. SEEN marks a fresh observation. CLUE marks the last sound or remembered location. The gold ring can refer to another hunter in multiplayer. NO CLUE means the animal has no location to investigate. MOVE shows the distance to the green square. HOLD means the raptor has paused. Both species check up to 32 m ahead for trees and rocks. A blocked route can curve around an obstacle and back toward the goal. The green line shows only the part the animal has planned. It updates as the animal moves or changes its goal.
 
 The overhead view follows the closest animal. Red shows the raptor and its heading. White shows your position and heading. At the edge, the white arrow points toward your off-screen position.
 

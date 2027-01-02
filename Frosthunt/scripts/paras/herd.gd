@@ -261,16 +261,17 @@ func plan(game,d,running):
 		if diff.length_squared()<64.:repel+=d.hunt.flat(diff)*(1.-smoothstep(2.,8.,diff.length()))
 	var dir=(toward+repel*1.65).normalized()
 	var reach=minf(d.p.distance_to(d.goal),9. if running else 5.5)
-	return Navigation.new().steer(game.valley,d,dir,reach,1.1,true)
+	return Navigation.new().course(game.valley,d,d.goal,dir,reach,1.15,true)
 
 func advance(game,d,dt,speed):
 	var h=d.herd
 	h.plan-=dt
 	if h.plan<=0.:
 		h.dir=plan(game,d,h.flight>0.)
+		h.waypoint=d.waypoint
 		h.plan=.12 if h.flight>0. else .32
 	d.steering=h.dir
-	d.waypoint=d.goal
+	d.waypoint=h.waypoint
 	d.a=rotate_toward(d.a,atan2(-h.dir.x,-h.dir.z),dt*(2.35 if h.flight>0. else 1.15))
 	var forward=Vector3.FORWARD.rotated(UP,d.a)
 	var target=speed*d.mobility*smoothstep(.03,.75,h.dir.dot(forward))
@@ -284,6 +285,7 @@ func advance(game,d,dt,speed):
 		if h.blocked>.12:
 			h.plan=0.
 			d.erase("pass_side")
+			d.erase("path_plan")
 			d.speed=0.
 			h.blocked=0.
 		return

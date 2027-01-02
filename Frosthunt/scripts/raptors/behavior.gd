@@ -575,18 +575,22 @@ func move_raptor(d,dt):
 		speed=0.
 		turn=7.
 	if speed>0. and d.lunge<=0. and dist>.35:
-		if d.avoid<=0. or not d.has("route_heading") or dir.dot(d.route_heading)<.94:
+		if d.avoid<=0. or not d.has("route_heading") or dir.dot(d.route_heading)<.94 or d.route_goal.distance_to(destination)>1.5:
 			d.route_heading=dir
 			var reach=minf(dist,clampf(4.+speed*.4,4.,12.))
-			var course=Navigation.new().steer(game.valley,d,dir,reach,.76)
-			d.bypass=course if d.has("pass_side") else Vector3.ZERO
+			d.route_goal=destination
+			var course=Navigation.new().course(game.valley,d,destination,dir,reach,.85)
+			d.route_point=d.waypoint
+			d.bypass=course if course.dot(dir)<.99999 else Vector3.ZERO
 			d.avoid=.09 if speed>5. else .28
+		d.waypoint=d.route_point
 		if d.bypass!=Vector3.ZERO:
 			dir=d.bypass
 			turn=maxf(turn,4.9)
 			speed*=smoothstep(.05,.85,forward.dot(dir))
 	if speed>0.:
-		d.waypoint=destination if d.lunge<=0. else d.p+dir*speed*d.lunge
+		if d.lunge>0.:d.waypoint=d.p+dir*speed*d.lunge
+		elif dist<=.35:d.waypoint=destination
 		d.steering=dir
 	if forward.dot(dir)<-.1 and d.charge<=0:speed*=.2
 	d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*turn)

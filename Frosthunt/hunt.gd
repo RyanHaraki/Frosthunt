@@ -2971,19 +2971,23 @@ func request_routes(enabled:bool):
 	if enabled:route_clients[peer]=true
 	else:route_clients.erase(peer)
 @rpc("authority","call_remote","unreliable_ordered",2)
-func receive_routes(points:PackedVector3Array):
+func receive_routes(points:PackedVector3Array,paths:Dictionary):
 	if debug_panel.flags[4] and points.size()==pack.size()*3:
+		debug_panel.remote_paths=paths
 		debug_panel.remote=points
 		debug_panel.received_at=elapsed
 func send_routes():
+	var paths={}
 	var points=PackedVector3Array()
 	for d in pack:
 		points.append(d.goal)
 		points.append(d.waypoint)
+		var path=debug_panel.planned_path(d)
+		if not path.is_empty():paths[d.id]=path
 		points.append(Vector3(d.steering.x,debug_panel.clue_type(d),d.steering.z))
 	for peer in route_clients.keys():
 		if not players.has(peer):route_clients.erase(peer)
-		else:receive_routes.rpc_id(peer,points)
+		else:receive_routes.rpc_id(peer,points,paths)
 @rpc("authority","call_local","reliable")
 func perimeter_warning(active:bool):
 	if closing or replay_offered:return

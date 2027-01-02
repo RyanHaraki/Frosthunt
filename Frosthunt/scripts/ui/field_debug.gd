@@ -287,6 +287,7 @@ func refresh(u,movement,crouched):
 			var plan=route(focus)
 			if plan!=null:
 				var radius=focus.p.distance_to(plan[1])
+				for point in plan[3]:radius=maxf(radius,focus.p.distance_to(point))
 				if plan[2].y>0:radius=maxf(radius,focus.p.distance_to(plan[0]))
 				span=clampf(radius*2.52,38.,405.)
 	if overhead:
@@ -393,16 +394,22 @@ func _draw():
  
 var routes=[]
 var remote=PackedVector3Array()
+var remote_paths={}
 var received_at=-10.
 func clue_type(d):
 	if d.hunt.mode=="escape":return 0
 	if d.hunt.quarry:return 2 if d.fresh>0. else 1
 	return 1 if d.mem>0 or d.look>0 or d.hunt.mode=="search" else 0
+func planned_path(d):
+	var plan=d.get("path_plan")
+	if plan!=null and d.waypoint==plan.points[0]:return plan.points
+	return PackedVector3Array()
+
 func route(d):
-	if multiplayer.is_server():return [d.goal,d.waypoint,Vector3(d.steering.x,clue_type(d),d.steering.z)]
+	if multiplayer.is_server():return [d.goal,d.waypoint,Vector3(d.steering.x,clue_type(d),d.steering.z),planned_path(d)]
 	var j=d.id*3
 	if j+2>=remote.size() or game.elapsed-received_at>.45:return null
-	return [remote[j],remote[j+1],remote[j+2]]
+	return [remote[j],remote[j+1],remote[j+2],remote_paths.get(d.id,PackedVector3Array())]
 func project(p,mini):
 	if mini:
 		var diff=p-focus.p
@@ -451,14 +458,14 @@ func draw_route(d,mini):
 	var goal=plan[0]
 	var dest=plan[1]
 	var kind=plan[2].y
-	var heading=Vector3(plan[2].x,0,plan[2].z)
-	var length=d.p.distance_to(dest)
-	if length>.4:
-		var bend=d.p+heading*minf(3.,length*.35)
-		if heading.length_squared()>.01 and heading.dot(d.p.direction_to(dest))<.995:
-			segment(d.p,bend,MINT,false,mini)
-			segment(bend,dest,MINT,false,mini)
-		else:segment(d.p,dest,MINT,false,mini)
+	# Draw the host's validated legs. The square is the active waypoint.
+	if d.p.distance_to(dest)>.4 or not plan[3].is_empty():
+		segment(d.p,dest,MINT,false,mini)
+		var previous=dest
+		for i in range(1,plan[3].size()):
+			var point=plan[3][i]
+			segment(previous,point,MINT,false,mini)
+			previous=point
 		var end=project(dest,mini)
 		if end.is_finite():
 			var size=Vector2.ONE*(8. if mini else 11.)
