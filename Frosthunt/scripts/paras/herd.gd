@@ -1,5 +1,4 @@
 extends RefCounted
-const Navigation=preload("res://scripts/animals/navigation.gd")
 
 # Only the host runs perception and movement. Slots are contiguous per species.
 const Limbs=preload("res://scripts/paras/limbs.gd")
@@ -101,7 +100,7 @@ func setup(d,first_id,land,dens):
 	d.eye_offset=Vector3(0.,2.75,-2.85)
 	d.phase=randf()*TAU
 	d.herd={group=group,offset=(group-first_id)*7.,route=route(land,center),watch=0.,focus=d.p,flight=0.,delay=0.,
-		voice=0.,next_call=randf_range(4.,15.),confidence=0.,plan=0.,dir=Vector3.ZERO,
+		voice=0.,next_call=randf_range(4.,15.),confidence=0.,
 		trip=Vector3.ZERO,blocked=0.,call_lock=0.}
 
 # Natural contact calls are independent of danger and player caller cues.
@@ -188,7 +187,7 @@ func alarm(game,d,origin):
 		state.next_call=maxf(state.next_call,randf_range(16.,26.))
 		state.flight=FLIGHT_TIME
 		state.trip=d.p+away*123.+(member.home-d.home)
-		state.plan=0.
+		member.avoid=0.
 		state.watch=0.
 		state.confidence=0.
 		state.voice=0.
@@ -252,44 +251,30 @@ func sense(game,d):
 	if h.confidence>=1.:alarm(game,d,threat)
 	elif strongest>0. and h.confidence>=.15:notice(game,d,threat)
 
-func plan(game,d,running):
-	var toward=d.hunt.flat(d.goal-d.p)
-	var repel=Vector3.ZERO
-	for other in game.pack:
-		if other.id==d.id or other.hp<=0. or not other.has("herd"):continue
-		var diff=d.p-other.p
-		if diff.length_squared()<64.:repel+=d.hunt.flat(diff)*(1.-smoothstep(2.,8.,diff.length()))
-	var dir=(toward+repel*1.65).normalized()
-	var reach=minf(d.p.distance_to(d.goal),9. if running else 5.5)
-	return Navigation.new().course(game.valley,d,d.goal,dir,reach,1.15,true)
-
 func advance(game,d,dt,speed):
 	var h=d.herd
-	h.plan-=dt
-	if h.plan<=0.:
-		h.dir=plan(game,d,h.flight>0.)
-		h.waypoint=d.waypoint
-		h.plan=.12 if h.flight>0. else .32
-	d.steering=h.dir
-	d.waypoint=h.waypoint
-	d.a=rotate_toward(d.a,atan2(-h.dir.x,-h.dir.z),dt*(2.35 if h.flight>0. else 1.15))
+	var running=h.flight>0.
+	var heading=d.navigation.guide(game,d,d.goal,dt,9. if running else 5.5,.12 if running else .32)
+	d.a=rotate_toward(d.a,atan2(-heading.x,-heading.z),dt*(2.35 if running else 1.15))
 	var forward=Vector3.FORWARD.rotated(UP,d.a)
-	var target=speed*d.mobility*smoothstep(.03,.75,h.dir.dot(forward))
+	var target=speed*d.mobility*smoothstep(.03,.75,heading.dot(forward))
 	d.speed=move_toward(d.speed,target,dt*7.5)
 	if d.speed<.01:return
 	var before=d.p
 	var next=game.valley.walk(before+forward*dt*d.speed,false,.83)
 	var moved=Vector2(next.x-before.x,next.z-before.z).length()
-	if next.y<19.55 or game.valley.gradient(next).length_squared()>.52 or moved>dt*d.speed+.03 or moved<.35*dt*d.speed:
+	if not d.navigation.space_free(game.pack,d,next) or next.y<19.55 or game.valley.gradient(next).length_squared()>.52 or moved>dt*d.speed+.03 or moved<.35*dt*d.speed:
+		d.navigation.blocked+=dt
 		h.blocked+=dt
 		if h.blocked>.12:
-			h.plan=0.
+			d.avoid=0.
 			d.erase("pass_side")
 			d.erase("path_plan")
 			d.speed=0.
 			h.blocked=0.
 		return
 	h.blocked=0.
+	d.navigation.blocked=0.
 	d.p=next
 	d.phase+=TAU*moved/Limbs.stride(d.speed)
 	if d.speed>6. and h.flight>0.:

@@ -3,11 +3,13 @@ extends RefCounted
 # Sweep the animal's width, not a line from its eyes. Gather once per
 # decision so all candidate headings use the same nearby obstacles.
 var rocks=[]
-var trees=[]
+var discs=[]
 var start:Vector3
 var radius:float
 
 func collect(land,p:Vector3,reach:float,pad:float):
+	discs.clear()
+	rocks.clear()
 	start=p
 	radius=pad
 	var margin=Vector3.ONE*(reach+pad+6.)
@@ -24,11 +26,11 @@ func collect(land,p:Vector3,reach:float,pad:float):
 			for t in land.trees(q):
 				var offset=Vector2(t.x-p.x,t.z-p.z)
 				if offset.length_squared()>(reach+pad+1.)**2:continue
-				trees.append(Vector3(offset.x,pad+.26*t.w,offset.y))
+				discs.append(Vector3(offset.x,pad+.26*t.w,offset.y))
 
 func clearance(dir:Vector3,reach:float,origin:Vector3)->float:
 	var free=reach
-	for tree in trees:
+	for tree in discs:
 		var offset=Vector3(tree.x+start.x-origin.x,0.,tree.z+start.z-origin.z)
 		var ahead=offset.dot(dir)
 		if ahead<=0.:continue
@@ -44,15 +46,15 @@ func clearance(dir:Vector3,reach:float,origin:Vector3)->float:
 const HORIZON=32.
 const LEGS=6
 
-func clear_leg(land,a:Vector3,b:Vector3,herd:bool)->bool:
+func clear_leg(land,a:Vector3,b:Vector3,dry:bool)->bool:
 	var delta=Vector3(b.x-a.x,0.,b.z-a.z)
 	var length=delta.length()
 	if length<.01:return true
 	if clearance(delta/length,length,a)<length-.001:return false
-	if herd and (b.y<19.7 or land.gradient(b).length_squared()>.42):return false
+	if dry and (b.y<19.7 or land.gradient(b).length_squared()>.42):return false
 	return not land.district or not land.district.blocked(a+Vector3.UP,b+Vector3.UP)
 
-func arc(land,d,end:Vector3,herd:bool)->PackedVector3Array:
+func arc(land,d,end:Vector3,dry:bool)->PackedVector3Array:
 	var delta=end-start
 	var partial_path=PackedVector3Array()
 	var lateral=delta.cross(Vector3.UP).normalized()*d.get("pass_side",d.side)
@@ -63,7 +65,7 @@ func arc(land,d,end:Vector3,herd:bool)->PackedVector3Array:
 			for i in range(1,LEGS+1):
 				var t=float(i)/LEGS
 				var p=land.floor_at(start+delta*t+lateral*(sign_*width*4.*t*(1.-t)))
-				if not clear_leg(land,prev,p,herd):break
+				if not clear_leg(land,prev,p,dry):break
 				points.append(p)
 				prev=p
 			if points.size()==LEGS:
@@ -75,7 +77,120 @@ func arc(land,d,end:Vector3,herd:bool)->PackedVector3Array:
 				partial_path=points
 	return partial_path
 
-func course(land,d,goal:Vector3,desired:Vector3,reach:float,pad:float,herd=false)->Vector3:
+# Each animal owns its own planner. Time accrues only during locomotion,
+# so resting, feeding and listening cannot trigger recovery.
+var last_goal=Vector3.INF
+var best_distance=INF
+var stalled=0.
+var recovery=0.
+var blocked=0.
+
+# Shared entry point for ground movement. Species supply their goal and
+# turn rate. A tactical heading can override the direct bearing in clear space.
+var direction=Vector3.ZERO
+var waypoint=Vector3.ZERO
+var bearing=Vector3.ZERO
+
+func guide(game,d,goal:Vector3,dt:float,reach=5.5,interval=.28,desired=Vector3.ZERO)->Vector3:
+	d.avoid-=dt
+	var tactical=desired!=Vector3.ZERO
+	var changed=goal.distance_squared_to(last_goal)>2.25
+	if monitor(d,goal,dt) or changed or (tactical and desired.dot(bearing)<.94):
+		d.avoid=0.
+	if d.avoid<=0.:
+		bearing=desired if tactical else d.hunt.flat(goal-d.p)
+		direction=course(game,d,goal,bearing,minf(reach,d.p.distance_to(goal)))
+		waypoint=d.waypoint
+		d.avoid=interval
+	d.waypoint=waypoint
+	d.steering=desired if tactical and direction.dot(bearing)>.99999 else direction
+	return d.steering
+
+func monitor(d,goal:Vector3,dt:float)->bool:
+	var distance=d.p.distance_to(goal)
+	if goal.distance_squared_to(last_goal)>2.25:
+		last_goal=goal
+		best_distance=INF
+		stalled=0.
+		blocked=0.
+		recovery=0.
+	recovery=maxf(0.,recovery-dt)
+	if distance<best_distance-.45:
+		best_distance=distance
+		stalled=0.
+	else:stalled+=dt
+	if stalled<3. and blocked<.35:return false
+	recovery=1.2
+	blocked=0.
+	stalled=0.
+	best_distance=distance
+	d.erase("pass_side")
+	d.erase("path_plan")
+	return true
+
+# Never move into another living animal. Allow animals already too close
+# (for example after a spawn) to move apart.
+func space_free(pack,d,next:Vector3)->bool:
+	for other in pack:
+		if other.id==d.id or other.hp<=0.:continue
+		var gap=other.p.distance_squared_to(next)
+		var minimum=d.kind.body_radius+other.kind.body_radius
+		if gap<minimum*minimum and gap<other.p.distance_squared_to(d.p):return false
+	return true
+
+# Stamp nearby footprints into a bounded A* grid. Shorten the path with
+# exact sweeps so a diagonal shortcut cannot cut a corner.
+const CELL=.8
+func cell(v:Vector3)->Vector2i:
+	return Vector2i(roundi(v.x/CELL),roundi(v.z/CELL))
+
+func search(land,end:Vector3,dry:bool)->PackedVector3Array:
+	var grid=AStarGrid2D.new()
+	var target=cell(end-start)
+	grid.region=Rect2i(Vector2i.ZERO,Vector2i.ONE).expand(target).grow(11)
+	grid.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.default_compute_heuristic=AStarGrid2D.HEURISTIC_OCTILE
+	grid.default_estimate_heuristic=AStarGrid2D.HEURISTIC_OCTILE
+	grid.update()
+	for t in discs:
+		var c=cell(t)
+		var r=ceili((t.y+.25)/CELL)
+		for x in range(c.x-r,c.x+r+1):
+			for z in range(c.y-r,c.y+r+1):
+				var id=Vector2i(x,z)
+				if grid.region.has_point(id) and Vector2(x*CELL-t.x,z*CELL-t.z).length_squared()<pow(t.y+.22,2):
+					grid.set_point_solid(id)
+	for rock in rocks:
+		var bounds=rock.bounds.grow(radius+.3)
+		var lo=cell(bounds.position-start).max(grid.region.position)
+		var hi=cell(bounds.end-start).min(grid.region.end-Vector2i.ONE)
+		for x in range(lo.x,hi.x+1):
+			for z in range(lo.y,hi.y+1):
+				var p=start+Vector3(x*CELL,0,z*CELL)
+				if rock.push(p,radius+.24)!=p:grid.set_point_solid(Vector2i(x,z))
+	grid.set_point_solid(Vector2i.ZERO,false)
+	var raw=grid.get_id_path(Vector2i.ZERO,target,true)
+	var result=PackedVector3Array()
+	var prev=start
+	var i=0
+	while i<raw.size()-1:
+		var next=i
+		for j in range(raw.size()-1,i,-1):
+			var id=raw[j]
+			var p=end if id==target else land.floor_at(start+Vector3(id.x*CELL,0,id.y*CELL))
+			if not clear_leg(land,prev,p,dry):continue
+			result.append(p)
+			prev=p
+			next=j
+			break
+		if next==i:break
+		i=next
+	return result
+
+func course(game,d,goal:Vector3,desired:Vector3,reach:float)->Vector3:
+	var land=game.valley
+	var pad=d.kind.body_radius+.32
+	var dry=d.kind.dry_ground
 	var delta=Vector3(goal.x-d.p.x,0.,goal.z-d.p.z)
 	var distance=delta.length()
 	if distance<.01:
@@ -85,6 +200,20 @@ func course(land,d,goal:Vector3,desired:Vector3,reach:float,pad:float,herd=false
 	var length=minf(distance,HORIZON)
 	# Include the widest lateral offset even on a short approach.
 	collect(land,d.p,sqrt(length*length+81.),pad)
+	# Give neighbours room before they converge on the same gap.
+	var repel=Vector3.ZERO
+	for other in game.pack:
+		if other.id==d.id or other.hp<=0.:continue
+		var offset=other.p-start
+		if absf(offset.y)>3. or offset.length_squared()>100.:continue
+		var gap=offset.length()
+		var width=d.kind.body_radius+other.kind.body_radius
+		if gap<width+5.:
+			repel-=d.hunt.flat(offset)*(1.-smoothstep(width,width+5.,gap))
+		if recovery<=0. and (offset.dot(direct)<0. or other.speed>.3 or gap>width+2.):continue
+		discs.append(Vector3(offset.x,d.kind.body_radius+other.kind.body_radius+.32,offset.z))
+	var spacing=repel.limit_length(.4)
+	desired=(desired+spacing).normalized()
 	var plan=d.get("path_plan")
 	if plan!=null:
 		if plan.goal.distance_to(goal)>1.5 or plan.origin.distance_to(start)>HORIZON+4.:
@@ -94,32 +223,37 @@ func course(land,d,goal:Vector3,desired:Vector3,reach:float,pad:float,herd=false
 			# across a rock to skip it.
 			var near=clampf(d.speed*.16+.45,.65,2.6)
 			while plan.points.size()>1 and start.distance_to(plan.points[0])<near:
-				if not clear_leg(land,start,plan.points[1],herd):break
+				if not clear_leg(land,start,plan.points[1],dry):break
 				plan.points.remove_at(0)
-			if start.distance_to(plan.points[0])<near or not clear_leg(land,start,plan.points[0],herd):
+			if start.distance_to(plan.points[0])<near or not clear_leg(land,start,plan.points[0],dry):
 				plan=null
 	var end=land.floor_at(start+direct*length)
 	var free=clearance(direct,length,start)
 	if plan==null and free<length-.01 and length>2.:
-		var points=arc(land,d,end,herd)
+		# In dense cover a single arc often leads into a second barrier.
+		var simple=recovery<=0. and discs.size()+rocks.size()<10
+		var points=arc(land,d,end,dry) if simple else PackedVector3Array()
+		if points.size()<LEGS:
+			var path=search(land,end,dry)
+			if not path.is_empty():points=path
 		if not points.is_empty():plan={goal=goal,origin=start,points=points}
 	d.path_plan=plan
 	if plan!=null:
 		var next=plan.points[0]
 		var heading=d.hunt.flat(next-start)
-		# Preserve herd spacing without letting it cancel the detour.
-		var spacing=(desired-direct).limit_length(.45) if herd else Vector3.ZERO
-		var adjusted=(heading+spacing).normalized()
-		var step=minf(reach,start.distance_to(next))
+		# Follow the checked route through narrow gaps.
 		d.waypoint=next
-		return adjusted if clearance(adjusted,step,start)>=step else heading
-	var heading=steer(land,d,desired,reach,herd)
+		var shifted=(heading+spacing).normalized()
+		var step=minf(reach,start.distance_to(next))
+		if clearance(shifted,step,start)>=step:return shifted
+		return heading
+	var heading=steer(land,d,desired,reach,dry)
 	d.waypoint=end
 	if free<length-.01 or heading.dot(direct)<.995:
 		d.waypoint=land.floor_at(start+heading*clearance(heading,reach,start))
 	return heading
 
-func steer(land,d,desired:Vector3,reach:float,herd:bool)->Vector3:
+func steer(land,d,desired:Vector3,reach:float,dry:bool)->Vector3:
 	desired=Vector3(desired.x,0.,desired.z).normalized()
 	if reach<.01 or desired==Vector3.ZERO:return desired
 	var best=-INF
@@ -132,7 +266,7 @@ func steer(land,d,desired:Vector3,reach:float,herd:bool)->Vector3:
 		var candidate=desired.rotated(Vector3.UP,angle*preferred)
 		var free=clearance(candidate,reach,start)
 		if free<minf(.35,reach):continue
-		if herd:
+		if dry:
 			var ground=land.floor_at(start+candidate*minf(free,4.5))
 			if ground.y<19.7 or land.gradient(ground).length_squared()>.42:continue
 			if land.district and land.district.blocked(start+Vector3.UP,ground+Vector3.UP):continue

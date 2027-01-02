@@ -1,5 +1,4 @@
 extends RefCounted
-const Navigation=preload("res://scripts/animals/navigation.gd")
 # Host-side Utahraptor pursuit, perception and attacks.
 const UP=Vector3.UP
 var game
@@ -416,7 +415,6 @@ func move_raptor(d,dt):
 	d.stun-=dt
 	d.charge-=dt
 	d.cry-=dt
-	d.avoid-=dt
 	d.reaction-=dt
 	if d.lunge>0:
 		d.lunge-=dt
@@ -575,17 +573,9 @@ func move_raptor(d,dt):
 		speed=0.
 		turn=7.
 	if speed>0. and d.lunge<=0. and dist>.35:
-		if d.avoid<=0. or not d.has("route_heading") or dir.dot(d.route_heading)<.94 or d.route_goal.distance_to(destination)>1.5:
-			d.route_heading=dir
-			var reach=minf(dist,clampf(4.+speed*.4,4.,12.))
-			d.route_goal=destination
-			var course=Navigation.new().course(game.valley,d,destination,dir,reach,.85)
-			d.route_point=d.waypoint
-			d.bypass=course if course.dot(dir)<.99999 else Vector3.ZERO
-			d.avoid=.09 if speed>5. else .28
-		d.waypoint=d.route_point
-		if d.bypass!=Vector3.ZERO:
-			dir=d.bypass
+		var course=d.navigation.guide(game,d,destination,dt,clampf(4.+speed*.4,4.,12.),.09 if speed>5. else .28,dir)
+		if course!=dir:
+			dir=course
 			turn=maxf(turn,4.9)
 			speed*=smoothstep(.05,.85,forward.dot(dir))
 	if speed>0.:
@@ -597,8 +587,11 @@ func move_raptor(d,dt):
 	d.speed=move_toward(d.speed,speed*d.mobility,dt*(49 if d.stun>0 else 39))
 	forward=Vector3.FORWARD.rotated(UP,d.a)
 	var next=raptor_move(d.p,d.p+forward*dt*d.speed)
+	if d.lunge<=0. and not d.navigation.space_free(game.pack,d,next):next=d.p
 	if d.speed>1 and next.distance_to(d.p)<dt*d.speed*.42:
+		d.navigation.blocked+=dt
 		d.avoid=0.
+	else:d.navigation.blocked=0.
 	d.phase+=dt*d.kind.gait.phase(minf(d.speed,next.distance_to(d.p)/dt))
 	d.p=next
 	if tactical<0 and d.mem>0 and d.cool<=0 and d.stun<=0 and d.get("warned",false) and game.elapsed>=d.warn_until:

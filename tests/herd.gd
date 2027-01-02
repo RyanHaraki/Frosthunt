@@ -84,9 +84,10 @@ func _process(_dt):
 	# Hunters must be within reach of a running animal and in front.
 	sentry.a=0.
 	sentry.p=sentry.home
-	sentry.herd.plan=1.
+	sentry.avoid=1.
+	sentry.navigation.last_goal=sentry.goal
 	sentry.herd.flight=4.
-	sentry.herd.dir=Vector3.FORWARD
+	sentry.navigation.direction=Vector3.FORWARD
 	sentry.speed=9.
 	u.p=sentry.p+Vector3.BACK
 	sim.advance(self,sentry,1./60.,11.2)

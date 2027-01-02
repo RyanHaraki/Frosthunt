@@ -232,7 +232,7 @@ Look for clearer prints in mud or snow when you lose a trail on rock. Running an
 
 ## Read a territory
 
-Watch a herd approach a rock beside a tree. Animals check the gap against their body width and turn before they reach it. They can split around the obstacles and resume their route on the far side. Raptors use the same checks and look farther ahead at higher speeds.
+Watch a herd approach a rock beside a tree. Animals check the gap against their body width and turn before they reach it. They can split around the obstacles and resume their route on the far side. In dense cover, watch for several turns. If another animal blocks a gap, the animal can wait or choose another route. Raptors use the same checks and look farther ahead at higher speeds.
 
 Look for old bones at feeding sites. Check nearby cover before you approach. In Frostpine Valley, hunting pairs can share one feeding site. Raptors return to sheltered resting places and hunting grounds. Some also visit nearby water. Check the banks for mud prints. A disturbance can interrupt the route.
 

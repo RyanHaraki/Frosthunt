@@ -30,6 +30,17 @@ The catalog supplies the menu, replay selection, caller order, expected survey s
 - Override `record_feet` for live foot contacts and `survey_feet` for pre-hunt clues. Set `survey_step` to the distance between hind steps for a centerline path. Zero keeps the sparse biped trail.
 - Share gait phase and stance measurements with the model. The Parasaurolophus reconstruction uses the broad digits and two-lobed heel of [Hadrosauropodus](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0115477). The exact track maker is uncertain.
 
+## Route ground movement
+
+Every call to `Entity.create` gives the animal a private [navigation controller](../Frosthunt/scripts/animals/navigation.gd). Use it for patrol, pursuit and escape. Keep species decisions about goals, speed, turning and attacks in the behavior code.
+
+1. Set `body_radius` in metres for spacing and clearance. Set `dry_ground` for species that avoid water and steep slopes.
+2. Call `d.navigation.guide(game,d,goal,dt)` once per movement tick. Use its returned heading to turn the animal. The controller sets `d.waypoint` and `d.steering` for the host and debug clients.
+3. Apply terrain collision to the proposed step. Check `d.navigation.space_free(game.pack,d,next)` before moving. Add `dt` to `d.navigation.blocked` when movement fails. Reset it to zero when movement succeeds.
+4. Skip navigation while the animal rests. A new goal resets the progress check. After 0.35 seconds of blocked movement or 3 seconds without enough progress, the controller discards the route and checks nearby animals again.
+
+The controller checks up to 32 m ahead. It tries curves around isolated obstacles and uses a local A* grid for dense cover or recovery. It checks shortcuts against the actual rock hulls and trunk clearances. The debug line shows the checked section of the route.
+
 ## Add behavior and sound
 
 Run decisions in `think` on the host. Advance bleeding, death timers and respawns. Update position, yaw, speed, gait phase and activity. Use the terrain and cover queries in the hunt. Handle nearby shots in `startled` and hits in `after_hit`.
@@ -65,6 +76,8 @@ python3 tests/run.py
 python3 tests/restart.py --lan --quarry mixed
 python3 tests/restart.py --lan --quarry herd
 ```
+
+Run `tests/dense.gd` through the suite to compare 80 herd crossings and four open controls. The test uses 20 fixed layouts, two directions and both walking and fleeing speeds.
 
 Add a case in `tests/limb_clearance.gd` for every catalog entry. Check each leg against the torso in model space. Include knee, ankle and foot positions. The test samples 32 poses at each speed and follows the ragdoll through settlement. Check the actual skin from both sides in the game. Joint samples cannot detect every mesh intersection.
 

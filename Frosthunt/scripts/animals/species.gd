@@ -16,6 +16,8 @@ var exam_pivot=Vector3(0,1.28,.42)
 var caller_plate:Texture2D
 var caller_sounds=[]
 var caller_range=230.
+var body_radius=.51
+var dry_ground=false
 var predator=false
 var feeding_bones=false
 var organs=[]

@@ -11,6 +11,8 @@ var herd=preload("res://scripts/paras/herd.gd").new()
 
 func _init():
 	anatomy=Anatomy.new()
+	body_radius=.85
+	dry_ground=true
 	vision_scale=.85
 	survey_step=Limbs.stride(1.64)*.5
 	print_scale=1.68

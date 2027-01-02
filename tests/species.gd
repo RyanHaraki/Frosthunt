@@ -28,6 +28,23 @@ func run():
 	var r=game.models[slot]
 	check(d.kind.key==&"parasaurolophus" and d.partner==-1,"wrong animal")
 	check(game.pack.all(func(a):return a.kind==game.slots[a.id]),"slot mismatch")
+	# Every new life gets a private planner, regardless of species.
+	var planners={}
+	for member in game.pack:
+		check(member.has("navigation") and not planners.has(member.navigation),"missing or shared planner")
+		planners[member.navigation]=true
+	for kind in game.roster:
+		var probe=game.beast(kind.first)
+		var nav=probe.navigation
+		var goal=probe.p+Vector3.FORWARD*20.
+		nav.monitor(probe,goal,.1)
+		probe.path_plan={goal=goal}
+		for i in 32:nav.monitor(probe,goal,.1)
+		check(nav.recovery>0. and not probe.has("path_plan"),"stalled route retained")
+		nav.monitor(probe,probe.p+Vector3.RIGHT*20.,.1)
+		check(nav.recovery==0. and nav.stalled==0.,"new goal inherited stall")
+		nav.blocked=.4
+		check(nav.monitor(probe,nav.last_goal,.1),"missed blocked movement")
 	var u=game.players[1]
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,d.a)
 	var right=forward.cross(Vector3.UP)
