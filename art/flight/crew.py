@@ -5,8 +5,6 @@ import bpy as b
 from mathutils import Vector
 
 base=Path(__file__).resolve().parent
-out=base.parents[1]/'Frosthunt/models/flight'
-out.mkdir(exist_ok=True,parents=True)
 b.ops.wm.read_factory_settings(use_empty=True)
 D=b.data
 def material(name,rgb):
@@ -105,30 +103,8 @@ def hose(u,v):
     return .091*v*v+r*cos(a),-.206-.074*sin(2.2*v)+r*sin(a),-.131-.365*v
 grid('Air line',24,170,hose,rubber)
 loft('Coupling',[(-.191,.03,.034,-.228),(-.186,.037,.037,-.225),(-.152,.04,.037,-.213),(-.131,.03,.033,-.2)],shell)
-groups={o.name:('Glass' if o.name=='Glass' else 'Face' if o.name=='Face' else 'Helmet') for o in b.context.scene.objects}
 suit={}
 exec((base/"suit.py").read_text(),suit)
 suit["build_suit"]()
 b.context.preferences.filepaths.save_version=0
 b.ops.wm.save_as_mainfile(filepath=str(base/'Crew.blend'))
-b.ops.object.select_all(action='SELECT')
-b.ops.object.convert(target='MESH')
-for group in ['Helmet','Face','Glass','Suit']:
-    b.ops.object.select_all(action='DESELECT')
-    for obj in list(b.context.scene.objects):
-        if obj.type!='MESH' or groups.get(obj.name,'Suit')!=group:continue
-        b.context.view_layer.objects.active=obj
-        obj.select_set(True)
-    b.ops.object.join()
-    ob=b.context.object
-    ob.name=group
-    groups[ob.name]=group
-    b.ops.object.transform_apply(location=True,rotation=True,scale=True)
-    me=ob.data
-    attr=me.color_attributes.new(name='Color',type='FLOAT_COLOR',domain='CORNER')
-    for face in me.polygons:
-        color=me.materials[face.material_index].diffuse_color
-        for i in face.loop_indices:attr.data[i].color=(*color[:3],1)
-    me.materials.clear()
-    me.color_attributes.active_color=attr
-b.ops.export_scene.gltf(filepath=str(out/'crew.glb'),export_vertex_color='ACTIVE',export_materials='NONE',export_yup=True)

@@ -6,15 +6,26 @@ enum { CAP, STEM, DUST, FRONT, VEIL, GLOW, EJECTA, CINDERS }
 var clouds=[]
 var light=OmniLight3D.new()
 var veil:MeshInstance3D
+var land
 
 func setup(at:Vector3):
 	global_position=at
+	if "valley" in get_parent():land=get_parent().valley
 	add_child(light)
 	light.omni_range=145.
 	light.omni_attenuation=.72
 	light.light_color=Color("ffb55a")
 	var quad=QuadMesh.new()
 	quad.size=Vector2.ONE
+	var volume=SphereMesh.new()
+	volume.radius=.5
+	volume.height=1.
+	volume.radial_segments=24
+	volume.rings=14
+	var sheet=QuadMesh.new()
+	sheet.size=Vector2.ONE
+	sheet.subdivide_width=88
+	sheet.subdivide_depth=88
 	var rng=RandomNumberGenerator.new()
 	rng.seed=131
 	for kind in [CAP,STEM,DUST,FRONT,VEIL,GLOW,EJECTA,CINDERS]:
@@ -22,9 +33,18 @@ func setup(at:Vector3):
 		for i in count:
 			var node=MeshInstance3D.new()
 			node.mesh=quad
+			if kind<=DUST:node.mesh=volume
+			if kind==FRONT and land:
+				node.mesh=sheet
+				node.extra_cull_margin=170.
+			if kind==EJECTA:node.extra_cull_margin=68.
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var mat=ShaderMaterial.new()
 			mat.shader=Plume
+			if kind==FRONT and land:
+				mat.set_shader_parameter("relief",land.relief)
+				mat.set_shader_parameter("cell_size",land.CELL)
+				mat.set_shader_parameter("follow_ground",true)
 			mat.render_priority=127 if kind==VEIL else 126
 			mat.set_shader_parameter("field",CLOUD)
 			mat.set_shader_parameter("offset",Vector2(rng.randf(),rng.randf()))
@@ -35,7 +55,7 @@ func setup(at:Vector3):
 				veil=node
 				node.extra_cull_margin=210.
 				continue
-			var dir=Vector3.RIGHT.rotated(Vector3.UP,i*2.399963)
+			var dir=Vector3.RIGHT.rotated(Vector3.UP,i*2.399963+rng.randf_range(-.21,.21))
 			var fraction=(i+rng.randf())/count
 			var ground=0.
 			if kind==CINDERS and "valley" in get_parent():
@@ -51,7 +71,7 @@ func advance(t:float):
 	light.light_energy=26.*exp(-t*1.6)
 	var swell=1.-exp(-t*3.6)
 	var rise=1.-exp(-t*.51)
-	var top=rise*70.+swell*7.
+	var top=rise*66.+swell*7.+maxf(0.,t-4.)*2.
 	light.position.y=top*.56
 	# The pressure front outruns the slower sheet of lofted earth.
 	var distance_to_front=32.*t-1.65*t*t
@@ -75,15 +95,17 @@ func advance(t:float):
 		var aspect=1.
 		match kind:
 			CAP:
-				var roll=t*(.84+.16*b)+a*3.6
+				var roll=t*(.72+.42*b)+a*3.6
+				aspect=.74+.32*b
 				radius=sqrt(a)*(swell*12.+rise*23.)+rise*4.*sin(roll)
-				height+=rise*(b*13.-a*17.+6.*cos(roll))
+				height+=rise*(b*17.-a*17.+6.*cos(roll))
+				node.material_override.set_shader_parameter("roll_axis",Vector3.UP.cross(c[1]))
 				# A cooler skirt curls under the rolling crown.
 				if a>.73:
 					height-=rise*5.
 					radius+=rise*(5.+5.*b)
 					diameter*=.73+.24*b
-				diameter*=1.25+.28*rise
+				diameter*=1.13+.23*rise
 			STEM:
 				height*=a
 				radius=(3.+pow(absf(a-.46)*2.,2.)*21.)*swell*b
@@ -100,6 +122,9 @@ func advance(t:float):
 					height*=.28
 					aspect=.35
 				drift*=.12
+				if land:
+					var foot:Vector3=global_position+c[1]*radius+drift
+					height+=land.h(foot.x,foot.z)-global_position.y
 			EJECTA:
 				# Fans of soil are brightest on their inner edges.
 				var reach=(1.-exp(-1.38*t))*(25.+42.*b)
@@ -124,8 +149,9 @@ func advance(t:float):
 				diameter=2.+swell*147.
 				height*=.73
 				drift.z+=.1
-		node.visible=(kind!=CINDERS or t>1.) and t<[9.,8.8,7.7,1.9,8.,3.8,4.2,11.][kind]
+		node.visible=(kind!=CINDERS or t>1.) and t<[11.,10.3,7.7,1.9,8.,3.8,4.2,11.][kind]
 		if not node.visible:continue
 		node.position=c[1]*radius+Vector3.UP*height+drift
-		node.scale=Vector3(diameter,diameter*aspect,diameter)
+		var depth=diameter*(.75+.48*a) if kind<=DUST else diameter
+		node.scale=Vector3(diameter,diameter*aspect,depth)
 		node.material_override.set_shader_parameter("age",t)

@@ -45,22 +45,21 @@ func _process(_delta):
 	check_perimeter(1,u)
 	if u.hp>0 or not perimeter.filming():errors.append("deadline")
 	var shot=perimeter.strikes[1]
-	if shot.time!=0. or shot.cabin.visible or shot.blast:errors.append("launch")
+	if shot.time!=0. or not shot.film or shot.blast:errors.append("launch")
 	if absf(perimeter.SCORE.get_length()-perimeter.END)>.05:errors.append("score duration")
 	var incoming_end=perimeter.ALERT+3.3
 	if absf(perimeter.PASS-perimeter.DROP-3.5)>.01:errors.append("fall duration")
 	if perimeter.PASS-incoming_end<3.:errors.append("incoming line too close to impact")
 	var cleanup_at=perimeter.PASS+11.
-	perimeter.advance(self,perimeter.CABIN-.01-shot.time)
-	if shot.cabin.visible or cam.global_position.distance_to(shot.wing.global_position)>150.:errors.append("approach")
-	perimeter.advance(self,perimeter.CABIN+.01-shot.time)
-	if not perimeter.lens.visible or not shot.cabin.visible or shot.wing.payload.visible or cam.global_position.distance_to(shot.cabin.global_position)>4.:errors.append("cockpit")
-	perimeter.advance(self,perimeter.REAR-.01-shot.time)
-	if not shot.cabin.visible:errors.append("early cockpit cut")
-	perimeter.advance(self,perimeter.REAR+.01-shot.time)
-	if shot.cabin.visible or (cam.global_position-shot.wing.global_position).dot(shot.wing.across)>=0.:errors.append("rear")
-	perimeter.advance(self,perimeter.BAY+.1-shot.time)
-	if shot.cabin.visible or cam.global_position.y>=shot.wing.global_position.y:errors.append("bay")
+	if not shot.film:
+		print("Missing prerender")
+		get_tree().quit(1)
+		return
+	for cut in [perimeter.CABIN,perimeter.REAR,perimeter.BAY]:
+		perimeter.advance(self,cut-.01-shot.time)
+		if shot.film.frame!=int(cut*24)-1:errors.append("frame before cut")
+		perimeter.advance(self,cut+.01-shot.time)
+		if shot.film.frame!=int(cut*24) or perimeter.lens.visible:errors.append("frame after cut")
 	var wing=shot.wing
 	var rack=wing.to_local(wing.payload.global_position)
 	if rack.y-wing.payload.mesh.get_aabb().size.x*.5*wing.payload.scale.x < -.94:errors.append("closed bay clearance")
@@ -77,18 +76,18 @@ func _process(_delta):
 	perimeter.advance(self,perimeter.LOOK_UP-.1-shot.time)
 	if not wing.payload.visible or wing.to_local(wing.payload.global_position).y> -3.5:errors.append("bay clearance")
 	perimeter.advance(self,perimeter.LOOK_UP+.01-shot.time)
-	if cam.cull_mask!=perimeter.Bomber.SKY_LAYER or cam.global_position.distance_to(shot.at)>3. or shot.wing.global_position.y-u.p.y<120.:errors.append("flyover")
+	if shot.film or not perimeter.lens.visible or cam.cull_mask!=(mask_before|perimeter.Bomber.SKY_LAYER) or cam.global_position.distance_to(shot.at)>3. or shot.wing.global_position.y-u.p.y<120.:errors.append("flyover")
 	perimeter.advance(self,(perimeter.DROP+perimeter.PASS)*.5-shot.time)
 	if not shot.wing.payload.visible or shot.wing.payload.global_position.y>=shot.wing.global_position.y-10. or shot.blast:errors.append("release")
 	perimeter.advance(self,perimeter.PASS-.01-shot.time)
-	if shot.blast or shot.wreckage or cam.cull_mask!=perimeter.Bomber.SKY_LAYER:errors.append("early impact")
+	if shot.blast or shot.wreckage or cam.cull_mask!=(mask_before|perimeter.Bomber.SKY_LAYER):errors.append("early impact")
 	perimeter.advance(self,perimeter.PASS+.01-shot.time)
 	if not shot.blast or not shot.wreckage or cam.cull_mask!=mask_before or shot.wing.payload.visible:errors.append("impact")
 	perimeter.advance(self,cleanup_at-.01-shot.time)
 	if perimeter.strikes.is_empty() or not is_instance_valid(shot.blast) or shot.blast.is_queued_for_deletion():errors.append("early cleanup")
 	perimeter.advance(self,cleanup_at+.01-shot.time)
 	if not perimeter.strikes.is_empty() or perimeter.filming() or perimeter.lens.visible:errors.append("cleanup")
-	for node in [shot.wing,shot.cabin,shot.blast,shot.sky]:
+	for node in [shot.wing,shot.blast,shot.sky]:
 		if is_instance_valid(node) and not node.is_queued_for_deletion():errors.append("temporary node retained")
 	if not is_instance_valid(shot.wreckage) or shot.wreckage.is_queued_for_deletion() or not shot.wreckage.is_inside_tree():errors.append("lost wreckage")
 	print("Perimeter ",valley.reserve," failures ",errors)

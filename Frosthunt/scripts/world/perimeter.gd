@@ -5,7 +5,7 @@ const Blast=preload("res://scripts/world/strike_blast.gd")
 const WARNING=preload("res://audio/boundary/warning.wav")
 const JET=preload("res://audio/boundary/jet.wav")
 const BOOM=preload("res://audio/boundary/detonation.wav")
-const Cockpit=preload("res://scripts/world/strike_cockpit.gd")
+const Film=preload("res://scripts/world/strike_film.gd")
 const GRACE=5.
 const FlightSky=preload("res://scripts/world/strike_sky.gd")
 const Wreckage=preload("res://scripts/world/strike_wreckage.gd")
@@ -74,14 +74,14 @@ func launch(world,id,at,forward):
 	if eliminated.has(id):return
 	eliminated[id]=true
 	var local=id==multiplayer.get_unique_id()
-	var cabin=null
+	var film=null
 	var sky=null
 	if local:
 		warn(false)
-		cabin=Cockpit.new()
-		world.add_child(cabin)
-		cabin.setup()
-		cabin.hide()
+		film=Film.new()
+		if not film.open():
+			push_error("Cannot open reserve film")
+			film=null
 		sky=FlightSky.new()
 		world.add_child(sky)
 		sky.setup()
@@ -89,7 +89,7 @@ func launch(world,id,at,forward):
 	var wing=Bomber.new()
 	world.add_child(wing)
 	wing.setup(at,forward)
-	strikes[id]={sky=sky,wreckage=null,mask=world.cam.cull_mask,cabin=cabin,wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
+	strikes[id]={cleared=null,sky=sky,wreckage=null,mask=world.cam.cull_mask,film=film,wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
 	queue_redraw()
 
 func filming():
@@ -119,9 +119,13 @@ func advance(game,dt):
 			# Compress the descent at the camera cut. Preserve rack clearance.
 			var progress=(t-LOOK_UP)/(PASS-LOOK_UP)
 			fly=lerpf(LOOK_UP-DROP,Bomber.IMPACT,progress)
-		if fly<8.:s.wing.advance(fly,s.at)
+		if prev<PASS:s.wing.advance(minf(fly,Bomber.IMPACT),s.at)
 		if not s.local and prev<JET_CUE and t>=JET_CUE:sound(JET,-12.,s.at)
 		if t>=PASS:
+			if s.cleared!=null:
+				for item in s.cleared:
+					item[0].set_instance_transform(item[1],item[2])
+				s.cleared=null
 			if not s.blast:
 				s.blast=Blast.new()
 				game.add_child(s.blast)
@@ -137,59 +141,85 @@ func advance(game,dt):
 			queue_redraw()
 			var cam=game.cam
 			var wing=s.wing
-			s.cabin.visible=t>=CABIN and t<REAR
-			lens.visible=t<END
+			if t>=LOOK_UP:
+				s.film=null
+			elif s.film and not s.film.seek(t):
+				push_error("Cannot read reserve film frame")
+				s.film=null
+			var prev_camera=s.get("last_view",cam.global_basis)
+			lens.visible=t>=LOOK_UP and t<END
 			lens.material.set_shader_parameter("clock",t)
-			lens.material.set_shader_parameter("portrait",1. if s.cabin.visible else 0.)
-			s.sky.visible=t<PASS and not s.cabin.visible
-			cam.cull_mask=Bomber.SKY_LAYER if s.sky.visible else s.mask
+			s.sky.visible=t<PASS and not s.film
 			game.mist.visible=t>=PASS
 			cam.fov=68.
-			if t<CABIN:
-				cam.position=wing.global_position+wing.across*(45.-t*8.)+s.dir*44.+Vector3.UP*(21.+4.*t)
-				cam.fov=44.
-				cam.look_at(wing.global_position+wing.across*3.)
-			elif t<REAR:
-				s.cabin.advance((t-CABIN)*.75,cam)
-			elif t<BAY:
-				var burn=(t-REAR)*.6
-				cam.position=wing.to_global(Vector3(16.-burn*6.,6.+burn,29.+burn*burn*6.))
-				cam.fov=51.
-				cam.look_at(wing.to_global(Vector3(0.,0.,4.)))
-				cam.rotate_object_local(Vector3.FORWARD,.008*sin(burn*41.))
-			elif t<LOOK_UP:
-				var open=clampf((t-BAY)/(DROP-BAY),0.,1.)
-				var fall=maxf(0.,t-DROP)
-				cam.position=wing.to_global(Vector3(3.-2.9*open+fall*2.,-8.+2.3*open-5.*fall,5.-5.*open))
-				cam.look_at(wing.payload.global_position,wing.global_basis.z)
-				cam.fov=52.
+			if t<LOOK_UP:
+				# Keep a live chase angle as a fallback for a missing movie.
+				cam.cull_mask=0 if s.film else Bomber.SKY_LAYER
+				cam.position=wing.to_global(Vector3(24.,11.,39.))
+				cam.look_at(wing.global_position)
 			elif t<PASS:
+				if game.others.has(id):game.others[id].hide()
+				if s.cleared==null:s.cleared=clear_sightline(game.valley,s.at,wing.across)
+				cam.cull_mask=s.mask|Bomber.SKY_LAYER
 				cam.position=s.at+Vector3.UP*1.67
-				cam.cull_mask=Bomber.SKY_LAYER
-				cam.fov=lerpf(17.,33.,smoothstep(1.8,3.85,fly))-21.*smoothstep(4.,6.5,fly)
-				# Track the falling object and let the jet cross the frame.
-				var focus=wing.payload.global_position+wing.across*39.*(1.-smoothstep(3.05,4.65,fly))
-				focus.y=maxf(focus.y,cam.position.y+1.)
-				cam.look_at(focus,wing.across)
+				var elapsed=t-LOOK_UP
+				var lift=smoothstep(0.,.38,elapsed)
+				var lock_on=smoothstep(2.4,3.6,fly)
+				cam.fov=lerpf(69.,26.,lift)-19.*smoothstep(3.32,4.55,fly)+7.*smoothstep(5.85,6.95,fly)
+				var focus=wing.payload.global_position+wing.across*26.*(1.-lock_on)
+				var direction=(focus-cam.position).normalized()
+				var horizon=(-wing.across+Vector3.UP*.095).normalized()
+				cam.look_at(cam.position+horizon.slerp(direction,lift),wing.across)
+				cam.rotate_object_local(Vector3.FORWARD,.016*sin(elapsed*7.)+.008*sin(elapsed*17.))
 			else:
 				cam.cull_mask=s.mask
-				var eye=s.at-s.dir*100.
+				var eye=s.at-s.dir*128.
 				eye.y=maxf(game.valley.h(eye.x,eye.z)+32.,s.at.y+48.)
 				var age=t-PASS
 				var shake=exp(-age*1.65)+.55*exp(-absf(age-4.)*2.)
 				cam.position=eye+Vector3(sin(t*44.),cos(t*62.),sin(t*34.))*shake*2.6
-				cam.look_at(s.at+Vector3.UP*(34.-31.*smoothstep(5.,9.,age)))
+				cam.look_at(s.at+Vector3.UP*(42.-39.*smoothstep(5.,9.,age)))
 				cam.fov=68.+shake*6.
 				game.fall_camera=cam.transform
+			var pan=Vector2.ZERO
+			if prev>=LOOK_UP and t<PASS:
+				var aim=cam.global_basis.inverse()*prev_camera.z
+				pan=Vector2(aim.x,-aim.y).limit_length(.085)
+			lens.material.set_shader_parameter("pan",pan)
+			s.last_view=cam.global_basis
 			if s.sky.visible:s.sky.advance(t,cam)
 		if s.blast:s.blast.advance(t-PASS)
 		if t>=END:
 			if s.local:
-				s.cabin.queue_free()
 				s.sky.queue_free()
 			s.wing.queue_free()
 			s.blast.queue_free()
 			strikes.erase(id)
+
+# Only move foliage crossing the shot. Restore it before the blast samples the forest.
+func clear_sightline(land,at,across):
+	var hidden=[]
+	var radius=Vector3(64.,0,64.)
+	var lo=land.tile(at-radius)
+	var hi=land.tile(at+radius)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			var tile=land.tiles.get(Vector2i(x,z))
+			if not tile:continue
+			for node in tile.get_children():
+				if not node is MultiMeshInstance3D:continue
+				var mm=node.multimesh
+				if mm.mesh.get_aabb().size.y<1.:continue
+				for i in mm.instance_count:
+					var tr=mm.get_instance_transform(i)
+					var delta=tr.origin-at
+					var depth=-delta.dot(across)
+					if depth< -7. or depth>61.:continue
+					var lateral=absf(delta.dot(across.cross(Vector3.UP)))
+					if lateral>6.8+maxf(0.,depth)*.055:continue
+					hidden.append([mm,i,tr])
+					mm.set_instance_transform(i,tr.translated(Vector3.DOWN*200.))
+	return hidden
 
 func _draw():
 	var strike=strikes.get(multiplayer.get_unique_id())
@@ -204,11 +234,17 @@ func _draw():
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(11,10),Vector2(0,5),Vector2(-11,10)]),Color("ffb75c"))
 	elif strike:
 		var t=strike.time
+		if strike.film:
+			var movie=strike.film.texture
+			var extent=movie.get_size()
+			var scaled=extent*minf(size.x/extent.x,size.y/extent.y)
+			draw_rect(Rect2(Vector2.ZERO,size),Color.BLACK)
+			draw_texture_rect(movie,Rect2((size-scaled)*.5,scaled),false)
 		var line=""
 		if t>=CABIN and t<REAR:
 			line="You’re kidding. How far out are we?" if t<CABIN+4. else "Two miles. We’re cleared to go."
 		elif t>=ALERT and t<ALERT+2.65:line="TACTICAL NUKE INCOMING!"
-		elif t>=PASS and t<PASS+.67:
+		elif t>=PASS-.045 and t<PASS+.67:
 			draw_rect(Rect2(Vector2.ZERO,size),Color(1.,.94,.76,1.-smoothstep(PASS,PASS+.66,t)))
 		elif t>=PASS+7. and t<PASS+10.55:line="Boundary violation resolved."
 		if line!="":

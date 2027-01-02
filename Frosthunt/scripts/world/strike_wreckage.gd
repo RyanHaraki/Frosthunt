@@ -9,6 +9,7 @@ var center:Vector3
 var falls=[]
 var brush=[]
 var flights=[]
+var breaks=[]
 var burn=ShaderMaterial.new()
 var rng=RandomNumberGenerator.new()
 
@@ -35,6 +36,7 @@ func setup(game,at:Vector3):
 					patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 					add_child(patch)
 					patch.global_transform=node.global_transform
+	_splinters()
 	_eject()
 	advance(0.)
 
@@ -55,6 +57,8 @@ func _collect(mm:MultiMesh):
 			var noise=sin(tr.origin.x*17.+tr.origin.z*9.)
 			if d>75.+noise*7.:continue
 			out=out.rotated(Vector3.UP,noise*.19)
+			if kind in [0,1] and d<57.:
+				breaks.append([tr,out,d])
 			var reach=10.*tr.basis.y.length()
 			var end=tr.origin+out*reach
 			var rise=land.h(end.x,end.z)-tr.origin.y
@@ -64,6 +68,36 @@ func _collect(mm:MultiMesh):
 			_launch(mm,i,tr,out,d,(1.-d/65.)/maxf(1.,tr.basis.y.length()))
 		elif d<60.+sin(tr.origin.x*2.+tr.origin.z)*6.:
 			brush.append([mm,i,tr,d/SPEED])
+
+func _splinters():
+	if breaks.is_empty():return
+	var batch=MultiMeshInstance3D.new()
+	var mm=MultiMesh.new()
+	var wood=CylinderMesh.new()
+	wood.radial_segments=5
+	wood.rings=0
+	wood.top_radius=.04
+	wood.bottom_radius=.14
+	wood.height=1.
+	var bark=StandardMaterial3D.new()
+	bark.vertex_color_use_as_albedo=true
+	wood.material=bark
+	mm.transform_format=MultiMesh.TRANSFORM_3D
+	mm.use_colors=true
+	mm.mesh=wood
+	mm.instance_count=mini(180,breaks.size()*3)
+	batch.multimesh=mm
+	add_child(batch)
+	for i in mm.instance_count:
+		var source=breaks[i%breaks.size()]
+		var tree:Transform3D=source[0]
+		var p=tree*Vector3.UP*rng.randf_range(1.5,8.)
+		var out:Vector3=source[1].rotated(Vector3.UP,rng.randf_range(-.42,.42))
+		var size=Vector3(rng.randf_range(.35,1.),rng.randf_range(.45,2.4),rng.randf_range(.3,.85))
+		var tr=Transform3D(Basis.from_scale(size),p)
+		mm.set_instance_color(i,Color("36231b").lerp(Color("c88953"),rng.randf()))
+		mm.set_instance_transform(i,Transform3D(tr.basis,tree.origin-Vector3.UP*3.))
+		_launch(mm,i,tr,out,source[2],rng.randf_range(.42,.96),true)
 
 func _eject():
 	# One draw for the hot, jagged clods thrown above the dust front.
@@ -89,10 +123,10 @@ func _eject():
 		mm.set_instance_transform(i,Transform3D(tr.basis,p-Vector3.UP*3.))
 		_launch(mm,i,tr,out,d,rng.randf_range(.76,1.4))
 
-func _launch(mm:MultiMesh,i:int,tr:Transform3D,out:Vector3,d:float,power:float):
+func _launch(mm:MultiMesh,i:int,tr:Transform3D,out:Vector3,d:float,power:float,wood:bool=false):
 	var v=(out*rng.randf_range(11.,24.)+Vector3.UP*rng.randf_range(12.,25.))*power
 	var spin=Vector3.UP.cross(out).rotated(out,rng.randf_range(-.75,.75))
-	flights.append({mesh=mm,index=i,frame=tr,time=d/SPEED,velocity=v,axis=spin,rate=rng.randf_range(3.,10.),bounces=0})
+	flights.append({wood=wood,mesh=mm,index=i,frame=tr,time=d/SPEED,velocity=v,axis=spin,rate=rng.randf_range(3.,10.),bounces=0})
 
 func advance(t:float):
 	burn.set_shader_parameter("age",t)
@@ -130,13 +164,24 @@ func _move(piece,t:float)->bool:
 		tr.origin+=v*dt+Vector3.DOWN*4.905*dt*dt
 		v.y-=9.81*dt
 		tr.basis=Basis(piece.axis,piece.rate*dt)*tr.basis
-		var floor_y=land.h(tr.origin.x,tr.origin.z)+.18*tr.basis.y.length()
+		var clearance=.18*tr.basis.y.length()
+		if piece.wood:clearance=.08+.5*absf(tr.basis.y.y)
+		var floor_y=land.h(tr.origin.x,tr.origin.z)+clearance
 		if tr.origin.y<floor_y and v.y<0.:
 			tr.origin.y=floor_y
-			v*=Vector3(.49,-.23,.49)
+			var x=tr.origin.x
+			var z=tr.origin.z
+			var normal=Vector3(land.h(x-.5,z)-land.h(x+.5,z),1.,land.h(x,z-.5)-land.h(x,z+.5)).normalized()
+			v=v.slide(normal)*.49-normal*minf(0.,v.dot(normal))*.23
 			piece.rate*=.45
 			piece.bounces+=1
-			if piece.bounces>=2:break
+			if piece.bounces>=2:
+				if piece.wood:
+					var along=tr.basis.y.slide(normal).normalized()
+					if along.length_squared()<.1:along=normal.cross(Vector3.RIGHT).normalized()
+					tr.basis=Basis(along.cross(normal),along,normal)*Basis.from_scale(tr.basis.get_scale())
+					tr.origin.y=floor_y-clearance+.09
+				break
 	piece.mesh.set_instance_transform(piece.index,tr)
 	piece.frame=tr
 	piece.velocity=v
