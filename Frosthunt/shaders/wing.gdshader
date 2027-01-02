@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform bool canopy=false;
 uniform bool door=false;
 uniform bool hardware=false;
 uniform bool casing=false;
@@ -20,7 +21,7 @@ float line(float d,float width){
 void fragment(){
 	vec2 p=vec2(abs(local.x),local.z);
 	if(!door && !hardware && !casing && local.y<0. && p.x<2.45 && abs(p.y)<4.6){discard;}
-	vec3 n=normalize(cross(dFdx(world),dFdy(world)));
+	vec3 n=normalize(mat3(INV_VIEW_MATRIX)*NORMAL);
 	vec3 v=normalize(CAMERA_POSITION_WORLD-world);
 	n*=sign(dot(n,v));
 	vec2 grid=door?vec2(p.x*.55,p.y*.77):vec2(p.x*.38,(p.y-.88*p.x)*.48);
@@ -41,6 +42,31 @@ void fragment(){
 	float grain=hash(floor(local.xz*180.+local.y*70.))-.5;
 	float facing=smoothstep(-.35,.6,reflection.y);
 	ALBEDO=paint*finish*(.94+sun*.96)+rim*vec3(.19,.24,.31)+vec3(.24,.22,.18)*glint+facing*.048+grain*.012;
+	if(!hardware && !door && !casing){
+		// Satin graphite composite with inset access hatches and service paint.
+		vec3 light=normalize(vec3(-.6,.55,-.58));
+		float sheen=pow(max(0.,dot(reflection,light)),9.);
+		float edge=p.y+12.-p.x*.89;
+		float hatch=max(abs(p.x-2.55)-.33,abs(p.y+3.48)-1.45);
+		float walkway=max(max(7.25-p.x,p.x-16.5),max(1.44-edge,p.y-.64*p.x+2.36));
+		float saddle=max(abs(p.x)-1.48,max(-p.y-4.63,p.y-2.28+.44*p.x));
+		float mask=max(line(walkway,.047),max(.86*line(saddle,.038),.76*line(hatch,.025)));
+		float stencil=line(p.x-7.57,.084)*line(p.y-1.,.48)+line(edge-1.85,.083)*line(p.x-9.,.68);
+		float luminance=.81+.35*max(0.,dot(light,n))+.45*facing;
+		ALBEDO*=mix(.61,1.,smoothstep(.45,.58,edge+grain*.023));
+		ALBEDO+=vec3(.11,.15,.21)*(sheen+.32*pow(rim,.48))+.04*sun;
+		ALBEDO*=1.-.29*line(hatch+.08,.027);
+		if(local.y>0.){
+			ALBEDO=mix(ALBEDO,vec3(.62,.66,.68)*luminance,clamp(.78*mask+stencil,0.,1.));
+			float lamp=length(p-vec2(24.,10.25));
+			ALBEDO+=(local.x<0.?vec3(.14,.87,.64):vec3(1.,.12,.034))*exp(-8.*lamp);
+		}
+		if(canopy){
+			vec3 sky=mix(vec3(.21,.31,.44),vec3(.055,.142,.243),smoothstep(0.,.7,reflection.y));
+			ALBEDO=vec3(.017,.035,.065)+sky*(.36+rim)+vec3(.83,.94,1.)*pow(sheen,5.);
+			ALBEDO*=1.-.84*max(line(p.x-.96,.041),line(p.y+6.68,.059));
+		}
+	}
 	if(hardware){
 		ALBEDO=vec3(.22,.26,.31)*(.34+.78*abs(n.x)+.42*n.y)+rim*.18+grain*.04;
 	}

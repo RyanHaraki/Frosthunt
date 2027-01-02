@@ -15,7 +15,8 @@ const CABIN=4.5
 const REAR=12.5
 const BAY=17.5
 const ALERT=18.
-const LOOK_UP=21.
+const DROP=21.
+const LOOK_UP=DROP+.92
 const PASS=28.
 const END=PASS+11.
 var lens=ColorRect.new()
@@ -111,10 +112,10 @@ func advance(game,dt):
 		var t=s.time
 		var fly:float
 		if t<BAY:fly=-2.+(t-BAY)*.6
-		elif t<LOOK_UP:fly=-2.+2.*(t-BAY)/(LOOK_UP-BAY)
-		else:fly=(t-LOOK_UP)*Bomber.IMPACT/(PASS-LOOK_UP)
+		elif t<DROP:fly=-2.+2.*(t-BAY)/(DROP-BAY)
+		else:fly=t-DROP
 		if fly<8.:s.wing.advance(fly,s.at)
-		if not s.local and prev<22.85 and t>=22.85:sound(JET,-12.,s.at)
+		if not s.local and prev<24.1 and t>=24.1:sound(JET,-12.,s.at)
 		if t>=PASS:
 			if not s.blast:
 				s.blast=Blast.new()
@@ -152,21 +153,19 @@ func advance(game,dt):
 				cam.look_at(wing.to_global(Vector3(0.,0.,4.)))
 				cam.rotate_object_local(Vector3.FORWARD,.008*sin(burn*41.))
 			elif t<LOOK_UP:
-				var open=(t-BAY)*2./(LOOK_UP-BAY)
-				cam.position=wing.to_global(Vector3(4.-1.85*open,-9.5-.35*open,7.-4.5*open))
-				cam.look_at(wing.to_global(Vector3(0.,-1.,0.)),wing.global_basis.z)
-				cam.fov=58.
+				var open=clampf((t-BAY)/(DROP-BAY),0.,1.)
+				var fall=maxf(0.,t-DROP)
+				cam.position=wing.to_global(Vector3(3.-2.9*open+fall*2.,-8.+2.3*open-5.*fall,5.-5.*open))
+				cam.look_at(wing.payload.global_position,wing.global_basis.z)
+				cam.fov=52.
 			elif t<PASS:
-				# Look up along the hunter's heading. Clear dense canopy on forest maps.
 				cam.position=s.at+Vector3.UP*1.67
 				cam.cull_mask=Bomber.SKY_LAYER
-				cam.fov=lerpf(47.,36.,smoothstep(3.6,4.45,fly))
-				var focus=wing.global_position.lerp(s.at+Vector3.UP*Bomber.HEIGHT,.28)
-				if fly>=Bomber.RELEASE:
-					focus=focus.lerp(wing.payload.global_position,smoothstep(2.9,3.85,fly))
-				focus.y=maxf(focus.y,cam.position.y+3.)
-				if fly>4.65:focus+=s.dir*.25
-				cam.look_at(focus)
+				cam.fov=lerpf(17.,33.,smoothstep(1.8,3.85,fly))-21.*smoothstep(4.,6.5,fly)
+				# Track the falling object and let the jet cross the frame.
+				var focus=wing.payload.global_position+wing.across*39.*(1.-smoothstep(3.05,4.65,fly))
+				focus.y=maxf(focus.y,cam.position.y+1.)
+				cam.look_at(focus,wing.across)
 			else:
 				cam.cull_mask=s.mask
 				var eye=s.at-s.dir*100.
@@ -206,7 +205,7 @@ func _draw():
 		elif t>=ALERT and t<ALERT+2.65:line="TACTICAL NUKE INCOMING!"
 		elif t>=PASS and t<PASS+.67:
 			draw_rect(Rect2(Vector2.ZERO,size),Color(1.,.94,.76,1.-smoothstep(PASS,PASS+.66,t)))
-		elif t>=PASS+7. and t<PASS+10.55:line="All clear. Have a nice day."
+		elif t>=PASS+7. and t<PASS+10.55:line="Boundary violation resolved."
 		if line!="":
 			var base=Vector2(0,size.y*.88)
 			draw_string_outline(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,6,Color.BLACK)

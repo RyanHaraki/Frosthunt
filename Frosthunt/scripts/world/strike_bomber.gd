@@ -1,9 +1,14 @@
 extends Node3D
 # Local -Z is the nose.
 const SKY_LAYER=1<<17
-const HEIGHT=142.
-const RELEASE=2.85
-const IMPACT=4.85
+# Shot coordinates. Zero is rack release, with seven seconds to the flash.
+const RELEASE=0.
+const IMPACT=7.
+const SPEED=218.
+const HEIGHT=240.45
+const RACK_Y=-.35
+const SCALE=.84
+const CROSSING=IMPACT*.56
 var across:Vector3
 var ahead:Vector3
 var payload=MeshInstance3D.new()
@@ -27,69 +32,20 @@ func box(parent,pos,size,material):
 	mesh.size=size
 	return part(parent,mesh,material,pos)
 
-func loft(rows,mat):
-	var st=SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var last=[]
-	for ring in rows:
-		if last:
-			for i in ring.size():
-				var j=(i+1)%ring.size()
-				for v in [last[i],ring[i],ring[j],last[i],ring[j],last[j]]:
-					st.add_vertex(v)
-		last=ring
-	st.generate_normals()
-	return part(self,st.commit(),mat,Vector3.ZERO)
-
 func airframe():
 	var skin=ShaderMaterial.new()
 	skin.shader=preload("res://shaders/wing.gdshader")
-	var glass=StandardMaterial3D.new()
-	glass.albedo_color=Color("182c3b")
-	glass.metallic=.67
-	glass.roughness=.085
-	glass.cull_mode=BaseMaterial3D.CULL_DISABLED
-	# Each station defines the leading edge, trailing edge and crown height.
+	var glass=skin.duplicate()
+	glass.set_shader_parameter("canopy",true)
+	var body=preload("res://models/flight/airframe.glb").instantiate()
+	add_child(body)
+	for mesh in body.find_children("*","MeshInstance3D"):
+		mesh.material_override=glass if mesh.name.begins_with("Canopy") else skin
+		mesh.layers|=SKY_LAYER
 	for side in [-1.,1.]:
-		var rows=[]
-		for row in [[0.,-12.,7.,2.],[2.45,-9.8,9.2,1.8],[5.4,-7.2,6.5,1.58],
-			[9.,-4.,9.8,.99],[13.,-.44,6.3,.68],[17.,3.12,9.9,.47],
-			[24.,9.36,11.45,.21],[26.2,11.32,11.89,.065]]:
-			var ring=[]
-			var bottom=-minf(1.1,row[3]*.66)
-			for f in [[0.,0.],[.025,.17],[.16,.61],[.36,.94],[.5,1.],[.72,.61],[1.,0.],
-				[.78,-.55],[.58,-1.],[.28,-1.],[.08,-.49],[.015,-.11]]:
-				var y=row[3]*f[1] if f[1]>=0. else -bottom*f[1]
-				var z=lerpf(row[1],row[2],f[0])
-				if row[0]<=2.45 and f[1]<0.:
-					if f[0]==.58:z=4.6
-					if f[0]==.28:z=-4.6
-					if f[0]==.78:z=5.7
-				ring.append(Vector3(side*row[0],y,z))
-			rows.append(ring)
-		loft(rows,skin)
-		# Recessed inlet with a raised lip and tapered engine fairing.
-		var duct=[]
-		for r in [[-5.55,1.05,2.03],[-4.6,1.34,2.34],[-1.,1.36,2.02],[5.6,.96,.49]]:
-			var x=side*4.65
-			var cross_section=[]
-			for f in [[-1.46,0.],[-1.,.73],[-.83,.92],[-.68,.99],[0.,1.04],[.68,.99],[.83,.92],[1.,.73],[1.46,0.]]:
-				cross_section.append(Vector3(x+r[1]*f[0],lerpf(.29,r[2],f[1]),r[0]))
-			duct.append(cross_section)
-		loft(duct,skin)
-		box(self,Vector3(side*4.65,1.46,-5.48),Vector3(1.66,1.03,.09),black)
-		box(self,Vector3(side*4.65,2.03,-5.55),Vector3(1.65,.074,.13),steel)
+		box(self,Vector3(side*4.65,1.39,-5.54),Vector3(1.59,.93,.09),black)
+		box(self,Vector3(side*4.65,1.86,-5.55),Vector3(1.61,.044,.13),steel)
 		box(self,Vector3(side*4.65,.4,5.52),Vector3(1.94,.19,.26),black)
-		var panes=[]
-		for r in [[.035,-9.32,2.7],[1.19,-8.45,2.49],[1.72,-6.65,2.07]]:
-			var x=side*r[0]
-			panes.append([Vector3(x,1.04,r[1]),Vector3(x,r[2],-6.43),Vector3(x,1.55,-4.6)])
-		loft(panes,glass)
-	var spine=[]
-	for r in [[-9.4,.12,1.12],[-6.38,1.54,2.63],[-5.,1.84,2.59],[-.3,2.1,1.98]]:
-		spine.append([Vector3(-r[1],1.,r[0]),Vector3(-r[1]*.72,r[2],r[0]),
-			Vector3(r[1]*.72,r[2],r[0]),Vector3(r[1],1.,r[0])])
-	loft(spine,skin)
 
 func bay():
 	var panel=ShaderMaterial.new()
@@ -194,9 +150,9 @@ func setup(at:Vector3,forward:Vector3):
 	airframe()
 	bay()
 	exhaust()
-	payload.mesh=CapsuleMesh.new()
-	payload.mesh.radius=.55
-	payload.mesh.height=3.8
+	var prop=preload("res://models/flight/payload.glb").instantiate()
+	payload.mesh=prop.find_children("*","MeshInstance3D")[0].mesh
+	prop.free()
 	var casing=ShaderMaterial.new()
 	casing.shader=steel.shader
 	casing.set_shader_parameter("casing",true)
@@ -204,18 +160,19 @@ func setup(at:Vector3,forward:Vector3):
 	payload.layers|=SKY_LAYER
 	add_child(payload)
 	payload.top_level=true
-	payload.scale=Vector3.ONE*1.9
+	payload.scale=Vector3.ONE*SCALE
 	var band=CylinderMesh.new()
 	band.top_radius=.565
 	band.bottom_radius=.565
 	band.height=.057
-	for offset in [-1.35,-1.21,-.8,.51,.94,1.28]:
+	for offset in [-1.16,-.8,.51,.71]:
 		part(payload,band,steel,Vector3.UP*offset)
 	for side in [-1.,1.]:
-		box(payload,Vector3(side*.535,0.,0.),Vector3(.059,2.1,.12),steel)
-		for z in [-2.4,1.84]:
-			box(self,Vector3(side*1.16,.28,z),Vector3(.31,.89,.47),steel)
-			box(self,Vector3(side*1.19,-.13,z),Vector3(.38,.15,.63),black)
+		box(payload,Vector3(side*.535,0.,0.),Vector3(.059,1.43,.12),steel)
+		for z in [-.67,.38]:
+			box(self,Vector3(side*.62,.15,z),Vector3(.28,.50,.24),steel)
+			box(self,Vector3(side*.32,.24,z),Vector3(.64,.26,.21),black)
+			box(self,Vector3(side*.68,-.13,z),Vector3(.38,.15,.28),black)
 		for i in 3:
 			var line=CylinderMesh.new()
 			line.top_radius=.044
@@ -225,28 +182,30 @@ func setup(at:Vector3,forward:Vector3):
 	for i in 4:
 		var fin=box(payload,Vector3.UP*1.16,Vector3(.055,.92,.74),steel)
 		fin.rotation.y=i*PI*.5+PI*.25
-		fin.position+=fin.basis.z*.68
+		fin.position+=fin.basis.z*.57
 	advance(0.,at)
 
 func advance(t:float,at:Vector3):
 	# The approach is compressed into a few seconds between camera cuts.
-	var run=(t-3.25)*84.
-	if t<0.:
-		run+=t*350.-minf(0.,t+4.)*240.
-	global_position=at+across*run+Vector3.UP*(HEIGHT+maxf(0.,-t)*89.)+ahead*20.
+	var run=(t-CROSSING)*SPEED
+	global_position=at+across*run+Vector3.UP*(HEIGHT+maxf(0.,-t-2.)*89.)
 	look_at(global_position+across)
-	rotate_object_local(Vector3.FORWARD,.16*sin(t*1.6))
+	rotate_object_local(Vector3.FORWARD,.16*sin(t*1.6)*(1.-smoothstep(-3.,-1.9,t)))
 	trails.set_shader_parameter("flight",t)
 	flames.set_shader_parameter("flight",t)
 	flames.set_shader_parameter("thrust",smoothstep(-5.,-4.4,t)*(1.-smoothstep(-2.,-1.,t)))
-	var open=smoothstep(-1.9,-.1,t)*(1.-smoothstep(3.4,4.7,t))
+	var open=smoothstep(-1.9,-.45,t)*(1.-smoothstep(1.2,2.,t))
 	for door in doors:
 		door.rotation.z=signf(door.position.x)*open*1.69
-	payload.visible=t<IMPACT and t>=-1.9
-	if t<RELEASE:
-		payload.global_transform=global_transform*Transform3D(Basis(Vector3.RIGHT,PI*.5).scaled(Vector3.ONE*1.9),Vector3.DOWN*(.33+1.67*smoothstep(2.55,RELEASE,t)))
-	elif payload.visible:
-		var f=(t-RELEASE)/(IMPACT-RELEASE)
-		var start=(global_basis*Basis(Vector3.RIGHT,PI*.5)).orthonormalized()
-		payload.basis=start.slerp(Basis.from_euler(Vector3(.68*(1.-f),f*2.,0.)),smoothstep(0.,.29,f)).scaled(Vector3.ONE*1.9)
-		payload.global_position=at+Vector3.UP*(HEIGHT-2.)*(1.-f*f)+(ahead*20.-across*33.6)*(1.-f)
+	payload.visible=t>=-2. and t<IMPACT
+	if not payload.visible:return
+	# Keep the rack pose through door travel. Pitch only after the fins clear.
+	var f=clampf((t-RELEASE)/(IMPACT-RELEASE),0.,1.)
+	var lag=maxf(0.,(f-.1)/.9)
+	var pitch=PI*.5-atan2(2.*(HEIGHT+RACK_Y)*f,SPEED*IMPACT*(1.-.88*lag/.9))*smoothstep(.84,1.65,t)
+	var pose=global_basis*Basis(Vector3.RIGHT,pitch)
+	var center=to_global(Vector3.UP*RACK_Y)
+	if t>RELEASE:
+		# The animation starts with the carrier's tangent and eases behind it.
+		center=at+across*(SPEED*IMPACT*(f-.44*lag*lag-.56))+Vector3.UP*(HEIGHT+RACK_Y)*(1.-f*f)
+	payload.global_transform=Transform3D(pose.scaled(Vector3.ONE*SCALE),center)
