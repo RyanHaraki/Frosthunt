@@ -20,7 +20,7 @@ func _process(_dt):
 			var ear=beast(0)
 			ear.a=0.
 			ear.p=site+Vector3.FORWARD*distance
-			sense(ear)
+			raptors.behavior.sense(ear)
 			if (ear.hunt.mode=="search")!=(distance<=18.) or ear.hunt.quarry:errors.append("radio static range")
 		elapsed+=.3
 	equip(0)
@@ -34,22 +34,22 @@ func _process(_dt):
 		var listener=beast(i)
 		listener.a=0.
 		listener.p=site+Vector3.FORWARD*[25.,45.,45.1][i]
-		sense(listener)
+		raptors.behavior.sense(listener)
 		if i==2:
 			if listener.hunt.mode=="search":errors.append("out of range")
 			listener.p=site+Vector3.FORWARD*44.
 			elapsed+=1.
-			sense(listener)
+			raptors.behavior.sense(listener)
 		if listener.hunt.mode!="search" or listener.goal!=site or listener.hunt.quarry or listener.hunt.head_lead<=0.:
 			errors.append(["scanner investigation",i])
 		listener.hunt.sound_left=.3
-		sense(listener)
+		raptors.behavior.sense(listener)
 		if listener.hunt.sound_left>.31:errors.append("repeated scan reaction")
 	elapsed+=scanner.SWEEP
 	var late=beast(3)
 	late.a=0.
 	late.p=site+Vector3.FORWARD*40.
-	sense(late)
+	raptors.behavior.sense(late)
 	if late.hunt.mode=="search":errors.append("expired scan")
 	# Start outside earshot. Enter warning range well before leap distance.
 	var attacker=beast(4)
@@ -62,17 +62,17 @@ func _process(_dt):
 	u.p=site+Vector3.FORWARD*120.
 	attacker.goal=u.p
 	tick=0
-	move_raptor(attacker,1./60.)
+	raptors.behavior.move_raptor(attacker,1./60.)
 	if attacker.cry>0.:errors.append("distant warning wasted")
 	u.p=site+Vector3.FORWARD*36.
 	attacker.goal=u.p
-	move_raptor(attacker,1./60.)
+	raptors.behavior.move_raptor(attacker,1./60.)
 	if attacker.cry<=0. or attacker.charge>0.:errors.append("missing early roar")
 	attacker.cry=0.
-	rush_warning(attacker,true)
+	raptors.behavior.rush_warning(attacker,true)
 	if attacker.cry>0.:errors.append("repeated roar")
-	rush_warning(attacker,false)
-	rush_warning(attacker,true)
+	raptors.behavior.rush_warning(attacker,false)
+	raptors.behavior.rush_warning(attacker,true)
 	if attacker.cry<=0.:errors.append("missing second rush")
 	if not (run_gain(2.)>run_gain(20.) and run_gain(20.)>run_gain(50.) and RUN_REACH>65.):
 		errors.append("running footfall range")
@@ -90,7 +90,7 @@ func _process(_dt):
 			u.low=false
 			record_contact(u,point,level,debris.EXTRA)
 			tick=0
-			sense(d)
+			raptors.behavior.sense(d)
 			# Move out of earshot. The animal must remember the contact.
 			u.noise=0.
 			u.p=valley.ground(800,800)
@@ -122,7 +122,7 @@ func _process(_dt):
 		var peak=0.
 		for frame in 135:
 			d.hunt.hold(d,1./60.)
-			gait.pose(d,r,d.p,0.,0.,valley,elapsed)
+			raptors.gait.pose(d,r,d.p,0.,0.,valley,elapsed)
 			var shift=-side*r.get_node("Skull").position.x
 			peak=maxf(peak,shift)
 		if peak>.45 and absf(r.get_node("Skull").position.x)<.05:peeks+=1

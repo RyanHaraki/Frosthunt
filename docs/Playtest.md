@@ -1,6 +1,6 @@
 # Frosthunt · Playtest guide
 
-Use this build on all four computers. Open Frosthunt-Fieldtest.app on Mac or Frosthunt-Fieldtest.exe on Windows x64. Select Hunt solo. Choose a reserve. Use a mouse with two buttons.
+Use this build on all four computers. Open Frosthunt-Fieldtest.app on Mac or Frosthunt-Fieldtest.exe on Windows x64. Select **Hunt solo**. Choose a reserve. Select at least one species. Click **Hunt solo** on the animal list.
 
 The host can enable **Allow friendly fire** before selecting **Host hunt**. It starts off. **Hunt again** keeps the setting. Friendly hits use the same penetration, organ damage and blood loss rules as raptor wounds. Brain hits kill immediately. Injuries to the spine, lungs or legs slow movement. Blood loss can kill a hunter after the shot. They do not count as hunting kills.
 
@@ -10,9 +10,19 @@ There are no respawns. Click **Hunt again** to start a fresh hunt on the same ma
 
 Cross the reserve boundary to hear the company radio warning. Follow the arrow back within 5 seconds to cancel the strike. Each hunter has a separate timer. Once the timer expires, the company sends a stealth bomber. Only the hunter who stayed outside loses the hunt. The flight and explosion play for 35.5 seconds. Impact follows release by 3.5 seconds. Check for NEW ORDERS on the first visor and radio audio from both pilots. The doors open first. The bomb clears the bay before it tilts, and the aircraft crosses overhead after release. Listen for “Boundary violation resolved” before the death menu. The blast flattens trees and scatters debris in the eliminated hunter’s view. Surviving hunters keep their original cover.
 
+## Choose your animals
+
+Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species and counts for that reserve. Clear any species you want to exclude. Click the hunt button below the list. The host sets the selection for everyone. On the **Hunt over** screen, change the selection under **Next hunt** before you click **Hunt again**.
+
+### Parasaurolophus in Frostpine Valley
+
+Look for three herds of four near low, open ground. One animal watches while the others graze. If a head lifts, stop moving. A frightened herd can trample you. Nearby raptors can investigate an alarm call.
+
+Press **8** to raise the caller. Scroll to **Parasaurolophus** and left-click. Listen for one animal to answer. Look for broad, round-toed prints. Hold **E** to identify a print. Press **E** near a kill to examine the wound path.
+
 ## Four hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km. Choose 24 Utahraptors, 12 Parasaurolophus, or both. The feeding grounds change each hunt.
 
 | Reserve | Inspiration | Route to try |
 |---|---|---|
@@ -89,7 +99,7 @@ Face a tree shadow about six metres ahead. Sprint across it, then back up. Check
 
 Use the same build on all computers. The host can invite up to three friends.
 
-1. Select **Multiplayer → Host hunt** and choose a reserve.
+1. Select **Multiplayer → Host hunt** and choose a reserve. Select the species. Click **Host hunt**.
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
 3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
 
@@ -165,8 +175,8 @@ Press N during a hunt. Click a switch or press its number. Press N again to resu
 |---|---|
 | 1 | Bright amber shows fast recognition ahead. Dim amber shows peripheral vision or partial cover. The outer line shows the limit in the open. The field estimates cover. PARTIAL shows the visual recognition rate through foliage at your position. |
 | 2 | Cyan rings show crouch-walking, walking and sprinting. The active ring follows your movement. A dashed purple ring shows gunshot range with your current weapon. |
-| 3 | Press M to see current positions and headings for all living raptors. Switch this off to restore your survey and sightings. |
-| 4 | Pink silhouettes show raptors through trees, hills and fog. Each label gives an ID and distance. |
+| 3 | Press M to see current positions and headings for all living hunt animals. Switch this off to restore your survey and sightings. |
+| 4 | Pink silhouettes show hunt animals through trees, hills and fog. Each label gives an ID and distance. |
 | 5 | Raptor intent. The dashed gold line ends at the last clue. The solid green line ends at the next movement target. |
 | 6 | Instant map teleport. Press M and click your destination. Solo and host only. |
 
@@ -186,7 +196,7 @@ You can walk, sprint, crouch and jump with the map open. The mouse controls the 
 
 ## Choose an approach
 
-Select the tool after binoculars or press **8** to raise the electronic caller. Watch the amber pixels light up as you raise the caller and fade as you lower it. Listen for rising beeps on startup and falling beeps on shutdown. You can call during startup. The amber screen shows the selected species. Only Raptor is available. Left-click or press **Enter** to call. Each press plays a new variation immediately. Press **8** or **Esc** to return to your previous gear. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
+Select the tool after binoculars or press **8** to raise the electronic caller. Watch the amber pixels light up as you raise the caller and fade as you lower it. Listen for rising beeps on startup and falling beeps on shutdown. You can call during startup. The amber screen shows the selected species. Scroll to choose a species from the current hunt. Left-click or press **Enter** to call. Each press plays a new variation immediately. Press **8** or **Esc** to return to your previous gear. Listen for an answer. A raptor may ignore you, call back or walk toward the area where it heard the call. It can still see you or hear your footsteps. Three calls within 14 seconds can scare a raptor away. Calls from nearby teammates count too.
 
 Watch the edges of clearings. Raptors prefer dense jungle and wait near open ground. Some groves have extra trees, ferns and tall grass. Look for new boulders and small rock groups. Tall grass bends when a nearby raptor moves. A crouching animal can disappear behind the same grass. Grass can block sight in either direction. Moving through tall grass makes a soft rustle. Crouch to reduce the sound. Raptors can hear a rustle even when grass blocks their view. Raptor colours vary by home territory and stay the same when the animal travels.
 
@@ -194,13 +204,13 @@ Try the western jungle for cover. Dense pockets of young palms and broad ferns i
 
 ## Sweep for prints
 
-Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all directions. It crosses the landscape in 2.4 seconds. A low pulse rises and fades with the wave. The scanner cycles through four sounds in random order. A short, high tone confirms the first footprint. Other hunters hear the same burst in 3D. Its volume drops with distance and reaches zero at 45 m. Only you hear the footprint confirmation. Raptors within 45 m can hear the sweep in any direction, even through cover. Crouching does not quiet the scanner. A raptor can investigate where you started the scan. Move quietly to leave that spot. Lowering the scanner does not silence the pulse. Turn to see the points on the ground and trees. Footprints from all living raptors glow amber as the wave reaches them, even when you follow another trail. The highlights fade after a few seconds. Rocks, trunks and terrain can hide prints and block direction readings.
+Lower your sights or binoculars. Tap **T** to send a blue wave 120 m in all directions. It crosses the landscape in 2.4 seconds. A low pulse rises and fades with the wave. The scanner cycles through four sounds in random order. A short, high tone confirms the first footprint. Other hunters hear the same burst in 3D. Its volume drops with distance and reaches zero at 45 m. Only you hear the footprint confirmation. Raptors within 45 m can hear the sweep in any direction, even through cover. Crouching does not quiet the scanner. A raptor can investigate where you started the scan. Move quietly to leave that spot. Lowering the scanner does not silence the pulse. Turn to see the points on the ground and trees. Footprints from all living hunt animals glow amber as the wave reaches them, even when you follow another trail. The highlights fade after a few seconds. Rocks, trunks and terrain can hide prints and block direction readings.
 
 Hold **T** to study the last scan. The top of the dial points forward. The amber fan shows the estimated direction of travel. Each bar represents one matching footprint, up to three. One print gives a wide estimate. Two or three matching prints narrow it. The scanner starts with the closest print. At a crossing, check the age and size of the prints before you follow them.
 
 Look for amber dots on the handheld LiDAR dial. Listen for one short ping per new dot. Each dot marks where the sweep detected a living raptor or other animal. Solid obstacles block detection. The dial rotates as you turn. Each dot shows the last detected position until the next scan is ready or the animal dies. These dots appear only on your scanner.
 
-Only live raptor tracks give a bearing. Wildlife tracks in snow also light up. Prints from dead raptors stay on the ground without a highlight. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
+Only tracks from living hunt animals give a bearing. Wildlife tracks in snow also light up. Prints from dead hunt animals stay on the ground without a highlight. A raptor may have turned or doubled back. Release **T** and tap again for a new sweep. Right-click to lower the scanner early. The sweep continues when you put the scanner away or switch equipment.
 
 ## Follow a trail
 

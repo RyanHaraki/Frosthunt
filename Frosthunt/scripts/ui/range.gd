@@ -95,11 +95,11 @@ func spawn():
 	game.projectiles.clear()
 	game.reports.clear()
 	game.plasma_fx.clear_range()
-	game.models[0].get_node("Cinder").set_hits([])
+	game.slots[0].marks(game.models[0],[])
 	if actor:actor.set_hits([])
 	for body in game.remains:
 		body.model.queue_free()
-		body.rag.queue_free()
+		body.kind.dispose_body(body)
 	game.remains.clear()
 	game.nearest=null
 	game.trails.history.clear()

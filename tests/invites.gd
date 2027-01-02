@@ -24,6 +24,7 @@ func run():
 		game.network_menu.get_node("Host hunt").pressed.emit()
 		game.lan_only.button_pressed=lan
 		game.reserves.get_node("Blackwater Basin").pressed.emit()
+		game.quarry.launch.pressed.emit()
 		while not lan and game.invite_code.is_empty():
 			if Time.get_ticks_msec()>deadline:return fail(game.invite_notice.text)
 			await process_frame

@@ -9,11 +9,11 @@ var feeding=[]
 var land
 
 # Re-roll the eighteen feeding grounds each hunt. Keep a few near water.
-func roll_dens(valley):
+func roll_dens(valley,count=valley.population):
 	var dens=PackedVector2Array()
 	var edge=valley.extent*.90
 	var separation=minf(300.,edge*.29)
-	while dens.size()<valley.population:
+	while dens.size()<count:
 		for attempt in 2000:
 			var a=Vector2(randf_range(-edge,edge),randf_range(-edge,edge))
 			var p=valley.ground(a.x,a.y)
@@ -26,7 +26,7 @@ func roll_dens(valley):
 					break
 			if not spaced or valley.walk(p).distance_to(p)>.03:continue
 			dens.append(a)
-			if dens.size()<=valley.paired:dens.append(a)
+			if dens.size()<count and dens.size()<=valley.paired:dens.append(a)
 			break
 	return dens
 
@@ -136,7 +136,7 @@ func ribs(fresh=false):
 	return st.commit()
 
 func build(d):
-	var food=feeding[d.id]
+	var food=feeding[d.id-d.kind.first]
 	if not food.is_finite():food=d.home
 	var bed=food
 	var blind=food

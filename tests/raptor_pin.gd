@@ -14,7 +14,7 @@ func _process(_dt):
 	d.a=PI
 	d.hunt.mode="rush"
 	d.hunt.quarry=true
-	alert(d,2,10.,false)
+	raptors.behavior.alert(d,2,10.,false)
 	d.fresh=1.
 	d.reaction=0.
 	d.cry=1.
@@ -31,7 +31,7 @@ func _process(_dt):
 		return
 	for i in 90:think(d,dt)
 	if not is_equal_approx(u.hp,39.) or not is_equal_approx(hunter_state(u),-2.5):errors.append("health clock")
-	if not is_equal_approx(attack_pose(d),33.5):errors.append("bite clock")
+	if not is_equal_approx(d.kind.encode_pose(d),33.5):errors.append("bite clock")
 	set_gear(2,1,0)
 	queue_travel(2,Vector2.ZERO)
 	if u.gear!=0 or u.has("journey"):errors.append("input during attack")
@@ -51,7 +51,7 @@ func _process(_dt):
 	if restrained(u) or not is_equal_approx(u.hp,39.):errors.append("recovery")
 	var second=pack[1]
 	second.p=valley.ground(0,13.66)
-	if not pounce(second,2):errors.append("second attack")
+	if not raptors.behavior.pounce(second,2):errors.append("second attack")
 	for i in 179:think(second,dt)
 	if u.hp<=0.:errors.append("early death")
 	think(second,dt)

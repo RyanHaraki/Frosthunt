@@ -12,9 +12,11 @@ with tempfile.TemporaryDirectory() as tmp:
     shutil.copytree(root / "Frosthunt", project, ignore=shutil.ignore_patterns(".godot"))
     args = [godot, "--headless", "--path", str(project)]
     subprocess.run(args + ["--import"], check=True, timeout=180)
+    for mode in ("herd_only", "mixed"):
+        subprocess.run(args + ["--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
     script = project / "hunt.gd"
     source = script.read_text()
-    for test in ("peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "caller.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd", "hunters.gd", "friendly_fire.gd"):
+    for test in ("herd.gd", "peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "caller.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd", "hunters.gd", "friendly_fire.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "range" if test == "range.gd" else "solo"], check=True, timeout=45)
     for test in ("frontier.gd", "tundra.gd"):
@@ -29,7 +31,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for test in ("menus.gd", "exits.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60"], check=True, timeout=45)
-    for test in ("basin.gd", "water_steps.gd", "bamboo.gd", "replay.gd", "structures.gd", "fauna_fall.gd"):
+    for test in ("raptor_pin.gd", "basin.gd", "water_steps.gd", "bamboo.gd", "replay.gd", "structures.gd", "fauna_fall.gd"):
         script.write_text(source + "\n" + (root / "tests" / test).read_text())
         subprocess.run(args + ["--fixed-fps", "60", "--", "solo", "map=4"], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/raptor_fall.gd")], check=True, timeout=45)

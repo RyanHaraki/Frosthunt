@@ -1,9 +1,7 @@
-extends RefCounted
+extends "res://scripts/animals/state.gd"
 # Only sense() supplies observations. Navigation uses the last observation,
 # never the hunter's present transform behind cover.
 const UP=Vector3.UP
-var mode="roam"
-var head_yaw=0.
 var glance_at=Vector3.ZERO
 var glance_left=0.
 var glance_id=0
@@ -17,7 +15,6 @@ var point=Vector3.ZERO
 var timer=0.
 var sprint_clue=false
 var sound_only=false
-var quarry=false
 var last_direction=Vector3.ZERO
 var sector=-1
 var listen_until=0.
@@ -26,13 +23,11 @@ const APPROACH_RANGE=30.
 var replan=0.
 var flank=1
 var covered=false
-var last_volley=-1
 var escape=Vector3.ZERO
 var flight_start=Vector3.ZERO
 var flight_range=0.
 var flight_step=Vector3.ZERO
 var patience=9.
-var posture=0 # 1 crouched, +/-2 looking around a trunk
 var watched=false
 var exposed=false
 var spotted=0.
@@ -41,7 +36,6 @@ var tree=false
 var stopped=false
 var peek_time=0.
 var rest=0.
-var voice_gap=0.
 var next_breath=2.1
 var next_leaves=3.6
 var crouch=0.
@@ -182,8 +176,6 @@ func begin(d,heading,sprint=false):
 	covered=false
 	d.reaction=.08 if mode=="rush" else .15
 
-func flat(v):
-	return Vector3(v.x,0,v.z).normalized()
 
 func route(d,land,flee):
 	if flee:

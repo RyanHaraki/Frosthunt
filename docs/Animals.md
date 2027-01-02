@@ -1,0 +1,63 @@
+# Add a huntable animal
+
+Start with [the species contract](../Frosthunt/scripts/animals/species.gd). Use [Parasaurolophus](../Frosthunt/scripts/paras/species.gd) for a skinned herd animal. Use [Utahraptor](../Frosthunt/scripts/raptors/species.gd) for a predator with a physical fall.
+
+## Register the species
+
+1. Create a folder under `Frosthunt/scripts` for the species.
+2. Extend `res://scripts/animals/species.gd`. Implement each abstract method.
+3. Add one entry to [catalog.gd](../Frosthunt/scripts/animals/catalog.gd). Use a unique key, display name, script and unused positive power of two.
+4. Set a positive count for each supported reserve. Omit all other reserves.
+5. Keep existing bits and catalog order stable. Update the multiplayer version when the catalog or network format changes.
+
+| Reserve | ID |
+| --- | --- |
+| Frostpine Valley | 0 |
+| Blackwater Basin | 4 |
+| The Ashlands | 5 |
+| The Frozen Frontier | 6 |
+
+The catalog supplies the menu, replay selection, caller order, expected survey size and network slots. The host sends the selected bits and anchors. Each peer builds the same contiguous slots in catalog order. Use `first` and `count` for a species range. Use `d.id` for a global slot.
+
+## Create an animal
+
+- Return exactly `count` walkable XZ anchors from `roll(game)`. The host chooses the locations.
+- Use `Entity.create(i,self,point,State.new())` in `spawn`. Extend [state.gd](../Frosthunt/scripts/animals/state.gd) for additional perception state.
+- Keep individual state on the returned dictionary. All members of one species share the same behavior object.
+- Use `setup_sites` and `survey_sites` for custom feeding signs. The defaults use ground positions without bones.
+- Set `print_scale` for size. Set `print_flags` to 64 for a broad pad or 0 for pointed toes.
+
+## Add behavior and sound
+
+Run decisions in `think` on the host. Advance bleeding, death timers and respawns. Update position, yaw, speed, gait phase and activity. Use the terrain and cover queries in the hunt. Handle nearby shots in `startled` and hits in `after_hit`.
+
+Set `caller_plate`, `caller_range` and a nonempty `caller_sounds` array. Implement `hear_caller` for the response. The host selects each sound variation. For animal calls, send `game.hunt_event(game.animal_call,d.id,d.p,event)`. Resolve the event in `play_call`. Use `ambient` for occasional movement cues. Set `predator` and implement `hear_alarm` to investigate herd calls.
+
+Use `art/caller_controls.py` for the caller display. The reference sound generator is `art/audio/paras.py`.
+
+## Add animation, shots and death
+
+- Create the rig in `model`. Put the origin at ground level. Face local negative Z. Use metres.
+- Pose the rig in `animate`. Return chest and head positions in world space from `landmarks`. Return the body position from `center`.
+- Set `anatomy` and `organs`. Extend [wounds.gd](../Frosthunt/scripts/animals/wounds.gd) for the shared penetration, heat and blood loss rules. Return sorted entry and exit spans and model-space joint transforms from `trace`.
+- Apply impact marks in `marks`. Set `trace_radius` to include the entire silhouette.
+- Save serializable pose data in `capture`. Rebuild the pose in `restore`. Use the same joint transforms for inspection, or store animation inputs in the shot pose under `animation`.
+- Start the death animation in `fall`. A null velocity means a guest joined after death. Restore a resting body in that case.
+- Use `update_body`, `move_body` and `dispose_body` for ongoing animation, impacts and cleanup.
+- Set `exam_distance` and `exam_pivot` for the inspection camera.
+
+The default network pose carries the activity number. Override `encode_pose` and `decode_pose` together for a more complex pose. Each animal has one float for this value. The host sends pages of up to 24 animals.
+
+## Verify the integration
+
+Run these commands from the repository root with Godot 4.6.1 on PATH. Set `GODOT` to its full executable path if necessary.
+
+```sh
+python3 tests/run.py
+python3 tests/restart.py --lan --quarry mixed
+python3 tests/restart.py --lan --quarry herd
+```
+
+Add a solo and mixed case in `tests/species.gd`. Check the model, caller, tracks, wound path, score and body cleanup. Check late joins and both replay orders. Verify that an excluded species has no live slots or caller entry.
+
+For a local smoke test, use `godot --path Frosthunt -- solo map=0 animals=3`. The current bits are 1 for Utahraptor and 2 for Parasaurolophus. The shooting range and lobby retain their Utahraptor specimen.

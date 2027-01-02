@@ -43,8 +43,9 @@ func observe(game,active):
 		if not r.visible or game.pack[i].hp<=0 or dist>=game.valley.spot_limit(game.cam.global_position,r.global_position):
 			dwell.erase(i)
 			continue
-		var chest=r.get_node("Core").global_transform*Vector3(0.,0.,-.39)
-		var head=r.get_node("Skull").global_transform*Vector3(0.,.03,-.16)
+		var points=game.pack[i].kind.landmarks(r)
+		var chest=points[0]
+		var head=points[1]
 		var body_visible=visibility(game,chest)
 		var head_visible=visibility(game,head)
 		var zoomed=game.glass.visible or game.optic.visible

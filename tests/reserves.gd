@@ -56,7 +56,7 @@ func _process(_dt):
 	if live.eyes.get_shader_parameter("closed")<.99:errors.append("blink")
 	live._process(.2)
 	if live.eyes.get_shader_parameter("closed")!=0.:errors.append("reopen")
-	var dead=raptor(self)
+	var dead=raptors.model(self,valley.reserve,false)
 	var corpse=dead.get_node("Cinder")
 	if corpse.is_processing() or corpse.coat.get_shader_parameter("atlas")!=atlas:errors.append("dead raptor")
 	dead.free()
@@ -70,7 +70,7 @@ func _process(_dt):
 		if bool(material.get_shader_parameter("open_blades"))!=basin:errors.append(["cover cutout",i])
 	# Old bones and fresh remains each share one textured surface.
 	for fresh in [false,true]:
-		var remains=territories.ribs(fresh)
+		var remains=raptors.territories.ribs(fresh)
 		if remains.get_surface_count()!=1 or remains.surface_get_material(0).albedo_texture!=preload("res://textures/terrain/remains.png"):
 			errors.append(["remains material",fresh])
 		var arrays=remains.surface_get_arrays(0)
@@ -101,8 +101,8 @@ func _process(_dt):
 			for j in i:
 				if dens[i].distance_to(dens[j])<200.:errors.append("shared den")
 		if i<valley.paired and dens[i]!=dens[i^1]:errors.append("pair")
-		if not territories.feeding[i].is_finite():errors.append("feeding")
-	if territories.roll_dens(valley)==dens:errors.append("fixed dens")
+		if not raptors.territories.feeding[i].is_finite():errors.append("feeding")
+	if raptors.territories.roll_dens(valley)==dens:errors.append("fixed dens")
 	for point in [Vector3.ZERO,Vector3(900,0,1100),Vector3(-800,0,-600)]:
 		var p=landing(point,65.)
 		if not valley.can_land(p) or p.y<20.2:errors.append(["landing",p])

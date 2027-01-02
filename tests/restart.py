@@ -8,7 +8,9 @@ import time
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--lan", action="store_true", help="Use local ENet instead of the invite relay")
-transport = "lan" if parser.parse_args().lan else "invite"
+parser.add_argument("--quarry", choices=("basin","mixed","herd"), default="basin")
+options = parser.parse_args()
+transport = "lan" if options.lan else "invite"
 root = Path(__file__).resolve().parents[1]
 command = [os.environ.get("GODOT", "godot"), "--headless", "--max-fps", "60",
            "--path", str(root / "Frosthunt"), "--script", str(root / "tests/restart.gd"), "--"]
@@ -18,7 +20,7 @@ with tempfile.TemporaryDirectory() as room:
     try:
         for role in ("create", "guest"):
             with (Path(room) / role).open("w") as log:
-                games[role] = subprocess.Popen(command + [role, room, transport], stdout=log, stderr=subprocess.STDOUT)
+                games[role] = subprocess.Popen(command + [role, room, transport, options.quarry], stdout=log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 75
         while time.monotonic() < deadline:
             results = [game.poll() for game in games.values()]

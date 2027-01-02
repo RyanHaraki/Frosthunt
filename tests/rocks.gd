@@ -23,7 +23,7 @@ func _process(_dt):
 				if valley.walk(start,true,.51).distance_to(start)>.01:continue
 				var finish=valley.ground(p.x+span.x,p.z+span.z)
 				if not valley.rock_blocked(at-span,at+span):errors.append(["ray",p])
-				for stop in [raptor_move(start,finish),valley.hunter_move(start,finish)]:
+				for stop in [raptors.behavior.raptor_move(start,finish),valley.hunter_move(start,finish)]:
 					if (stop-p).dot(span)>0. or rock.push(stop,.30).distance_to(stop)>.01:
 						errors.append(["crossed",kind,start,p,stop])
 				rushed[kind]=rushed.get(kind,0)+1

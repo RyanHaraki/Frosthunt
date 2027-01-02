@@ -21,15 +21,15 @@ func build(pack,land,reader,feeding):
 		# the feeding site instead of indexing an empty route.
 		if path.is_empty():path.append(d.p)
 		points.append(path[-1])
-		prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF,d.id]))
+		if d.kind.feeding_bones:prints.append_array(PackedFloat32Array([path[-1].x,path[-1].z,d.id*2.4,2.5,2.,rng.randf(),-INF,d.id]))
 		# The last point holds the ribs. Alternate feet heading away from them.
 		for i in range(path.size()-2,0,-1):
 			var p=path[i]
 			var dir=path[i-1]-p
 			var yaw=atan2(-dir.x,-dir.z)
 			var side=i%2
-			var flags=side|(reader.soil(land,p)<<4)
-			var size=.39+.085*float((d.id*17+3)%24)/23.
+			var flags=d.kind.print_flags|side|(reader.soil(land,p)<<4)
+			var size=d.kind.print_width(d.id)
 			prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF,d.id]))
 
 func route(d,land):

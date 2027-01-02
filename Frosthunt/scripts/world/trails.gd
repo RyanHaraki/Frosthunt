@@ -78,8 +78,8 @@ func foot(d,now):
 	var gait=2 if d.speed>=6. else (1 if d.hunt.mode=="stalk" else 0)
 	d.print_gap=rng.randf_range(2.5,4.4)*[1.,.78,1.52][gait]*[1.,.85,1.5,.87][surface]
 	if surface==2 and rng.randf()<.34:return
-	var flags=side|(gait<<1)|(int(d.get("bleeding",false))<<3)|(surface<<4)
-	var size=.39+.085*float((d.id*17+3)%24)/23.
+	var flags=d.kind.print_flags|side|(gait<<1)|(int(d.get("bleeding",false))<<3)|(surface<<4)
+	var size=d.kind.print_width(d.id)
 	put(p,d.a+(.055 if side else -.055),size,0.,float(flags),now,owners[d.id])
 
 func disturb(d,now):
@@ -147,7 +147,7 @@ func refresh(pos,now):
 		var age=now-e[6] if is_finite(e[6]) else 115.
 		var basis=Basis(Vector3.UP,e[2]).scaled(Vector3(e[3],1.,e[3]))
 		multimesh.set_instance_transform(count,Transform3D(basis,p))
-		var variant=e[5]/63. if e[4]==0. else e[5]
+		var variant=e[5]/127. if e[4]==0. else e[5]
 		var fade=1.-smoothstep(8.,46.,age) if e[4]==3. else 1.-smoothstep(LIFE*.8,LIFE,age)
 		# Dead tracks keep their ordinary decal, but only live tracks react to LiDAR.
 		var kind=-1. if e[4]==0. and active(e) else e[4]

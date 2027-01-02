@@ -16,6 +16,7 @@ var dragging=false
 var focus=false
 var fatal=""
 var outfit=-1
+var kind
 var endpoints=[]
 func setup(host):
 	game=host
@@ -48,6 +49,7 @@ func setup(host):
 	hide()
 func open(body):
 	if body.wounds.is_empty():return
+	kind=body.get("kind",game.raptors)
 	outfit=body.get("outfit",-1)
 	wounds=body.wounds
 	angle=.49 if wounds[-1].entry.x>=0 else PI-.49
@@ -82,7 +84,7 @@ func ball(pos,radius,tint):
 	stage.add_child(n)
 	return n
 func full_distance():
-	if outfit<0:return 5.38
+	if outfit<0:return kind.exam_distance
 	return 2.32 if wounds[selected].pose.Core.origin.y<.8 else 3.12
 
 func specimen_for(w):
@@ -106,12 +108,9 @@ func specimen_for(w):
 		hunter.sk.set_bone_pose_rotation(hunter.bones.Head,(core.basis.inverse()*w.pose.Skull.basis).get_rotation_quaternion())
 		if show_marks:hunter.set_hits(hits)
 		return hunter.model
-	var specimen=game.raptor(stage)
-	for n in specimen.get_children():
-		if not w.pose.has(str(n.name)):continue
-		n.transform=w.pose[str(n.name)]
-	game.fold_jaw(specimen)
-	if show_marks:specimen.get_node("Cinder").set_hits(hits)
+	var specimen=kind.model(stage,game.valley.reserve,false)
+	kind.restore(specimen,w.pose.get("animation",w.pose))
+	if show_marks:kind.marks(specimen,hits)
 	return specimen
 
 func rebuild():
@@ -133,7 +132,7 @@ func rebuild():
 			skin.emission=Color(.22,.36,.37)
 		for mesh in specimen.find_children("*","MeshInstance3D",true,false):
 			mesh.material_override=skin
-		var organs=game.hunter_anatomy.organs if outfit>=0 else game.anatomy.ORGANS
+		var organs=game.hunter_anatomy.organs if outfit>=0 else kind.organs
 		for part in organs:
 			var t=w.pose[part[1]]
 			var organ=ball(t*part[2],part[3],Color(part[4]))
@@ -187,7 +186,7 @@ func rebuild():
 	queue_redraw()
 func orbit():
 	var w=wounds[selected]
-	pivot=Vector3(0,1.28,.42)
+	pivot=kind.exam_pivot
 	if focus:pivot=w.entry if w.has("burn_radius") else (w.entry+w.stop)*.5
 	if outfit>=0 and not focus:
 		pivot=Vector3(0,w.pose.Skull.origin.y*.5+.08,0)
@@ -212,7 +211,7 @@ func handle(e):
 				elif e.position.x>642:toggle_focus()
 				elif e.position.x>440:toggle_skin()
 		elif e.pressed and e.button_index in [4,5]:
-			distance=clamp(distance*(.86 if e.button_index==4 else 1.16),.52,10.)
+			distance=clamp(distance*(.86 if e.button_index==4 else 1.16),.52,maxf(10.,kind.exam_distance*1.2))
 			orbit()
 	if e is InputEventKey and e.pressed and not e.echo:
 		match e.keycode:
@@ -242,7 +241,7 @@ func _draw():
 	draw_rect(Rect2(904,96,376,535),Color("172724"))
 	for y in [95,631]:draw_line(Vector2(36,y),Vector2(1244,y),Color("577063"))
 	txt(44,39,"FROSTHUNT    /    FIELD EXAMINATION",15,GOLD)
-	txt(43,76,game.HUNTER.NAMES[outfit] if outfit>=0 else "Utahraptor",30)
+	txt(43,76,game.HUNTER.NAMES[outfit] if outfit>=0 else kind.title,30)
 	txt(929,48,"IMPACT    %02d   /   %02d" % [selected+1,wounds.size()],22,GOLD)
 	var shooter="You" if w.owner==multiplayer.get_unique_id() else ("Host" if w.owner==1 else "Hunter "+str(w.owner).right(4))
 	txt(930,75,shooter+"   /   "+w.weapon+("   /   Pellet "+str(w.pellet) if w.pellet else ""),14,MUTE)

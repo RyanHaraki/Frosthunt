@@ -1,6 +1,6 @@
 extends Node3D
 
-const SPECIES = [preload("res://textures/caller/raptor.png")]
+var plates = [preload("res://textures/caller/raptor.png")]
 var selected := 0
 var world_model := false
 var hands: Node3D
@@ -86,7 +86,7 @@ func _ready():
 	screen.position = Vector3(0,-.035,.004)
 	var lcd = ShaderMaterial.new()
 	lcd.shader = preload("res://shaders/caller_lcd.gdshader")
-	lcd.set_shader_parameter("display", SPECIES[selected])
+	lcd.set_shader_parameter("display", plates[selected])
 	screen.material_override = lcd
 	add_child(screen)
 	if world_model:
@@ -104,10 +104,15 @@ func _ready():
 	add_child(hands)
 	hands.build()
 
+func configure(choices):
+	plates=choices
+	selected=0
+	if screen:screen.material_override.set_shader_parameter("display",plates[0])
+
 func cycle(step: int):
 	direction = step
-	selected = posmod(selected+step,SPECIES.size())
-	screen.material_override.set_shader_parameter("display", SPECIES[selected])
+	selected = posmod(selected+step,plates.size())
+	screen.material_override.set_shader_parameter("display", plates[selected])
 	scroll_time = .28
 
 func reset_screen():

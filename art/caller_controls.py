@@ -36,14 +36,21 @@ for path in [[(47,21),(39,28),(39,33),(35,39),(41,39),(38,38),(42,33),(42,29),(5
 d.polygon([(5,25),(10,20),(10,30)],255)
 d.polygon([(90,25),(85,20),(85,30)],255)
 label(d,'RAPTOR',31,43,255)
-img=Image.new('RGB',(384,216))
-for y in range(216):
-    for x in range(384):
-        a = .98-.23*((x-192)/192)**6-.25*((y-108)/108)**6
-        a += rng.uniform(-.015,.015)-.055*(x%4==0 or y%4==0)
-        rgb=(50,28,8) if lcd.getpixel((x//4,y//4)) else (280,185,51)
-        img.putpixel((x,y),tuple(int(c*a) for c in rgb))
-img.save(out/'raptor.png')
+
+
+def save_screen(filename):
+    img=Image.new('RGB',(384,216))
+    for y in range(216):
+        for x in range(384):
+            a = .98-.23*((x-192)/192)**6-.25*((y-108)/108)**6
+            a += rng.uniform(-.015,.015)-.055*(x%4==0 or y%4==0)
+            rgb=(50,28,8) if lcd.getpixel((x//4,y//4)) else (280,185,51)
+            img.putpixel((x,y),tuple(int(c*a) for c in rgb))
+    assert sum(lcd.crop((12,0,84,40)).getdata()) > 255*100
+    img.save(out/filename)
+
+
+save_screen('raptor.png')
 for call in (True,False):
     img=Image.new('RGB',(192,192))
     d=ImageDraw.Draw(img)
@@ -60,3 +67,17 @@ for call in (True,False):
         d.polygon([(96,38),(32,144),(160,144)],(22,19,17))
         d.polygon([(96,34),(32,136),(160,136)],(207,184,138))
     img.save(out/('call.png' if call else 'arrow.png'))
+
+# A second LCD plate with the long backward crest and a grazing herd silhouette.
+d=ImageDraw.Draw(lcd)
+glyphs.update(S=[15,16,16,14,1,1,30],U=[17,17,17,17,17,17,14],H=[17,17,17,31,17,17,17])
+lcd.paste(0,(12,0,84,54))
+d.polygon([(13,24),(24,21),(39,15),(48,14),(57,16),(63,15),(67,10),
+           (52,5),(53,3),(70,7),(74,10),(80,15),(79,17),(71,15),(67,16),
+           (63,24),(59,26),(61,36),(64,38),(59,38),(55,27),(48,28),
+           (45,31),(42,37),(46,39),(39,39),(39,34),(40,30),(37,24),(33,22)],255)
+d.polygon([(47,24),(51,32),(50,37),(54,39),(47,39),(47,33),(42,27)],255)
+d.polygon([(60,21),(66,30),(65,35),(69,37),(63,37),(63,31),(57,24)],255)
+d.point((72,10),0)
+label(d,'PARASAUROLOPHUS',3,43,255)
+save_screen('parasaurolophus.png')

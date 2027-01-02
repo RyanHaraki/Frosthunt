@@ -62,8 +62,8 @@ func _process(_dt):
 		d.p=p
 		d.speed=1.38
 		players[1].p=p+Vector3.RIGHT*5.
-		if brush_at(b,1.7)!=3 or raptor_surface(d,before)!=2:errors.append("fern")
-		if raptor_surface(d,before)!=-1 or raptor_surface(d,p)!=-1:errors.append("repeat")
+		if brush_at(b,1.7)!=3 or animal_surface(d,before)!=2:errors.append("fern")
+		if animal_surface(d,before)!=-1 or animal_surface(d,p)!=-1:errors.append("repeat")
 		if not (brush_mix(2,0,5.)<brush_mix(2,1,5.) and brush_mix(2,1,5.)<brush_mix(2,2,5.)):errors.append("gain")
 		tested=true
 		break

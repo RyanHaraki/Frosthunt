@@ -34,8 +34,8 @@ func _process(_dt):
 	if tracking.local_marks.any(func(mark):return is_finite(mark[6])):errors.append("expiry")
 	var water=0
 	for r in pack:
-		var plan=territories.build(r)
-		if not territories.feeding[r.id].is_finite():errors.append("no feeding site")
+		var plan=raptors.territories.build(r)
+		if not raptors.territories.feeding[r.id].is_finite():errors.append("no feeding site")
 		if plan.sites[1].distance_to(plan.sites[2])<10.:errors.append("no separation")
 		if plan.sites[4].is_finite():
 			water+=1

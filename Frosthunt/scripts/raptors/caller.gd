@@ -52,7 +52,7 @@ func update(game,d):
 	if not d.has("reply") or game.elapsed<d.reply.at:return
 	var reply=d.reply
 	d.erase("reply")
-	game.voice(d)
+	d.kind.behavior.voice(d)
 	d.call_wait=rng.randf_range(48.,96.)
 	if not reply.approach:return
 	var site=destination(d,reply.source,game.valley)

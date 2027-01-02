@@ -9,7 +9,7 @@ const PALE=Color("edead7")
 const INK=Color("101d20")
 const FRAME=Rect2(873,34,378,455)
 const MINT=Color("6dfac0")
-const TITLES=["Vision field","Hearing range","Live map","X-ray","Raptor intent","Instant map teleport"]
+const TITLES=["Vision field","Hearing range","Live map","X-ray","Animal intent","Instant map teleport"]
 const COLORS=[AMBER,CYAN,RED,PINK,MINT,Color("d9b4ff")]
 var game
 var opened=false
@@ -211,7 +211,7 @@ func xray(d,dist):
 	var px=game.cam.unproject_position(point)
 	if not Rect2(-140,-140,1560,1000).has_point(px) and dist>12.:return
 	if not silhouettes.has(d.id):
-		var copy=game.raptor(viewport)
+		var copy=d.kind.model(viewport,game.valley.reserve,false)
 		for part in copy.find_children("*","MeshInstance3D",true,false):
 			if part is MeshInstance3D:
 				part.material_override=pink
@@ -222,8 +222,7 @@ func xray(d,dist):
 	var original=game.models[d.id]
 	if original.visible:
 		shape.transform=original.transform
-		for part in shape.get_children():part.transform=original.get_node(NodePath(part.name)).transform
-		game.fold_jaw(shape)
+		d.kind.restore(shape,d.kind.capture(original))
 	else:
 		shape.position=d.p
 		shape.rotation=Vector3(0.,d.a,0.)
@@ -373,9 +372,9 @@ func _draw():
 	draw_rect(FRAME.grow(4),Color("070e11ab"))
 	draw_rect(FRAME,Color("122124fa"))
 	draw_rect(FRAME,Color("997d50"),false,1.)
-	text_at(896,75,"Raptor debug",23,PALE)
+	text_at(896,75,"Animal debug",23,PALE)
 	text_at(1204,72,"N  ×",15,AMBER)
-	var details=["Sight cone and cover","Cyan steps   •   Purple gunshot","M   •   %d living raptors" % count,"Silhouettes through cover","Gold clue   •   Green waypoint","Unavailable in range" if game.practice else ("M   •   Click to move immediately" if multiplayer.is_server() else "Host only")]
+	var details=["Sight cone and cover","Cyan steps   •   Purple gunshot","M   •   %d living animals" % count,"Silhouettes through cover","Gold clue   •   Green waypoint","Unavailable in range" if game.practice else ("M   •   Click to move immediately" if multiplayer.is_server() else "Host only")]
 	for i in TITLES.size():
 		var r=row(i)
 		var c=COLORS[i]

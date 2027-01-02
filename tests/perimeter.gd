@@ -1,4 +1,12 @@
 var perimeter_test=false
+# A discontinuous seek queues JPEG decoding. Poll the same timestamp without
+# advancing the simulation, just as the buffered playback test does.
+func wait_for_cut(shot):
+	var deadline=Time.get_ticks_msec()+2000
+	while shot.film.frame!=floori(shot.time*shot.film.FPS):
+		if Time.get_ticks_msec()>deadline or not shot.film.present(shot.time):break
+		OS.delay_msec(1)
+
 func _process(_delta):
 	if not playing or perimeter_test:return
 	perimeter_test=true
@@ -64,8 +72,10 @@ func _process(_delta):
 		return
 	for cut in [perimeter.CABIN,perimeter.REAR,perimeter.BAY]:
 		perimeter.advance(self,cut-.01-shot.time)
+		wait_for_cut(shot)
 		if shot.film.frame!=int(cut*24)-1:errors.append("frame before cut")
 		perimeter.advance(self,cut+.01-shot.time)
+		wait_for_cut(shot)
 		if shot.film.frame!=int(cut*24) or perimeter.lens.visible:errors.append("frame after cut")
 	var wing=shot.wing
 	var rack=wing.to_local(wing.payload.global_position)

@@ -12,15 +12,17 @@ func _process(_dt):
 			u.p=pair[0 if reverse else 1]
 			u.hp=100
 			d.a=PI
-			alert(d,1,4.5,false)
+			raptors.behavior.alert(d,1,4.5,false)
 			d.hunt.mode="rush"
 			d.hunt.quarry=true
 			d.fresh=.17
-			for frame in 540:
+			# Allow nine seconds to catch the hunter, then the full pin clock.
+			for frame in 540+int(MAUL_TIME*60):
+				if frame>=540 and not d.has("maul"):break
 				tick+=1
 				elapsed+=1./60.
 				var before=d.p
-				move_raptor(d,1./60.)
+				raptors.behavior.move_raptor(d,1./60.)
 				if absf(d.p.y-before.y)>.29:errors.append(["drop",before,d.p]);break
 				if u.hp<=0:break
 			print("chase ",pair[0]," ",reverse," ",d.p," ",d.goal," ",d.hunt.mode," ",d.get("route",{}).get("index",-1))

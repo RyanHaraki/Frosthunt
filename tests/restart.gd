@@ -42,6 +42,9 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	hosting=args[0]=="create"
 	var lan=args[2]=="lan"
+	var mode=args[3] if args.size()>3 else "basin"
+	var mask={"basin":1,"mixed":3,"herd":2}[mode]
+	var reserve=4 if mode=="basin" else 0
 	var code=""
 	room=args[1]+"/"
 	var timeout=Timer.new()
@@ -56,7 +59,9 @@ func run():
 	if hosting:
 		game.lan_only.button_pressed=lan
 		game.network_menu.get_node("Host hunt").pressed.emit()
-		game.reserves.get_node("Blackwater Basin").pressed.emit()
+		game.reserves.get_node(game.valley.RESERVES[reserve][0]).pressed.emit()
+		if mode=="herd":game.quarry.rows.get_node("Utahraptor").button_pressed=false
+		game.quarry.launch.pressed.emit()
 		if not lan:
 			while game.invite_code.is_empty():await process_frame
 			code=game.invite_code
@@ -68,11 +73,27 @@ func run():
 		game.connect_button.pressed.emit()
 
 	for round_id in 3:
+		if mode=="mixed":mask=2 if round_id==1 else 3
 		phase="starting hunt "+str(round_id)
 		while not alive() or current_scene.players.size()!=2:await process_frame
 		game=current_scene
-		if game.valley.reserve!=4 or game.death_menu.visible or game.menu.visible or paused:
+		if game.valley.reserve!=reserve or game.death_menu.visible or game.menu.visible or paused:
 			return fail("Wrong reserve or stale menu")
+		if game.selected_species!=mask or game.pack.size()!=game.Species.population(reserve,mask):
+			return fail("Wrong animal selection")
+		if mode!="basin":
+			if game.pack[-1].species!=&"parasaurolophus" or game.roster.size()!=(2 if mask==3 else 1):
+				return fail("Wrong caller or population")
+			# Confirm that the second snapshot page updates on mixed hunts.
+			if not hosting:
+				while game.pack[-1].activity==0 and game.pack[-1].speed==0.:await process_frame
+				game.device.selected=game.roster.size()-1
+				game.sound_caller(game.players[game.multiplayer.get_unique_id()])
+			else:
+				var peer=game.multiplayer.get_peers()[0]
+				while game.players.has(peer) and not game.players[peer].has("call_kind"):await process_frame
+				if not game.players.has(peer):return fail("Guest disconnected before calling")
+				if game.players[peer].call_kind!=game.roster.size()-1:return fail("Wrong guest call")
 		if hosting and game.invite_code!=code:return fail("Invite changed")
 		if not game.players.has(game.multiplayer.get_unique_id()):return fail("Wrong peer ID")
 		for u in game.players.values():
@@ -101,6 +122,11 @@ func run():
 		while not game.death_menu.visible or game.players.values().any(func(u):return u.hp>0):
 			await process_frame
 		await process_frame
+		if hosting and mode=="mixed":
+			var row=game.quarry.rows.get_node("Utahraptor")
+			row.button_pressed=round_id==1
+			await process_frame
+			if game.quarry.mask!=(2 if round_id==0 else 3):return fail("Replay selector")
 		if round_id==0:
 			# The host can play immediately. The guest must opt in.
 			if hosting:

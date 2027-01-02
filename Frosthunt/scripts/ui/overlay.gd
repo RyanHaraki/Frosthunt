@@ -295,7 +295,7 @@ func trail_readout():
 	draw_texture_rect(preload("res://textures/ui/plate.png"),panel,false,Color(.57,.55,.48,.97))
 	draw_rect(panel,Color("211b0f"),false,3.)
 	draw_rect(panel.grow(-3),Color("ad9158"),false,1.)
-	txt(450,570,"UTAHRAPTOR",17,GOLD)
+	txt(450,570,game.slots[int(e[7])%game.slots.size()].title.to_upper(),17,GOLD)
 	txt(716,570,t.heading(e[2]),17,LIGHT)
 	draw_line(Vector2(450,581),Vector2(830,581),Color("8d7952"))
 	txt(450,605,"%s   /   %s   /   %s print   /   %s" % details.slice(0,4),15,Color("f5ebd2"))

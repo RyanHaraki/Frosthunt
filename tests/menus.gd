@@ -15,13 +15,28 @@ func _process(_dt):
 	if not network_menu.visible:errors.append("back from join")
 	network_menu.get_node("Host hunt").pressed.emit()
 	if hunt_mode!=1 or not reserves.visible:errors.append("host reserve")
+	reserves.get_node("Frostpine Valley").pressed.emit()
+	if not quarry.visible or quarry.mask!=3 or playing:errors.append("host animal list")
+	quarry.rows.get_node("Utahraptor").button_pressed=false
+	if quarry.mask!=2:errors.append("herbivore only")
+	quarry.rows.get_node("Parasaurolophus").button_pressed=false
+	quarry.launch.pressed.emit()
+	if not quarry.launch.disabled or playing:errors.append("empty hunt")
+	quarry.rows.get_node("Utahraptor").button_pressed=true
+	if quarry.mask!=1 or quarry.launch.disabled:errors.append("raptor only")
+	quarry.previous.pressed.emit()
+	if not reserves.visible or hunt_mode!=1:errors.append("back from animals")
 	back()
 	if not network_menu.visible:errors.append("back from host")
 	back()
 	commands.get_node("Hunt solo").pressed.emit()
 	if not reserves.visible or hunt_mode!=0:errors.append("solo reserve")
 	if valley.RESERVES.keys()!=[0,4,5,6] or reserves.get_child_count()!=5:errors.append("reserve list")
-	reserves.get_node("The Ashlands").pressed.emit()
+	for place in ["Blackwater Basin","The Frozen Frontier","The Ashlands"]:
+		reserves.get_node(place).pressed.emit()
+		if not quarry.visible or quarry.mask!=1 or quarry.rows.get_child_count()!=1:errors.append(place+" animal list")
+		if place!="The Ashlands":back()
+	quarry.launch.pressed.emit()
 	if not playing or valley.reserve!=valley.ASHLANDS:errors.append("launch Ashlands")
 	var esc=InputEventKey.new()
 	esc.keycode=KEY_ESCAPE

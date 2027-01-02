@@ -22,9 +22,19 @@ Frosthunt is a first-person dinosaur hunting game with the look of early 2000s P
 | ![Jungle cover](docs/screenshots/valley/Jungle-26.png) | ![A raptor at close range](docs/screenshots/raptors/Charge.png) | ![Anatomy and shot path](docs/screenshots/inspection/Heart.png) |
 | Crouch in the grass. Listen for movement before crossing open ground. | Check the last sighting on your map. Follow prints and blood drops from there. | Press **E** at a downed raptor. Rotate the model to see the wound path. |
 
+## Choose your animals
+
+Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species and counts for that reserve. Clear any species you want to exclude. Click the hunt button below the list. The host sets the selection for everyone. On the **Hunt over** screen, change the selection under **Next hunt** before you click **Hunt again**.
+
+### Parasaurolophus in Frostpine Valley
+
+Look for three herds of four near low, open ground. One animal watches while the others graze. If a head lifts, stop moving. A frightened herd can trample you. Nearby raptors can investigate an alarm call.
+
+Press **8** to raise the caller. Scroll to **Parasaurolophus** and left-click. Listen for one animal to answer. Look for broad, round-toed prints. Hold **E** to identify a print. Press **E** near a kill to examine the wound path.
+
 ## Four hunting reserves
 
-Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km and has 24 Utahraptors. Their feeding grounds change each hunt.
+Blackwater Basin covers 1.6 × 1.6 km. All 12 Utahraptors start alone on separate feeding grounds. The Ashlands covers 3 × 3 km and has 20 solo Utahraptors. Frostpine Valley covers 4 × 4 km. Choose 24 Utahraptors, 12 Parasaurolophus, or both. The feeding grounds change each hunt.
 
 Cinder has a pronounced brow, a deeper lower jaw and fine scales around the eyes and muzzle. The cheek flexes with the lower jaw during a bite. The eyelids blink independently of the bite animation. Cinder has a different coat in each reserve. Look for tawny stripes in Frostpine Valley, moss green in Blackwater Basin, rust red in the Ashlands and blue-gray in the Frozen Frontier. The shooting range uses the Frostpine coat.
 
@@ -79,7 +89,7 @@ Both travel modes check footing, headroom and a walking route out and back. Trav
 
 ## Start a hunt
 
-Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**. Choose a reserve. Press **Esc** for **Resume** or **Main menu**. Multiplayer stays live.
+Extract the [latest release](https://github.com/RyanHaraki/Frosthunt/releases/latest). Open Frosthunt and select **Hunt solo**. Choose a reserve and species. Click **Hunt solo**. Press **Esc** for **Resume** or **Main menu**. Multiplayer stays live.
 
 Use the same build on all computers. The host can invite up to three friends.
 
@@ -91,7 +101,7 @@ Press **Z** or **9** to draw or stow the radio. Left-click with the radio in han
 
 Select the caller after binoculars on the equipment wheel or press **8**.
 
-1. Select **Multiplayer → Host hunt** and choose a reserve.
+1. Select **Multiplayer → Host hunt** and choose a reserve. Select the species. Click **Host hunt**.
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.
 3. Each friend selects **Multiplayer → Join hunt**, enters the code and selects **Connect**.
 
@@ -125,6 +135,8 @@ Lower your sights and scroll to highlight an item. Left-click to equip it. Right
 Press **N**, then **1** to show the sight cone. Move across the edge of its view. Watch the amber line turn with the head while the red line follows the body. Step on a twig behind the raptor. Watch the head turn first and the body follow. Switch on **5** to see where the raptor plans to go.
 
 ## Project guide
+
+See [Add a huntable animal](docs/Animals.md) for species registration, behavior, audio, animation and multiplayer tests.
 
 | Folder | Contents |
 | --- | --- |

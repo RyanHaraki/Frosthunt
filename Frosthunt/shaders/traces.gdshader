@@ -30,9 +30,9 @@ void fragment(){
  float rough=.004*sin(117.*p.x)+.004*cos(89.*p.y)+.016*(grit-.5);
  float opacity=1.;
  if(mark.x<.5){
-  int bits=int(round(mark.y*63.));
+  int bits=int(round(mark.y*127.));
   if((bits&1)==1)p.x=-p.x;
-  int soil=bits>>4;
+  int soil=(bits>>4)&3;
   float wear=is_frozen?1.8:.85;
   float stone=soil==2?(is_frozen?1.7:.5):0.;
   rough*=1.+wear*(1.-mark.z)+stone;
@@ -40,6 +40,12 @@ void fragment(){
   d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
   d=min(d,toe(p,vec2(.0,.13),vec2(.014,-.431),.078));
   d=min(d,toe(p,vec2(.065,.117),vec2(.303,-.248),.073));
+  if((bits&64)!=0){
+   d=length((p-vec2(0.,.106))*vec2(.87,1.))-.235;
+   d=min(d,length((p-vec2(-.205,-.105))*vec2(1.,.73))-.118);
+   d=min(d,length((p-vec2(0.,-.204))*vec2(1.,.68))-.133);
+   d=min(d,length((p-vec2(.203,-.116))*vec2(1.,.73))-.119);
+  }
   d+=rough;
   float rim=smoothstep(-.019,.008,d);
   if(is_frozen){

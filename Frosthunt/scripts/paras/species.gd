@@ -1,0 +1,95 @@
+extends "res://scripts/animals/species.gd"
+const Entity=preload("res://scripts/animals/entity.gd")
+const State=preload("res://scripts/animals/state.gd")
+const Model=preload("res://scripts/paras/model.gd")
+const Impact=preload("res://scripts/impact.gd")
+const Anatomy=preload("res://scripts/paras/anatomy.gd")
+var herd=preload("res://scripts/paras/herd.gd").new()
+
+func _init():
+	anatomy=Anatomy.new()
+	print_scale=1.68
+	print_flags=64 # Broad pad, rounded toes
+	trace_radius=6.3
+	exam_distance=9.1
+	exam_pivot=Vector3(0,1.67,.58)
+	organs=Anatomy.VITALS
+	caller_plate=preload("res://textures/caller/parasaurolophus.png")
+	caller_sounds=herd.LURES
+	caller_range=145.
+	sounds={calls=herd.CALLS,steps=[preload("res://audio/movement/foot0.wav"),preload("res://audio/movement/foot1.wav"),preload("res://audio/movement/foot2.wav")]}
+
+func roll(game):
+	return herd.roll_dens(game.valley,count)
+func spawn(game,i):
+	var d=Entity.create(i,self,Vector3.ZERO,State.new())
+	herd.setup(d,first,game.valley,game.dens)
+	return d
+func model(parent,_reserve,_live):
+	var r=Model.new()
+	parent.add_child(r)
+	restore(r,{})
+	return r
+func think(game,d,dt):
+	herd.think(game,d,dt)
+func startled(game,d,_id,incoming,_shot,_wounded):
+	herd.alarm(game,d,d.p-incoming.normalized()*10.)
+func after_hit(game,d,source):
+	herd.alarm(game,d,source)
+func play_call(game,at,kind,_listener,_take,_pitch):
+	herd.play_call(game,at,kind)
+func hear_caller(game,d,source):
+	herd.hear_caller(game,d,source)
+
+func landmarks(r):
+	return [center(r),r.head.global_position]
+func center(r):
+	return r.global_transform*(r.body_frame*Model.CENTER)
+func marks(r,hits):
+	r.set_meta("hits",hits)
+	upload(r,hits)
+func upload(r,hits):
+	var mapped=[]
+	for hit in hits:
+		var joint=Anatomy.BONES.find(hit[0])
+		if joint>=0:mapped.append([r.get_bone_name(joint),hit[1],hit[2],hit[3]])
+	Impact.upload(r.coat,mapped,r)
+
+# Store the animation inputs instead of sending a matrix per bone for every corpse.
+func capture(r):
+	return r.get_meta("pose",{})
+func restore(r,pose):
+	r.set_meta("pose",pose)
+	r.pose(pose.get("time",0.),pose.get("speed",0.),pose.get("raised",1.),pose.get("call",0.),pose.get("down",0.),pose.get("phase",0.),pose.get("yaw",0.))
+	if r.has_meta("hits"):upload(r,r.get_meta("hits"))
+func fall(_game,body,vel):
+	if vel==null:
+		restore(body.model,{down=1.})
+	else:body.collapse=capture(body.model).duplicate()
+func update_body(body,dt):
+	if not body.has("collapse"):return
+	var pose=body.collapse
+	pose.down=minf(1.,pose.get("down",0.)+dt/1.27)
+	pose.speed=move_toward(pose.get("speed",0.),0.,dt*16.)
+	pose.call=0.
+	restore(body.model,pose)
+	if pose.down>=1.:body.erase("collapse")
+
+func animate(game,d,r,base,tilt,bank,slope,distance,dt):
+	r.position=base
+	r.rotation=Vector3(tilt,d.a,bank*.45)
+	r.set_meta("gait_base",base)
+	var prev=capture(r)
+	var raised=move_toward(prev.get("raised",1.),0. if d.activity==herd.GRAZE else 1.,dt*1.65)
+	var call=move_toward(prev.get("call",0.),float(d.activity==herd.CALL),dt*4.)
+	restore(r,{time=game.elapsed+d.id*3.7,speed=d.speed,raised=raised,call=call,phase=d.phase,yaw=d.hunt.head_yaw})
+	d.eye_offset=(r.head.global_position-base).rotated(Vector3.UP,-d.a)
+	d.chest_offset=(center(r)-base).rotated(Vector3.UP,-d.a)
+	var step=int(d.phase/PI)
+	if step==r.get_meta("stride",0):return
+	r.set_meta("stride",step)
+	if d.speed<.45 or distance>84.:return
+	var gain=game.run_gain(distance)+(2. if d.speed>=6. else -5.)
+	var rate=game.cue_rng.randf_range(.51,.66)
+	if not game.splash(base,false,gain,rate,84.,true,false,slope,1.8):
+		game.sample_sound(sounds.steps[step%3],base,false,gain,rate,84.,true,true)

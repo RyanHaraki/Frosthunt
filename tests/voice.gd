@@ -65,7 +65,7 @@ func run():
 			var d=game.beast(0)
 			d.a=0.
 			d.p=site+Vector3.FORWARD*distance
-			game.sense(d)
+			game.raptors.behavior.sense(d)
 			if distance<40.:assert(d.hunt.mode=="search" and d.goal==site and not d.hunt.quarry)
 			else:assert(d.hunt.mode!="search")
 		# Group spawn can fall back to a distant landing. Keep the test peers in range.
@@ -170,7 +170,7 @@ func run():
 				predator.id=-1
 				predator.a=0.
 				predator.p=u.p+Vector3.FORWARD*distance
-				game.sense(predator)
+				game.raptors.behavior.sense(predator)
 				if distance<30.:assert(predator.hunt.mode=="search" and predator.goal==u.p and not predator.hunt.quarry)
 				else:assert(predator.hunt.mode!="search")
 	# Releasing V during silence must still close the radio exactly once.

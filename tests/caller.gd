@@ -21,7 +21,7 @@ func _process(_dt):
 	if caller_checked or not playing:return
 	caller_checked=true
 	var errors=[]
-	caller.rng.seed=73
+	raptors.caller.rng.seed=73
 	var u=players[1]
 	var r=pack[0]
 	r.p=u.p+Vector3.RIGHT*45.
@@ -76,30 +76,30 @@ func _process(_dt):
 	for i in 40:
 		var d=beast(0)
 		d.p=start
-		caller.hear(d,start+Vector3.RIGHT*(caller.RANGE+1.),elapsed,valley)
+		raptors.caller.hear(d,start+Vector3.RIGHT*(raptors.caller.RANGE+1.),elapsed,valley)
 		if d.has("calls_heard"):errors.append("range")
-		caller.hear(d,source,elapsed,valley)
+		raptors.caller.hear(d,source,elapsed,valley)
 		if d.has("called_at") or d.has("detour"):errors.append("instant reply")
 		elapsed+=5.
-		caller.update(self,d)
+		raptors.caller.update(self,d)
 		if d.has("detour"):
 			walked+=1
 			var site=d.detour.site
 			if site.distance_to(source)<18. or site.distance_to(source)>=94. or absf(site.z-source.z)<5.:errors.append("direction")
-			move_raptor(d,.016)
+			raptors.behavior.move_raptor(d,.016)
 			if d.speed>1.4 or not d.has("detour"):errors.append("walk")
 		elif d.has("called_at"):replied+=1
 		if d.mem>0 or d.prey or d.hunt.mode!="roam" or not d.traces.is_empty():errors.append("alert")
-		caller.hear(d,source,elapsed,valley)
+		raptors.caller.hear(d,source,elapsed,valley)
 		if d.hunt.mode=="escape":errors.append("early flight")
-		caller.hear(d,source,elapsed+3.,valley)
+		raptors.caller.hear(d,source,elapsed+3.,valley)
 		if d.hunt.mode=="escape":
 			ran+=1
 			if d.has("reply") or d.has("detour") or d.hunt.escape.x>=0:errors.append("flight")
 		d.hunt.mode="rush"
 		d.prey=1
-		caller.update(self,d)
-		caller.hear(d,source,elapsed+6.,valley)
+		raptors.caller.update(self,d)
+		raptors.caller.hear(d,source,elapsed+6.,valley)
 		if d.has("reply") or d.has("detour") or d.hunt.mode!="rush":errors.append("threat priority")
 	if not walked or not replied or not ran or ran==40:errors.append("variety")
 	print("caller walk ",walked," reply only ",replied," flee ",ran," errors ",errors)

@@ -42,10 +42,10 @@ func _process(_dt):
 		for j in 24:
 			d.p.z-=d.speed/60.
 			tick+=1
-			if j%6==0:sense(d)
-			turn_head(d,1./60.)
+			if j%6==0:raptors.behavior.sense(d)
+			raptors.behavior.turn_head(d,1./60.)
 		if d.fresh<=0. or d.goal!=players[1].p:errors.append("lost visual contact")
-		gait.pose(d,models[0],d.p,0.,0.,valley,elapsed)
+		raptors.gait.pose(d,models[0],d.p,0.,0.,valley,elapsed)
 		var skull=-models[0].get_node("Skull").global_basis.z
 		if gaze(d).dot(sight_eye(d).direction_to(d.goal))<.99 or skull.dot(gaze(d))<.99:errors.append("side gaze")
 	print("flight runs ",runs," issues ",errors)

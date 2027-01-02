@@ -14,15 +14,15 @@ func _process(_dt):
 			u.noise=noise
 			u.low=noise==4.
 			tick+=6
-			sense(d)
+			raptors.behavior.sense(d)
 			var expected=abs(angle)>30 and abs(angle)<70 and noise>0.
 			if (d.hunt.glance_left>0.)!=expected:errors.append([angle,noise,"trigger"])
 			if not expected:continue
 			var where=u.p
 			for j in 15:
-				turn_head(d,1./60.)
+				raptors.behavior.turn_head(d,1./60.)
 				var r=models[0]
-				gait.pose(d,r,d.p,.23,.09,valley,elapsed)
+				raptors.gait.pose(d,r,d.p,.23,.09,valley,elapsed)
 				var look=-r.get_node("Skull").global_basis.z
 				look.y=0.
 				if look.normalized().dot(gaze(d))<.99999:errors.append("skull")
@@ -31,9 +31,9 @@ func _process(_dt):
 			if d.hunt.quarry:errors.append("auto quarry")
 			u.p=d.p+Vector3.BACK*50
 			tick+=6
-			sense(d)
+			raptors.behavior.sense(d)
 			if d.hunt.glance_at!=where:errors.append("unseen")
-			for j in 85:turn_head(d,1./60.)
+			for j in 85:raptors.behavior.turn_head(d,1./60.)
 			if abs(d.hunt.head_yaw)>.12:errors.append("reset")
 	var count=0
 	for b in valley.brush(Vector2i(-8,-4)):
@@ -44,7 +44,7 @@ func _process(_dt):
 		u.noise=18.
 		u.low=false
 		if not valley.screened(hunter_eye(u.p,false),sight_eye(d)):continue
-		sense(d)
+		raptors.behavior.sense(d)
 		if d.hunt.glance_left>0.:errors.append("cover")
 		count+=1
 	print("poses ",poses," cover ",count," errors ",errors)

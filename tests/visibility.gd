@@ -22,7 +22,7 @@ func notice(low,noise):
 	u.noise=noise
 	for i in 60:
 		tick+=6
-		sense(d)
+		raptors.behavior.sense(d)
 		if d.hunt.quarry:return i+1
 	return -1
 
@@ -52,12 +52,12 @@ func _process(_dt):
 	var sprint=notice(false,30.)
 	if stand<=tips or crouch<=stand or walk>=stand or sprint>=walk or sprint<=1:errors.append("rates")
 	var d=hunter_test()
-	sense(d)
+	raptors.behavior.sense(d)
 	if not d.hunt.sound_only or d.hunt.quarry:errors.append("sprint through partial cover")
 	clump(3.,193.)
 	if not valley.screened(a,b) or notice(false,30.)!=-1:errors.append("dense")
 	d=hunter_test()
-	sense(d)
+	raptors.behavior.sense(d)
 	if not d.hunt.sound_only:errors.append("hearing")
 	clump(12.,193.)
 	var near=d.p+Vector3.FORWARD*4.
@@ -72,7 +72,7 @@ func _process(_dt):
 	for j in 81:
 		d.p=Vector3(1,190,18.-j*.15)
 		tick+=6
-		sense(d)
+		raptors.behavior.sense(d)
 		if d.hunt.quarry or d.look>0. or d.mem>0. or d.traces[1].weight>0.:
 			errors.append(["noticed still hunter",j])
 			break
@@ -82,7 +82,7 @@ func _process(_dt):
 	u.noise=STEP_NOISE[0]
 	for j in 3:
 		tick+=6
-		sense(d)
+		raptors.behavior.sense(d)
 	if d.hunt.mode!="search":errors.append("crouch steps")
 	print("recognition ticks (open/tips/deep/crouch/walk/sprint) ",[open,tips,stand,crouch,walk,sprint]," errors ",errors)
 	get_tree().quit(0 if errors.is_empty() else 1)

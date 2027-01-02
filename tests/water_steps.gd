@@ -15,7 +15,7 @@ func _process(_dt):
 			previous=next
 	for p in [Vector3(0,20.47,80),Vector3(-20,20.65,516)]:
 		var deck=valley.walk(p,true)
-		if deck.y<20. or splash(deck,true,-10.,1.) or splash(raptor_step(p),false,-5.,.8):
+		if deck.y<20. or splash(deck,true,-10.,1.) or splash(raptors.behavior.raptor_step(p),false,-5.,.8):
 			errors.append(["wet deck",deck])
 		if boot_contact(deck,Vector3.FORWARD,0.,1,true)!=deck:errors.append("deck offset")
 	var spring=valley.walk(Vector3(-464,77.39,-525),true)
@@ -26,7 +26,7 @@ func _process(_dt):
 	if foot_spray.pool.size()!=foot_spray.LIMIT or foot_spray.pool[0][0].global_position.x!=foot_spray.LIMIT:
 		errors.append("spray reuse")
 	var pool=Vector3(-4,19.26,-591)
-	if water_steps(valley.walk(pool,true))!=DEEP_STEPS or water_steps(raptor_step(pool))!=DEEP_STEPS:
+	if water_steps(valley.walk(pool,true))!=DEEP_STEPS or water_steps(raptors.behavior.raptor_step(pool))!=DEEP_STEPS:
 		errors.append(["pool",valley.walk(pool,true)])
 	if water_steps(Vector3(0,19.95,0))!=SHALLOW_STEPS or water_steps(Vector3(0,20,0))!=null:
 		errors.append("shore")
