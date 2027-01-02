@@ -14,3 +14,11 @@ static func stance(run:float)->float:
 
 static func fore_phase(run:float)->float:
 	return lerpf(2.65,PI,run)
+
+static func run(speed:float)->float:
+	return smoothstep(1.9,7.,speed)
+
+# Keep the wrists loaded through a normal walk. The midpoint is the
+# last possible forefoot contact for tracks and footstep audio.
+static func biped(speed:float)->float:
+	return smoothstep(2.2,5.8,speed)

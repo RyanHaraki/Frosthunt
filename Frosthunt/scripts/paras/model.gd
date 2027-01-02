@@ -38,27 +38,32 @@ func _init() -> void:
 func _around(pivot:Vector3, turn:Basis) -> Transform3D:
 	return Transform3D(turn,pivot-turn*pivot)
 
-func pose(time: float, speed: float, alert: float, calling: float, phase := -1., head_yaw := 0.) -> void:
+func pose(time: float, speed: float, alert: float, calling: float, phase := -1., head_yaw := 0., fore_speed := -1.) -> void:
 	var stride := Limbs.stride(speed)
 	if phase < 0.:
 		phase = time*TAU*speed/stride
 	var walk := smoothstep(0.,.85,speed)
-	var run := smoothstep(1.9,7.,speed)
+	var run := Limbs.run(speed)
+	var upright := Limbs.biped(speed if fore_speed < 0. else fore_speed)
 	var breath := sin(2.1*time)
 	var bob := (.049+.068*run)*walk*sin(phase*2.0-.86)
 	var swaying := walk*sin(phase)
+	# The pelvis sinks under the loaded leg and rises between contacts.
+	bob = lerpf(bob,-.096*cos(2.*phase-TAU*Limbs.stance(run)),upright*walk)
 	var height := 1.85 + bob + .017*breath
 	var rotation_basis := Basis(Vector3.BACK,.029*swaying)*Basis(Vector3.UP,.036*swaying)
 	body_frame = Transform3D(rotation_basis,Vector3(.058*swaying,height,0)-rotation_basis*CENTER)
+	var pitch := .205*smoothstep(.38,1.,upright) + .04*alert*(1.-walk)*(1.-upright)
+	body_frame *= _around(Vector3(0,1.96,.7),Basis(Vector3.RIGHT,pitch))
 	set_bone_pose(0,body_frame)
 	var raised := maxf(maxf(alert,calling),walk*.89)
 	var bend := lerpf(-1.075 + .038*sin(3.*time),.038+.17*calling,raised)
-	bend += .021*breath+.054*walk*cos(2.*phase)
+	bend += .021*breath+.054*walk*cos(2.*phase)-.12*upright
 	var yaw := (head_yaw+.076*sin(.85*time))
 	var neck := _around(NECK,Basis(Vector3.UP,yaw*.51)*Basis(Vector3.RIGHT,bend))
 	var pivot := neck*HEAD
 	var tilt := lerpf(-.904,-.055,raised)+.32*calling+.043*breath
-	var gaze := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt)
+	var gaze := Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt-pitch)
 	var skull := Transform3D(gaze,pivot-gaze*HEAD)
 	set_bone_pose(1,body_frame*_around(NECK,Basis(Vector3.UP,yaw*.195)*Basis(Vector3.RIGHT,bend*.79)))
 	set_bone_pose(2,body_frame*neck)
@@ -71,15 +76,16 @@ func pose(time: float, speed: float, alert: float, calling: float, phase := -1.,
 	var blink := 1.-smoothstep(.012,.128,absf(fposmod(time+sin(.7*time)*.47,4.83)-3.82))
 	eyelids(body_frame*skull,blink)
 	var tail := (.085*sin(1.14*time)+.12*walk*sin(phase-.83))
-	var base := body_frame*_around(Vector3(0,2.,1.27),Basis(Vector3.UP,tail))
+	# Counter the chest rotation at the root of the tail.
+	var base := body_frame*_around(Vector3(0,2.,1.27),Basis(Vector3.UP,tail)*Basis(Vector3.RIGHT,-pitch-.065*upright))
 	set_bone_pose(5,base)
 	set_bone_pose(6,base*_around(Vector3(0,1.704,2.86),Basis(Vector3.UP,.15*sin(time*1.14-.93))*Basis(Vector3.RIGHT,.08*walk*sin(phase*2.-1.))))
 	for side in [-1.,1.]:
 		var ph := phase+(PI if side>0. else 0.)
-		_leg(7 if side<0. else 11,side,true,ph,walk,run,stride)
-		_leg(15 if side<0. else 19,side,false,ph+Limbs.fore_phase(run),walk,run,stride)
+		_leg(7 if side<0. else 11,side,true,ph,walk,run,stride,upright)
+		_leg(15 if side<0. else 19,side,false,ph+Limbs.fore_phase(run),walk,run,stride,upright)
 
-func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float) -> void:
+func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float,upright:float) -> void:
 	var x := s*(Limbs.REAR if rear else Limbs.FRONT)
 	var hip := Vector3(x,1.96,.7) if rear else Vector3(x,1.7,-1.069)
 	var knee := Vector3(x,1.177,.23) if rear else Vector3(x,.91,-.83)
@@ -87,19 +93,30 @@ func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float)
 	var heel := Vector3(x,.158,.724) if rear else Vector3(x,.121,-1.193)
 	var cycle := fposmod(phase/TAU,1.)
 	var stance := Limbs.stance(run)
-	var swing := smoothstep(stance,1.,cycle)
+	var swing := maxf(0.,(cycle-stance)/(1.-stance))
 	var step_size := walk*stride*stance
-	var reach := step_size*(minf(cycle/stance,1.)-.5-swing)
+	var reach := step_size*(minf(cycle/stance,1.)-.5-smoothstep(0.,1.,swing))
 	var lift := walk*(.212+.206*run)*sin(PI*swing)
 	var target := heel+Vector3(0,lift,reach)
+	# Draw the forearms up against the chest. Once airborne, the wrists
+	# move with the shoulder and swing slightly opposite the hind leg.
+	var carry := 0.
+	if not rear:
+		carry = smoothstep(.45,1.,upright)
+		var wrist := Vector3(s*(Limbs.FRONT+.10),.49,-1.49-.105*cos(phase-.5))
+		target = target.lerp(body_frame*wrist,carry)
 	var foot := Transform3D(Basis.IDENTITY,target-heel)
 	var flex := (-.38*lift-.34*reach) if rear else .3*lift
+	flex = lerpf(flex,-.54,carry)
 	var hock := foot*_around(heel,Basis(Vector3.RIGHT,flex))
 	# Solve the moving knee in the sagittal plane. Keep the knee stable when fully extended.
 	var start := body_frame*hip
+	# The shoulder glides with the foot while the forelimb bears weight.
+	if not rear:start.z+=reach*.28*(1.-carry)
 	var end := hock*ankle
 	var a := knee.distance_to(hip)
 	var b_len := ankle.distance_to(knee)
+	if not rear:start=start.move_toward(end,maxf(0.,start.distance_to(end)-a-b_len+.005))
 	var axis := end-start
 	var distance := clampf(axis.length(),absf(a-b_len)+.001,a+b_len-.001)
 	axis = axis.normalized()
@@ -119,7 +136,7 @@ func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float)
 	var lower := Basis(Quaternion((ankle-knee).normalized(),(end-middle).normalized()))
 	var thigh := Transform3D(upper,start-upper*hip)
 	var shank := Transform3D(lower,middle-lower*knee)
-	foot = foot*_around(heel,Basis(Vector3.RIGHT,-lift))
+	foot = foot*_around(heel,Basis(Vector3.RIGHT,lerpf(-lift*(1.-.36*run),-.94+.075*sin(phase),carry)))
 	set_bone_pose(b,thigh)
 	set_bone_pose(b+1,shank)
 	set_bone_pose(b+2,hock)

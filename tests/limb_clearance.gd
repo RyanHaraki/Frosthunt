@@ -49,6 +49,37 @@ func check_pose(key,r):
 		if not p.is_finite() or gap<-.05:
 			if not failures.has(label):print(label," clearance ",gap," at ",p);failures.append(label)
 
+# Check support on level ground independently of track metadata.
+func check_stride(r,speed):
+	var contacts=[false,false,false,false]
+	for frame in 64:
+		r.pose(.3,speed,1.,0.,TAU*frame/64.)
+		check_pose(&"parasaurolophus",r)
+		var loaded=0
+		for j in 4:
+			var b=7+4*j
+			var rear=j<2
+			var x=(Limbs.REAR if rear else Limbs.FRONT)*(-1. if j%2==0 else 1.)
+			var joint=Vector3(x,.57,.94) if rear else Vector3(x,.247,-1.18)
+			var pad=Vector3(x,.012,.599) if rear else Vector3(x,.021,-1.225)
+			if (r.get_bone_pose(b+1)*joint).distance_to(r.get_bone_pose(b+2)*joint)>.002:
+				failures.append(["ankle or wrist gap",speed,frame,j])
+			var height=(r.get_bone_pose(b+3)*pad).y
+			if height<.025:
+				contacts[j]=true
+				if rear:loaded+=1
+			if speed>=5.8 and not rear and height<.4:
+				failures.append(["low forefoot",speed,frame,j])
+		if speed>=5.8:
+			var tail=r.get_bone_pose(6)*Vector3(0,1.59,5.1)
+			var chest=r.body_frame*Limbs.CHEST
+			var hip=r.body_frame*Limbs.HIP
+			if loaded>1 or tail.y<1. or chest.y<hip.y+.15:
+				failures.append(["sprint balance",speed,frame])
+		if failures:return
+	if not contacts[0] or not contacts[1] or (speed<=3.8 and contacts.has(false)):
+		failures.append(["missing contact",speed,contacts])
+
 func _initialize():run.call_deferred()
 func run():
 	for entry in Catalog.ENTRIES:
@@ -61,6 +92,13 @@ func run():
 		game.set_physics_process(false)
 		var d=game.pack[0]
 		var r=game.models[0]
+		if entry.key==&"parasaurolophus":
+			for pace in [1.64,3.,3.8,4.,4.4,5.,5.8,8.,11.2]:
+				check_stride(r,pace)
+				if failures:
+					print(failures)
+					quit(1)
+					return
 		for speed in [0.,2.,8.]:
 			d.speed=speed
 			for i in 32:

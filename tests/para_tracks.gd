@@ -1,5 +1,17 @@
 extends SceneTree
 var errors=[]
+
+# Capture calls before the headless audio backend discards them.
+class FootAudio:
+	var elapsed=0.
+	var valley
+	var cue_rng=RandomNumberGenerator.new()
+	var impacts=[]
+	func run_gain(_distance):return 0.
+	func splash(_p,_local,_vol,_rate,_reach,_linear,_low,_slope,_power):return false
+	func sample_sound(_stream,p,_local,gain,_pitch,_reach,_grounded,_linear):
+		impacts.append([p,gain])
+
 func _initialize():run.call_deferred()
 func run():
 	var g=load("res://hunt.tscn").instantiate()
@@ -31,7 +43,13 @@ func run():
 		survey[int(e[i+5])&193]=true
 	if survey.size()!=4:errors.append("survey feet")
 	var start=v.ground(93.37641,-255.3564)
-	for pace in [1.64,8.]:
+	var audio=FootAudio.new()
+	audio.valley=v
+	var model=g.models[d.id]
+	for pace in [1.64,3.8,4.,8.,11.2]:
+		audio.impacts.clear()
+		var running=pace>=4.
+		var expected=2 if running else 4
 		d.p=start
 		d.phase=0.
 		d.print_step=0
@@ -44,22 +62,40 @@ func run():
 		for i in 121:
 			d.phase=TAU*(i/120.)
 			d.p=v.floor_at(start+Vector3.FORWARD*stride*i/120.)
-			t.foot(d,g.elapsed)
-			t.foot(d,g.elapsed)
+			# Repeated frames with the same phase must not double a contact.
+			for repeat in 2:
+				t.foot(d,g.elapsed)
+				d.kind.animate(audio,d,model,d.p,0.,0.,Vector3.FORWARD,10.,1./60.)
 		var feet={}
 		for e in t.history:
 			var flag=int(e[5])
 			var fore=bool(flag&128)
+			if running and fore:errors.append("sprinting forefoot")
 			var side=1. if flag&1 else -1.
 			feet[flag&193]=true
 			if absf(e[0]-start.x-side*(.54 if fore else .59))>.002:errors.append("stance")
 			if fore!=(e[3]<.45) or not t.active(e):errors.append("size or token")
 			var info=g.tracking.describe(e,g.elapsed)
-			if not info[4] or info[1]!=("Walking" if pace<6. else "Running"):errors.append("metadata")
-		if t.history.size()!=4 or feet.size()!=4:errors.append(["stride",pace,feet,t.history.size()])
+			if not info[4] or info[1]!=("Running" if running else "Walking"):errors.append("metadata")
+		if t.history.size()!=expected or feet.size()!=expected:errors.append(["stride",pace,feet,t.history.size()])
+		if audio.impacts.size()!=expected:errors.append(["audio contacts",pace,audio.impacts.size()])
+		for i in mini(audio.impacts.size(),t.history.size()):
+			var e=t.history[i]
+			var impact=audio.impacts[i]
+			if impact[0].distance_to(v.ground(e[0],e[1]))>.005:errors.append("sound off footprint")
+			if bool(int(e[5])&128)!=(impact[1]<-6.):errors.append("wrong limb gain")
 		var guest=load("res://scripts/world/trails.gd").new()
 		guest.batch(t.pending,g.elapsed,g.elapsed)
 		if guest.history!=t.history:errors.append("network")
 		guest.free()
+	# An abrupt halt must lower the chest without creating new impacts.
+	d.speed=0.
+	audio.impacts.clear()
+	for frame in 16:
+		d.kind.animate(audio,d,model,d.p,0.,0.,Vector3.FORWARD,10.,1./60.)
+		var pose=d.kind.capture(model)
+		if frame==0 and pose.fore_speed<=4.:errors.append("abrupt drop")
+		if frame==15 and pose.fore_speed!=0.:errors.append("failed to settle")
+	if not audio.impacts.is_empty():errors.append("phantom landing")
 	print("Herd tracks and vision ",errors)
 	quit(int(not errors.is_empty()))
