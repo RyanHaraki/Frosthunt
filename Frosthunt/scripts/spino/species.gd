@@ -5,6 +5,7 @@ const Model=preload("res://scripts/spino/model.gd")
 const Anatomy=preload("res://scripts/spino/anatomy.gd")
 const Behavior=preload("res://scripts/spino/behavior.gd")
 const River=preload("res://scripts/spino/river.gd")
+const Fishing=preload("res://scripts/spino/fishing.gd")
 const Voice=preload("res://scripts/spino/voice.gd")
 const Limbs=preload("res://scripts/spino/limbs.gd")
 const UP=Vector3.UP
@@ -43,6 +44,7 @@ func spawn(game,i):
 	d.chest_offset=Model.CENTER
 	d.a=atan2(d.p.x-d.river.route[0].p.x,d.p.z-d.river.route[0].p.z)
 	h.patrol(d)
+	Fishing.stock(game,d)
 	return d
 
 func think(game,d,dt):
@@ -82,16 +84,40 @@ func apply_pose(r,p):
 	r.pose(p.get("time",0.),p.get("speed",0.),p.get("raised",1.),p.get("call",0.),p.get("phase",0.),p.get("yaw",0.),0.,p.get("wade",0.),p.get("swim",0.),p.get("tail_lift",0.),p.get("attack",0.),p.get("claw",0.))
 	if r.land:p.ground=r.ground_samples.duplicate()
 
+# Reserve the fractional part of the feeding pose for jaw timing.
+# Guests that join mid-meal see the next tug at the same time.
+func encode_pose(d):
+	if d.activity==Behavior.FEED:return d.activity+maxf(d.hunt.timer,0.)/16.
+	return float(d.activity)
+
+func decode_pose(d,value):
+	d.activity=roundi(value)
+	if d.activity==Behavior.FEED:d.hunt.timer=(value-d.activity)*16.
+
 func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	r.land=game.valley
 	var old=capture(r)
 	var action=d.activity
 	var fishing=action==Behavior.FISH
 	var catching=action==Behavior.CATCH
-	var call=action==Behavior.WARN or game.elapsed<d.get("calling_until",0.)
-	var raised=move_toward(old.get("raised",1.),0. if fishing else 1.,dt*(1.7 if catching else .85))
-	var roar=move_toward(old.get("call",0.),1. if call and not fishing else 0.,dt*3.2)
-	var attack=move_toward(old.get("attack",0.),float(action==Behavior.BITE),dt*4.2)
+	var call=action in [Behavior.WARN,Behavior.DISPLAY] or game.elapsed<d.get("calling_until",0.)
+	# Aim the snout at the surface as the riverbed slopes away.
+	var dip=clampf(.56+(game.water_level(d.p)-d.p.y-.85)*.58,.1,.92) if fishing else 1.
+	var raised=move_toward(old.get("raised",1.),dip,dt*(1.7 if catching else .85))
+	var held=old.get("held",0.)+dt if catching else 0.
+	var swallow=smoothstep(.82,1.5,held)
+	# Toss the head to turn the fish lengthwise before swallowing it.
+	var toss=.55*sin(swallow*PI)
+	var roar=move_toward(old.get("call",0.),1. if call and not fishing else toss,dt*3.2)
+	var bite=action in [Behavior.BITE,Behavior.MAUL]
+	if action==Behavior.FEED:
+		var cycle=fposmod(Behavior.Predation.FIRST_BITE-d.hunt.timer,Behavior.Predation.INTERVAL)
+		bite=cycle>Behavior.Predation.INTERVAL-.38 and d.hunt.timer>1.
+		var tug=sin(PI*minf(1.,cycle/.75))
+		raised=move_toward(old.get("raised",1.),lerpf(.08,.78,d.swim)+.21*tug,dt*2.3)
+		roar=.17*tug
+	var attack=move_toward(old.get("attack",0.),.31 if action==Behavior.DRAG else float(bite),dt*4.2)
+	if catching:attack=maxf(attack,.2*(1.-swallow))
 	var claw=move_toward(old.get("claw",0.),float(action==Behavior.SWIPE),dt*3.4)
 	var tail=Model.WaterPose.tail_lift(game.valley,base,d.a,d.wade,7.6)
 	r.position=base
@@ -104,12 +130,12 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var fish=r.get_node("Catch")
 	fish.visible=catching
 	if catching:
-		var mount=r.get_bone_pose(3).translated_local(Vector3(0,2.47,-4.63))
-		fish.transform=mount*Transform3D(Basis(UP,PI*.5)*Basis(Vector3.FORWARD,.32*sin(game.elapsed*22.)),Vector3.ZERO)
-		fish.scale=Vector3.ONE*2.
-		if not old.get("caught",false) and distance<64.:
+		var mount=r.get_bone_pose(3).translated_local(Vector3(.08*(1.-swallow),2.52+.10*swallow,-4.63+1.46*swallow))
+		var twist=Basis(UP,lerpf(1.11,PI,swallow))*Basis(Vector3.FORWARD,.32*sin(game.elapsed*22.))
+		fish.transform=mount*Transform3D(twist,Vector3.ZERO)
+		if old.get("held",0.)==0. and distance<64.:
 			game.splash(fish.global_position,false,-3.,.69,64.,true,false,slope,2.)
-	r.get_meta("pose").caught=catching
+	r.get_meta("pose").held=held
 	var steps=Limbs.contacts(d.phase,d.speed)
 	var previous=r.get_meta("steps",steps)
 	r.set_meta("steps",steps)

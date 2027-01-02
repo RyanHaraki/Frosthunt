@@ -198,7 +198,7 @@ func animate_pose(dt,u,w,land,blocked):
 	clock+=dt
 	crouch=move_toward(crouch,float(u.low),dt*4.2)
 	var swimming=land and land.hunter_swimming(u.p)
-	paddle=move_toward(paddle,float(swimming),dt*5.)
+	paddle=1. if u.has("drag") else move_toward(paddle,float(swimming),dt*5.)
 	var calling=u.get("calling",false) and u.hp>0 and not swimming
 	var radio=u.get("radio_held",false) and u.hp>0 and not swimming
 	radio_pose=move_toward(radio_pose,float(radio),dt*4.)
@@ -348,6 +348,8 @@ func animate_pose(dt,u,w,land,blocked):
 		if paddle>0.:
 			var stroke=phase+clock*1.8*(1.-moving)
 			var reach=Vector3(s*(.225+.12*sin(stroke)),-.07+.12*cos(stroke),-.17-.27*cos(stroke))
+			if u.has("drag"):
+				reach=Vector3(-s*.19,.05,-.53) if s>0 else Vector3(-.24,.15+.27*sin(u.drag*11.),-.28)
 			target=target.lerp(root+reach,paddle)
 			tip=tip.slerp(Quaternion(RIGHT,.96),paddle)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)

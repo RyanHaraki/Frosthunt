@@ -16,6 +16,8 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
     for mode in ("spino_only", "mixed"):
         subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/spinosaurus.gd"), "--", mode], check=True, timeout=45)
+    for test in ("spino_ambush.gd", "spino_fishing.gd", "drag.gd", "spino_predation.gd"):
+        subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests" / test)], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/grass_sight.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/peek.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/obstacles.gd")], check=True, timeout=45)

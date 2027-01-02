@@ -103,3 +103,15 @@ Use [Spinosaurus](../Frosthunt/scripts/spino/species.gd) as a skinned predator e
 The proportions follow [Ibrahim et al. (2014), figure 2A](https://d3qi0qp55mx5f5.cloudfront.net/paulsereno/i/docs/14-SCI-Spinosaurus.pdf#page=3). The four-legged gait and folded hands are artistic choices. [Sereno et al. (2022)](https://elifesciences.org/articles/80092) support a two-legged stance.
 
 Use `godot --path Frosthunt -- solo map=4 animals=4` for a single Spinosaurus. Use `animals=5` to include Utahraptors. Check encounters with `tests/spinosaurus.gd` and slope falls with `tests/spino_fall.gd`. Run `python3 tests/restart.py --lan --quarry basin` to check roster changes between hunts.
+
+### Ambushes and feeding
+
+The host sets `d.dive` in metres below the normal swimming position. `Water.sample` limits the dive to the riverbed. Guests recover depth from the transmitted foot position. Keep `d.p`, the rig and shot geometry together. Use `Water.stroke` for the wake. A dive follows the last recognized position and subsequent audible strokes. A submerged animal does not sample the hunter’s current position by sight.
+
+The territory extends 38 m from each of the three deep points in the home pool. A display starts a 24-second defense period. The animal can still attack nearby threats outside the territory.
+
+- [Fishing](../Frosthunt/scripts/spino/fishing.gd) selects live wildlife IDs. The host retires the ID on a catch. Guests ignore later snapshots for that fish.
+- [Predation](../Frosthunt/scripts/spino/predation.gd) tracks a prey slot, then the serial of its ragdoll. The host records a predator kill with owner 0. Feeding uses the same impact events as other carcass damage.
+- [Swimmer drag](../Frosthunt/scripts/hunters/drag.gd) ties a grip to a player ID and life. Only the host advances the timer and accepts escape inputs. The restraint uses the existing player snapshot.
+
+Run `tests/spino_ambush.gd`, `tests/spino_fishing.gd`, `tests/spino_predation.gd` and `tests/drag.gd` through `python3 tests/run.py`. The Basin LAN restart test also verifies guest escape.

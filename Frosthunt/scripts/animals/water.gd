@@ -8,7 +8,18 @@ static func support(land,p:Vector3,draft:float)->Vector3:
 
 static func sample(land,d,host=true):
 	var draft=d.kind.float_depth
-	d.p=support(land,d.p,draft)
+	var level=land.water_level(d.p)
+	if not host:
+		# Network poses already include the vertical displacement.
+		d.dive=maxf(0.,level-draft-d.p.y)
+	elif d.get("dive",0.)>0.:
+		# Navigation resolves obstacles at the surface. Lower the actual
+		# body (including hit volumes) only as far as the bed permits.
+		var bed=land.floor_at(d.p).y
+		d.dive=clampf(d.dive,0.,maxf(0.,level-draft-bed-.06))
+		d.p.y=maxf(bed,level-draft-d.dive)
+	else:
+		d.p=support(land,d.p,draft)
 	var depth=(land.water_level(d.p)-d.p.y)/draft
 	d.wade=smoothstep(.02,1.,depth)
 	d.swim=smoothstep(.75,1.,depth)
@@ -24,6 +35,20 @@ static func pace(d,speed:float)->float:
 	return lerpf(speed,minf(cruise,speed*.78),d.wade)
 
 static func stroke(game,d,r,distance,forward):
+	var depth=d.get("dive",0.)
+	var previous_depth=r.get_meta("submerged",depth)
+	r.set_meta("submerged",depth)
+	if distance<54. and previous_depth>.55 and depth<=.55 and d.swim>.5:
+		game.splash(d.p+forward*2.,false,-1.,.64,54.,true,false,forward,2.4)
+	if depth>.55:
+		# A submerged paddle leaves a spreading wake, without surface footsteps.
+		if DisplayServer.get_name()!="headless" and distance<game.foot_spray.RANGE and d.speed>.4 and game.elapsed>=r.get_meta("next_wake",0.):
+			r.set_meta("next_wake",game.elapsed+.21)
+			var bow=d.p+forward*2.
+			bow.y=game.water_level(bow)
+			for side in [-1.,1.]:
+				game.foot_spray.ripple(bow+forward.cross(Vector3.UP)*side*.62,2.4,true)
+		return
 	var beat=int(d.phase/PI)
 	var previous=r.get_meta("paddle",beat)
 	r.set_meta("paddle",beat)

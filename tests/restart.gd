@@ -120,6 +120,40 @@ func run():
 			if not game.players.has(guest):return fail("Guest vanished")
 		else:
 			mark(ready)
+		if lan and mode=="basin" and round_id==0:
+			phase="escaping an underwater bite"
+			if hosting:
+				var d=game.pack[-1]
+				var u=game.players[game.multiplayer.get_peers()[0]]
+				d.p=game.valley.ground(18.,190.)
+				d.a=-PI*.5
+				game.AnimalWater.sample(game.valley,d)
+				u.p=game.valley.walk(Vector3(23.,20.,190.),true)
+				d.goal=u.p
+				d.hunt.commitment=Vector3.RIGHT
+				d.hunt.enter(d,d.hunt.BITE,.72)
+				d.hunt.struck=false
+				d.hunt.strike(game,d)
+				if not u.has("drag"):return fail("Guest not caught")
+				while u.has("drag"):await process_frame
+				if u.hp<=0:return fail("Guest failed to escape on host")
+				await wait_for("escaped")
+			else:
+				var guest=game.multiplayer.get_unique_id()
+				while not game.players[guest].has("drag"):await process_frame
+				while game.players[guest].get("drag",2.)<1.4:await process_frame
+				if game.cam.position.y>19.5:return fail("Guest camera above water during drag")
+				var key=InputEventKey.new()
+				key.keycode=KEY_SPACE
+				key.pressed=true
+				for count in game.Drag.STROKES:
+					game._input(key)
+					await create_timer(.3).timeout
+					if count+1<game.Drag.STROKES and game.players[guest].get("strokes",0)!=count+1:
+						return fail("Guest stroke mismatch")
+				if game.players[guest].hp<=0 or game.restrained(game.players[guest]):return fail("Guest escape failed")
+				if game.cam.position.y<20.:return fail("Guest camera below water after escape")
+				mark("escaped")
 		if mode in ["mixed","basin"] and round_id==0:
 			phase="synchronizing the fallen animal"
 			if hosting:game.die(game.pack[-1],1,"Blood loss")

@@ -118,6 +118,15 @@ func _draw():
 	if not game.playing:return
 	var me=game.players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:return
+	if me and me.has("drag"):
+		var submerged=smoothstep(0.,.68,game.water_level(game.cam.position)-game.cam.position.y)
+		draw_rect(Rect2(0,0,1280,720),Color(.01,.19,.2,.34*submerged))
+		draw_rect(Rect2(506,589,268,70),DARK)
+		centered(Rect2(506,592,268,24),"Tap SPACE to break free",17,LIGHT)
+		for i in game.Drag.STROKES:
+			draw_rect(Rect2(530+i*45,623,40,7),GOLD if i<me.strokes else Color("475655"))
+		draw_rect(Rect2(530,641,220*clampf(1.-me.drag/game.Drag.DURATION,0.,1.),7),BLUE)
+		return
 	if me and game.restrained(me):
 		draw_rect(Rect2(528,642,224,12),DARK)
 		draw_rect(Rect2(530,644,220*me.hp/100.,8),Color("de573d"))

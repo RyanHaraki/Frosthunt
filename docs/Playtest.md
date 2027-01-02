@@ -16,9 +16,17 @@ Choose a reserve in **Hunt solo** or **Host hunt**. The list shows the species a
 
 ### Spinosaurus in Blackwater Basin
 
-Select one Spinosaurus alone or with 12 Utahraptors. Search the banks near the three deep pools. Follow broad three-toed prints and smaller front prints. Watch the animal fish at the water’s edge and switch from wading to swimming.
+Select one Spinosaurus alone or with 12 Utahraptors. Search the banks near the three deep pools. Follow broad three-toed prints and smaller front prints. Watch the animal switch from wading to swimming. It turns toward individual fish and can miss a catch. Scare a school away before the strike. Check that the animal moves on if no fish come within reach.
 
-Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a reply. A paddle stroke can draw the animal toward you. Move sideways when it warns you and starts a charge.
+In a mixed hunt, watch for a Utahraptor near the pool. Spinosaurus can chase a raptor into the water and feed on its body. The hunter receives no points for this kill.
+
+Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a reply. A paddle stroke can draw the animal toward you.
+
+**Territory.** Approach a fishing pool on foot. A distant intruder can trigger a display. Back away or break sight. Return within 24 seconds to test a faster attack. Move sideways after the animal commits to a charge.
+
+**Ambush.** Swim across the pool in view of Spinosaurus. Watch for the sail to sink and a broken white wake to approach. Each new splash can reveal your position. Change direction when the animal surfaces and commits to the strike.
+
+**Escape.** Tap **Space** five times within four seconds if the jaws catch you. Each short bar records one tap. A teammate can free you by wounding or killing Spinosaurus. Shallow water can also break its grip. Repeat without tapping to test drowning.
 
 Press **E** near the body to check the wound path. A shot through the upper sail can miss the lungs. Watch for a wounded animal to retreat toward water. Check that the body floats after a kill in deep water.
 

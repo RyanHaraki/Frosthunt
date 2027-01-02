@@ -414,6 +414,7 @@ func quit_game():
 			a.stream=null
 	perimeter.stop_audio()
 	if basin_audio:basin_audio.stop_all()
+	if wildlife:wildlife.stop_all()
 	# Menu ambience also needs a mixer tick to release stopped streams.
 	var tree=get_tree()
 	tree.create_timer(.12,true,false,true).timeout.connect(tree.quit)
@@ -750,7 +751,7 @@ func update_bodies(dt):
 			remains.erase(body)
 			continue
 		r.visible=dist<valley.sight+9.
-		if dist<near:
+		if dist<near and not body.wounds.is_empty():
 			nearest=body
 			near=dist
 	for id in hunter_reports:
@@ -1054,6 +1055,10 @@ var snow_tracks
 @rpc("authority","call_remote","unreliable_ordered",2)
 func fauna_frame(data:PackedFloat32Array):
 	if wildlife:wildlife.receive(data)
+
+@rpc("authority","call_remote","reliable")
+func wildlife_eaten(id:int):
+	if wildlife:wildlife.consume(id)
 
 @rpc("authority","call_remote","reliable")
 func wildlife_fall(id,k,at,rotations,velocity,shot,offset,vapor=0,marks=[]):
@@ -1626,7 +1631,11 @@ func _input(event):
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:inspect_own_wounds()
 		return
 	if me and chat_input(event):return
-	if me and restrained(me):return
+	if me and restrained(me):
+		if me.has("drag") and event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_SPACE:
+			if multiplayer.is_server():Drag.struggle(me,me.life)
+			else:break_grip.rpc_id(1,me.life)
+		return
 	if debug_panel.handle(event):
 		if debug_panel.opened and caller_open:stow_caller()
 		return
@@ -2681,7 +2690,8 @@ func snapshot(ids:PackedInt64Array,data:PackedFloat32Array,first:int):
 		players[id]={p=Vector3(data[j],data[j+1],data[j+2]),a=data[j+3],hp=data[j+4],score=int(data[j+5]),ammo=int(data[j+6]),reload=data[j+7],death_impulse=unpack_push(int(data[j+8])) if data[j+4]<=0 and data[j+8]>=0 else Vector3.ZERO,mobility=data[j+8] if data[j+4]>0 and data[j+8]>0 else 1.,life=int(data[j+9]),low=data[j+10]>=2.,lift=fmod(data[j+10],2.)}
 		if data[j+4]<=0 and data[j+8]<0:players[id].vapor=-int(data[j+8])
 		if data[j+4]>0:
-			if data[j+8]<=-5.:players[id].recovery=-5.-data[j+8]
+			if data[j+8]<=-8.:Drag.decode(players[id],data[j+8])
+			elif data[j+8]<=-5.:players[id].recovery=-5.-data[j+8]
 			elif data[j+8]<=-1.:players[id].pin=-1.-data[j+8]
 		unpack_equipment(players[id],int(data[j+11]))
 		j+=12
@@ -3026,13 +3036,19 @@ func check_perimeter(id,u):
 		hunt_event(airstrike,id,u.p,Vector3.FORWARD.rotated(UP,u.a))
 		down_hunter(u,Vector3.ZERO,"Reserve security")
 
-func restrained(u):
-	return u.has("pin") or u.has("recovery")
+const Drag=preload("res://scripts/hunters/drag.gd")
 
-# Living hunters cannot move during the pin or rise. Use negative mobility
-# values for the two clocks without expanding the unreliable snapshot.
+@rpc("any_peer","reliable")
+func break_grip(life:int):
+	if multiplayer.is_server():Drag.struggle(players.get(multiplayer.get_remote_sender_id()),life)
+
+func restrained(u):
+	return u.has("pin") or u.has("recovery") or u.has("drag")
+
+# Reuse mobility while restrained to keep snapshots below the packet limit.
 func hunter_state(u):
 	if u.hp<=0:return death_state(u)
+	if u.has("drag"):return Drag.encode(u)
 	if u.has("pin"):return -1.-u.pin
 	if u.has("recovery"):return -5.-u.recovery
 	return u.mobility
@@ -3224,8 +3240,13 @@ func animate(dt):
 		other.step_pose(dt,u,peer_profile,valley,gun_blocked.bind(id))
 		if restrained(u):
 			other.position=feet
-			other.pin(u.get("pin",MAUL_TIME),u.a-PI,u.get("recovery",0.))
+			if u.has("drag"):
+				if not other.has_meta("struggling"):
+					other.set_meta("struggling",true)
+					splash(feet,id==multiplayer.get_unique_id(),-4.,.77,42.,true,false,Vector3.FORWARD.rotated(UP,u.a),1.6)
+			else:other.pin(u.get("pin",MAUL_TIME),u.a-PI,u.get("recovery",0.))
 			continue
+		if other.has_meta("struggling"):other.remove_meta("struggling")
 		# Remote rigs alternate foot contact when the swing changes sign.
 		if signf(swing)!=signf(cos(other.cycle)) and feet.distance_squared_to(pos)<42.*42.:
 			remote_footstep(feet,u,other.velocity,signf(swing))
@@ -3251,6 +3272,7 @@ func update_ambience(dt):
 # Keep the fallen hunter in view without moving the camera through walls.
 var fall_camera=null
 var pin_camera=null
+var was_dragged=false
 func frame_pin(u):
 	var forward=Vector3.FORWARD.rotated(UP,u.a-PI)
 	var focus=u.p+UP*.72-forward*.28
@@ -3344,6 +3366,9 @@ func _physics_process(dt):
 		valley.update_view(pos)
 		pitch=0.
 		if overlay.opened:toggle_map(false)
+	# On release use the host's surface position, even below the correction threshold.
+	if was_dragged:pos=u.p
+	was_dragged=u.has("drag")
 	if restrained(u):
 		pos=u.p
 		local_jump.clear()
@@ -3479,7 +3504,9 @@ func _physics_process(dt):
 	var t=smoothstep(0.,.77 if weapon.scoped else 1.,aim)
 	var focus=smoothstep(.35,1.,aim) if weapon.scoped else t
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
-	if restrained(u):
+	if u.has("drag"):
+		Drag.frame(self,u)
+	elif restrained(u):
 		frame_pin(u)
 	else:
 		pin_camera=null

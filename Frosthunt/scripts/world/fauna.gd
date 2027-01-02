@@ -23,6 +23,8 @@ var next_slot=0
 signal resting(id,at,pose)
 signal wading(feet,fast)
 var sleeping={}
+var schools={}
+var next_fish=32768 # Outside the procedural cell ID range.
 var land
 
 func setup(world):
@@ -81,6 +83,35 @@ func frontier_kind(p,id):
 	if roll<10 and id%2==0:return FOX
 	return HARE if biome.r>.22 else -1
 
+func stop_all():
+	for a in animals.values():
+		a.sound.stop()
+		a.sound.stream=null
+
+func add_school(center,face):
+	if schools.has(center):return
+	var shoal={center=center,face=face,ids=[]}
+	schools[center]=shoal
+	for side in [-1.,1.]:
+		recruit(shoal,center+Vector3.BACK*side*.85)
+
+func recruit(shoal,p):
+	var id=next_fish
+	next_fish+=1
+	spawn(id,FISH,p)
+	animals[id].school=shoal.center
+	shoal.ids.append(id)
+
+# An eaten fish leaves no corpse or hunter score. Keep the ID retired
+# on guests even if an older unreliable snapshot arrives afterwards.
+func consume(id):
+	if animals.has(id):
+		animals[id].sound.stop()
+		animals[id].node.hide()
+		animals[id].node.queue_free()
+		animals.erase(id)
+	lost[id]=true
+
 func refresh(players):
 	var keep={}
 	for u in players.values():
@@ -118,7 +149,7 @@ func refresh(players):
 			sleeping.erase(id)
 	for id in animals:
 		var a=animals[id]
-		if near_player(a.node.position,players,95.):keep[id]=true
+		if a.has("school") or near_player(a.node.position,players,95.):keep[id]=true
 		else:sleeping[id]=[a.k,a.node.position]
 	prune(keep)
 
@@ -307,10 +338,27 @@ func move_animal(a,dt):
 	m.position=q
 	m.rotation.y=lerp_angle(m.rotation.y,atan2(-a.dir.x,-a.dir.z),minf(1.,dt*(16. if a.state==FLEE else 6.)))
 
-func advance(dt,_t,players):
+func advance(dt,now,players):
+	# Replacement fish enter from deep water after a quiet interval.
+	for shoal in schools.values():
+		if shoal.get("next",0.)>now:continue
+		for id in shoal.ids:
+			if not animals.has(id):
+				shoal.ids.erase(id)
+				shoal.next=now+90.
+				break
+		if shoal.get("next",0.)<=now and shoal.ids.size()<2:
+			var p=shoal.center+shoal.face*6.
+			if not near_player(p,players,10.):
+				recruit(shoal,p)
+				shoal.next=now+90.
 	for u in players.values():scare(u.p,3.)
 	for a in animals.values():
 		decide(a,dt)
+		if a.has("school") and a.state==ROAM:
+			var home=a.school-a.node.position
+			home.y=0.
+			if home.length_squared()>1.96:a.dir=home.normalized()
 		move_animal(a,dt)
 		animate(a,dt)
 

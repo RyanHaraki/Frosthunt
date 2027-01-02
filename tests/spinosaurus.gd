@@ -119,11 +119,13 @@ func run():
 	g.check_debris(1,u,u.p-Vector3.RIGHT*.1)
 	u.noise=0.
 	var warned=false
-	for i in 360:
+	var grabbed=false
+	for i in 660:
 		step(d)
 		if d.activity==B.WARN:warned=true
+		if d.activity==B.DRAG:grabbed=true
 		if u.hp<=0.:break
-	check(warned and u.hp<=0. and d.swim>.99,["swimming attack",d.p,d.activity,warned])
+	check(warned and grabbed and u.hp<=0. and d.swim>.99,["swimming attack",d.p,d.activity,warned])
 	# Track both limb pairs through a full gait cycle on dry soil.
 	u.hp=100.
 	d=place(45.,190.)

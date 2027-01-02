@@ -5,7 +5,14 @@ const Water=preload("res://scripts/animals/water.gd")
 const Voice=preload("res://scripts/spino/voice.gd")
 const Limbs=preload("res://scripts/spino/limbs.gd")
 const UP=Vector3.UP
-enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST}
+enum {PATROL, FISH, CATCH, BASK, CHECK, WARN, CHARGE, BITE, SWIPE, RECOVER, RETREAT, BANK, REST, DIVE, DISPLAY, DRAG, PREDATE, MAUL, FEED}
+const Drag=preload("res://scripts/hunters/drag.gd")
+const Fishing=preload("res://scripts/spino/fishing.gd")
+const Predation=preload("res://scripts/spino/predation.gd")
+var predation=Predation.new()
+var defend_until=0.
+var dive_ready=0.
+var last_stroke=0.
 var station=0
 var ashore=false
 var timer=0.
@@ -68,7 +75,7 @@ func investigate(d,point):
 
 func hear_caller(game,d,source):
 	if d.hp<=0 or source.distance_to(d.p)>d.kind.caller_range:return
-	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER,RETREAT] or quarry:return
+	if d.activity in [WARN,CHARGE,BITE,SWIPE,RECOVER,RETREAT,DIVE,DRAG,DISPLAY,MAUL,FEED] or quarry:return
 	if reply>=0. or game.elapsed<alert_lock:return
 	reply=randf_range(.85,2.1)
 	alert_lock=game.elapsed+7.
@@ -114,14 +121,62 @@ func sense(game,d,interval):
 		quarry=true
 		d.fresh=.28
 		reply=-1.
-		investigate(d,u.p)
-		if best<32. and game.elapsed>=alert_lock:
-			enter(d,WARN,1.16)
-			Voice.emit(game,d,Voice.WARN)
+		confront(game,d,u.p,best)
 	elif heard!=null and d.fresh<=0. and game.elapsed>=alert_lock:
 		quarry=false
 		d.prey=0
 		investigate(d,heard)
+
+# Defend the connected fishing shelves. The first distant intrusion
+# earns a display. Remaining in the core or returning quickly provokes pursuit.
+func territory(d,point):
+	var nearest=INF
+	for pool in d.river.deep:
+		nearest=minf(nearest,flat_distance(point,pool))
+	return nearest
+
+func confront(game,d,point,gap):
+	var core=territory(d,point)<=38.
+	if not core and gap>32.:
+		quarry=false
+		d.prey=0
+		return
+	investigate(d,point)
+	if game.elapsed<alert_lock:return
+	if gap>8. and gap<32. and d.swim>.98 and game.elapsed>=dive_ready and game.water_level(point)>point.y:
+		dive_ready=game.elapsed+14.
+		var contact=game.players[d.prey].get("crunch")
+		last_stroke=contact.until if contact else game.elapsed
+		enter(d,DIVE,6.)
+	elif core and gap>17. and game.elapsed>=defend_until:
+		defend_until=game.elapsed+24.
+		enter(d,DISPLAY,2.1)
+		Voice.emit(game,d,Voice.CALL)
+	elif gap<32. or (core and gap<42.):
+		enter(d,WARN,1.16)
+		Voice.emit(game,d,Voice.WARN)
+
+func stalk(game,d,dt):
+	# Commit to the last observed point. A silent sidestep breaks the
+	# ambush. Only a fresh stroke from this hunter can update the bearing.
+	var u=game.players.get(d.prey)
+	if not u or u.hp<=0. or u.life!=d.life or game.restrained(u):
+		patrol(d)
+		return
+	var sound=u.get("crunch")
+	if sound and sound.life==u.life and sound.until>last_stroke and sound.until>=game.elapsed:
+		last_stroke=sound.until
+		if sound.level>0 and game.water_level(sound.origin)>sound.origin.y and sound.origin.distance_to(d.p)<sound.reach*2.2:
+			d.goal=sound.origin
+	var gap=flat_distance(d.p,d.goal)
+	if timer<=0. or d.navigation.blocked>.45:
+		enter(d,RECOVER,1.4)
+	elif gap<7.6 or d.swim<.98:
+		enter(d,WARN,.82)
+		Voice.emit(game,d,Voice.WARN)
+	else:
+		d.dive=move_toward(d.get("dive",0.),2.58,dt*2.65)
+		move_to(game,d,dt,4.7 if timer>4.9 else 7.)
 
 func turn(d,dir,dt,rate):
 	if dir.length_squared()>.001:d.a=rotate_toward(d.a,atan2(-dir.x,-dir.z),dt*rate)
@@ -163,6 +218,9 @@ func strike(game,d):
 		elif along<2.45 or along>5.65 or absf(lateral)>1.06:continue
 		if not game.valley.clear_line(start,chest):continue
 		struck=true
+		if not claw and Drag.begin(game,d,u):
+			enter(d,DRAG,Drag.DURATION)
+			return
 		game.down_hunter(u,forward*9.+UP*2.,"Spinosaurus claw" if claw else "Spinosaurus bite")
 		return
 
@@ -198,6 +256,7 @@ func attack(game,d,dt):
 		else:d.speed=0.
 		if timer<=.48 and timer+dt>.48:Voice.emit(game,d,Voice.SNAP)
 		if timer<.47 and timer>.18:strike(game,d)
+		if d.activity==DRAG:return
 		if timer<=0.:enter(d,RECOVER,2.6)
 		return
 	if timer<=0.:
@@ -208,13 +267,17 @@ func flat_distance(a,b):
 	return Vector2(a.x-b.x,a.z-b.z).length()
 
 func think(game,d,dt):
+	if d.has("grip") and not Drag.tick(game,d,dt) and d.activity==DRAG and d.hp>0.:
+		enter(d,RECOVER,2.6)
 	if d.hp<=0.:
 		d.dead-=dt
 		if d.dead<=0 and game.players.values().all(func(u):return u.p.distance_to(d.home)>game.valley.sight+35.):
 			game.pack[d.id]=game.beast(d.id)
 		return
 	game.bleed(d,dt)
-	if d.hp<=0.:return
+	if d.hp<=0. or d.activity==DRAG:return
+	if d.activity not in [DIVE,DRAG] and d.get("dive",0.)>0.:
+		d.dive=move_toward(d.dive,0.,dt*4.6)
 	timer-=dt
 	d.mem=maxf(0.,d.mem-dt)
 	d.fresh=maxf(0.,d.fresh-dt)
@@ -226,6 +289,15 @@ func think(game,d,dt):
 		for other in game.pack:
 			if other==d or other.hp<=0. or other.p.distance_squared_to(d.p)>24.*24.:continue
 			if game.valley.clear_line(d.p+UP*2.4,other.p+UP*1.45):other.kind.intimidate(game,other,d.p)
+	if d.activity==DIVE:
+		stalk(game,d,dt)
+		return
+	if d.activity==DISPLAY:
+		turn(d,flat(d.goal-d.p),dt,2.)
+		if timer<=0.:
+			patrol(d)
+			d.mem=2.
+		return
 	if d.activity==RETREAT:
 		move_to(game,d,dt,9.6)
 		if timer<=0. or flat_distance(d.p,d.goal)<2.:
@@ -238,6 +310,7 @@ func think(game,d,dt):
 		reply-=dt
 		if reply<0.:Voice.emit(game,d,Voice.CALL)
 	if (game.tick+d.id)%6==0:sense(game,d,dt*6.)
+	if predation.tick(game,d,dt):return
 	var gap=flat_distance(d.goal,d.p)
 	match d.activity:
 		CHECK:
@@ -266,12 +339,12 @@ func think(game,d,dt):
 				d.speed=0.
 				var face=d.river.route[station].face
 				turn(d,face,dt,1.3)
-				if Vector3.FORWARD.rotated(UP,d.a).dot(face)>.995:enter(d,FISH,2.4)
+				if Vector3.FORWARD.rotated(UP,d.a).dot(face)>.995:enter(d,FISH,Fishing.WAIT)
 		FISH:
-			if timer<=0.:
-				if game.wildlife:game.wildlife.scare(d.p+Vector3.FORWARD.rotated(UP,d.a)*4.,9.)
+			if Fishing.track(game,d,dt):
 				enter(d,CATCH,1.7)
 				Voice.emit(game,d,Voice.SNAP)
+			elif timer<=0.:next_station(d)
 		CATCH:
 			if timer<=0.:
 				enter(d,BASK,randf_range(2.,4.))
