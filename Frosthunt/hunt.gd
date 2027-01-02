@@ -853,6 +853,7 @@ func _ready():
 	optic.material.shader=preload("res://weapons/scope.gdshader")
 	optic.hide()
 	ui.add_child(overlay)
+	ui.add_child(chat)
 	cue_rng.randomize()
 	add_child(wind)
 	var sound=preload("res://audio/ambient/forest.wav")
@@ -1375,6 +1376,60 @@ func measure():
 		if point.y<=valley.h(point.x,point.z) or not valley.clear_line(start,point):return i
 		start=point
 	return roundi(limit) if limit<valley.sight else 0
+var chat=preload("res://scripts/ui/hunt_chat.gd").new()
+const SpeechBubble=preload("res://scripts/ui/speech_bubble.gd")
+
+@rpc("any_peer","reliable")
+func request_chat(body:String):
+	if multiplayer.is_server():publish_chat(multiplayer.get_remote_sender_id(),body)
+
+func publish_chat(id:int,body:String):
+	var sender=players.get(id)
+	if not sender or sender.hp<=0 or body.length()>chat.LIMIT:return
+	body=body.strip_escapes().strip_edges()
+	if body.is_empty() or elapsed<sender.get("next_chat",0.):return
+	sender.next_chat=elapsed+.4
+	hunt_event(receive_chat,id,sender.outfit,body)
+
+@rpc("authority","call_local","reliable")
+func receive_chat(id:int,outfit:int,body:String):
+	if not playing or closing or replay_offered:return
+	var local=id==multiplayer.get_unique_id()
+	chat.post("You" if local else HUNTER.NAMES[outfit],body)
+	sample_sound(preload("res://audio/chat_pop.wav"),pos,true,-12.,1.)
+	if local or not others.has(id):return
+	var hunter=others[id]
+	var bubble=hunter.get_node_or_null("SpeechBubble")
+	if not bubble:
+		bubble=SpeechBubble.new()
+		bubble.name="SpeechBubble"
+		hunter.add_child(bubble)
+	bubble.show_message(body)
+
+func chat_input(event):
+	var enter=event is InputEventKey and event.keycode in [KEY_ENTER,KEY_KP_ENTER]
+	if chat.entry.visible:
+		if event is InputEventMouse or (event is InputEventKey and event.keycode==KEY_TAB):
+			get_viewport().set_input_as_handled()
+		elif enter or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			if event.pressed and not event.echo:
+				var body=chat.entry.text.strip_edges()
+				chat.close()
+				if enter and not body.is_empty():
+					if multiplayer.is_server():publish_chat(1,body)
+					else:request_chat.rpc_id(1,body)
+		return true
+	if not enter or not event.pressed or event.echo or caller_open or debug_panel.opened or overlay.opened:return false
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer:return false
+	get_viewport().set_input_as_handled()
+	hold_charge(false)
+	scanner.lower()
+	preview=-1
+	overlay.inventory_until=0.
+	chat.open()
+	return true
+
 func _input(event):
 	if event is InputEventKey and event.pressed and event.keycode==KEY_Q and event.meta_pressed:
 		quit_game()
@@ -1393,6 +1448,7 @@ func _input(event):
 	if me and me.hp<=0:
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_E:inspect_own_wounds()
 		return
+	if me and chat_input(event):return
 	if debug_panel.handle(event):
 		if debug_panel.opened and caller_open:stow_caller()
 		return
@@ -3653,7 +3709,8 @@ func _physics_process(dt):
 	elif device.lift<=0.:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	# The map owns the cursor and weapon controls, but leaves movement active.
-	var can_move=u.hp>0 and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
+	if u.hp<=0 and chat.entry.visible:chat.close()
+	var can_move=u.hp>0 and not chat.entry.visible and not pause_menu.visible and not debug_panel.opened and not exam.visible and (overlay.opened or Input.mouse_mode==Input.MOUSE_MODE_CAPTURED)
 	var live=can_move and not overlay.opened
 	scanner.advance(self,can_move,dt)
 	update_charge_ui(u,live,dt)
@@ -3797,7 +3854,7 @@ func _physics_process(dt):
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)
 	overlay.queue_redraw()
-	if players.size()>1 and Input.is_key_pressed(KEY_TAB):
+	if players.size()>1 and not chat.entry.visible and Input.is_key_pressed(KEY_TAB):
 		hud.text="   ".join(players.keys().map(func(pid):return ("%s   %d kills" % [(HUNTER.NAMES[players[pid].outfit]+(" (you)" if pid==id else (" (host)" if pid==1 else ""))),players[pid].score])))
 	hud.visible=not hud.text.is_empty() and not overlay.opened
 	hud_bg.visible=hud.visible
