@@ -187,6 +187,16 @@ class Stone:
 				outward=Vector3(edge.x,0,edge.z)
 		return p+(frame.basis*outward).normalized()*(depth+.0003)
 
+	# Probe the mesh under the inside boot, including the rounded shoulder.
+	func footing(p:Vector3)->float:
+		var center=frame.origin
+		center.y=p.y
+		var at=p.move_toward(center,.21)
+		var hit=faces.intersect_segment(inverse*Vector3(at.x,bounds.end.y+.01,at.z),
+			inverse*Vector3(at.x,bounds.position.y-.01,at.z))
+		if hit.is_empty():return -INF
+		return (frame*hit.position).y
+
 	# Clip a horizontal path against the same expanded hull as push().
 	# If already inside the steering margin, permit motion away from it.
 	func clearance(p:Vector3,dir:Vector3,reach:float,pad:float)->float:
@@ -295,7 +305,7 @@ func rock_blocked(a:Vector3,b:Vector3)->bool:
 func stone_cell(p:Vector3)->Vector2i:
 	return Vector2i(floori(p.x/8.),floori(p.z/8.))
 
-func push_stones(p:Vector3,pad:float)->Vector3:
+func push_stones(p:Vector3,pad:float,crossing=null)->Vector3:
 	# Outcrop bases can overhang their source tile at the smallest tile size.
 	var lo=tile(p-Vector3.ONE*2.)
 	var hi=tile(p+Vector3.ONE*2.)
@@ -306,7 +316,14 @@ func push_stones(p:Vector3,pad:float)->Vector3:
 			var cell=stone_cell(p)
 			if stone_cells[q].has(cell):
 				for rock in stone_cells[q][cell]:
-					p=rock.push(p,pad)
+					var pushed=rock.push(p,pad)
+					if pushed==p:continue
+					# Clear the crown first. Keep clearance through the padded
+					# rim while descending the same rock's rounded shoulder.
+					if crossing!=null and (crossing.feet>=rock.bounds.end.y or
+							(crossing.on_rock and rock.push(crossing.origin,.31)!=crossing.origin)):
+						if not crossing.rocks.has(rock):crossing.rocks.append(rock)
+					else:p=pushed
 	return p
 
 func zone(x,z):
@@ -1025,6 +1042,26 @@ func can_land(p:Vector3)->bool:
 		if clear:return true
 	return false
 
+func rock_step(p:Vector3,q:Vector3,jump,crossing)->Vector3:
+	if crossing==null:return q
+	var base=q.y
+	var over=false
+	for rock in crossing.rocks:
+		if rock.push(q,.31)==q:continue
+		over=true
+		q.y=maxf(q.y,rock.footing(q))
+	if not over and not jump.has("rock_base"):return q
+	if district and q.y>base and district.blocked(q+Vector3.UP*.1,q+Vector3.UP*1.77):return p
+	if over:jump.rock_base=base
+	else:jump.erase("rock_base")
+	# Preserve absolute foot height in flight and start a fall off a ledge.
+	var gap=p.y+jump.get("lift",0.)-q.y
+	if jump.has("rise"):jump.lift=maxf(0.,gap)
+	elif gap>.18:
+		jump.rise=0.
+		jump.lift=gap
+	return q
+
 func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var delta=destination-origin
 	delta.y=0.
@@ -1034,19 +1071,23 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 	var inc=delta/n
 	var p=origin
 	for j in n:
-		var q=walk(p+inc,true)
+		var crossing=null
+		if jump!=null and (jump.has("rise") or jump.has("rock_base")):
+			crossing={origin=p,feet=p.y+jump.get("lift",0.),on_rock=jump.has("rock_base"),rocks=[]}
+		var floor_y=jump.get("rock_base",p.y) if jump!=null else p.y
+		var q=walk(p+inc,true,.31,crossing)
 		if Vector2(q.x-p.x,q.z-p.z).length_squared()>.24*.24:break
-		if push_stones(q,.30)!=q:break
+		if push_stones(q,.30,crossing)!=q:break
 		if district and district.crosses_model(p,q):break
-		if district and absf(q.y-p.y)>.03 and district.pier_edge(p,q):
+		if district and (crossing==null or (not crossing.on_rock and crossing.rocks.is_empty())) and absf(q.y-p.y)>.03 and district.pier_edge(p,q):
 			if q.y<=p.y+.22 or (jump!=null and jump.get("lift",0.)>.38):
 				if jump!=null and jump.has("rise"):
 					jump.lift=maxf(0.,jump.lift+p.y-q.y)
 					if jump.lift==0.:jump.rise=0.
 				p=q
 				continue
-		if accessible(q) and absf(q.y-p.y)<=MAX_GRADE*inc.length()+.0001:
-			p=q
+		if accessible(q) and absf(q.y-floor_y)<=MAX_GRADE*inc.length()+.0001:
+			p=rock_step(p,q,jump,crossing)
 			continue
 		# Follow the curved lip when pressing diagonally against the edge.
 		var axis=gradient(q).normalized().orthogonal()
@@ -1058,14 +1099,14 @@ func hunter_move(origin:Vector3,destination:Vector3,jump=null)->Vector3:
 		var tangent=Vector3(axis.x,0.,axis.y)
 		var slide=tangent*inc.dot(tangent)
 		if slide.length_squared()<.0000001:break
-		q=walk(p+slide,true)
+		q=walk(p+slide,true,.31,crossing)
 		if Vector2(q.x-p.x,q.z-p.z).length_squared()>.24*.24:break
-		if push_stones(q,.30)!=q:break
+		if push_stones(q,.30,crossing)!=q:break
 		if district and district.crosses_model(p,q):break
-		if not accessible(q) or absf(q.y-p.y)>MAX_GRADE*slide.length()+.0001:break
-		p=q
+		if not accessible(q) or absf(q.y-floor_y)>MAX_GRADE*slide.length()+.0001:break
+		p=rock_step(p,q,jump,crossing)
 	return p
-func walk(p,hunter=false,pad=.31):
+func walk(p,hunter=false,pad=.31,crossing=null):
 	var limit=extent+(128. if hunter else 0.)
 	p.x=clamp(p.x,-limit,limit)
 	p.z=clamp(p.z,-limit,limit)
@@ -1075,7 +1116,7 @@ func walk(p,hunter=false,pad=.31):
 		if d.length()<.32+.26*t.w:
 			if d.length()<.001:d=Vector3.RIGHT*.001
 			p+=d.normalized()*(.32+.26*t.w-d.length())
-	p=push_stones(p,pad)
+	p=push_stones(p,pad,crossing)
 	p.x=clampf(p.x,-limit,limit)
 	p.z=clampf(p.z,-limit,limit)
 	if district:

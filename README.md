@@ -123,6 +123,8 @@ The host wears Ranger’s brimmed hat. Look for Scout’s orange cap, Veteran’
 | **Shift** Sprint | **M** Map | **Right mouse** Aim |
 | **C** Toggle crouch | **N** Debug menu | **Left mouse** Fire · **R** Reload |
 
+Press **Space** as you approach a low rock. Release the movement key above the rock to land on it.
+
 Lower your sights and scroll to highlight an item. Left-click to equip it. Right-click to cancel. With binoculars equipped, scroll to zoom from 3× to 8×. Press **B** or **7** to put them away. Press **T** to scan every 10 seconds. On the map, pick a destination and select **Confirm**. Travel takes three seconds.
 
 ### Read a trail

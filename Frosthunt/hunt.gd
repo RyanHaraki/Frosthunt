@@ -1708,6 +1708,7 @@ func jump_tick(state,ground,dt):
 	return true
 
 func reset_jump(u):
+	u.erase("rock_base")
 	u.erase("rise")
 	u.lift=0.
 	if u==players.get(multiplayer.get_unique_id()):
@@ -2618,7 +2619,13 @@ func move_hunter(id,origin,target,jump):
 			var flat=Vector3(dest.x-other.p.x,0.,dest.z-other.p.z)
 			var gap=flat.length()
 			if gap<HUNTER_GAP and gap>.00001:dest+=flat*((HUNTER_GAP-gap)/gap)
-		var q=valley.hunter_move(p,dest,jump)
+		# A teammate can veto the step. Commit its new footing only on success.
+		var motion=jump
+		if jump.has("rise") or jump.has("rock_base"):
+			motion={lift=jump.get("lift",0.)}
+			for field in ["rise","rock_base"]:
+				if jump.has(field):motion[field]=jump[field]
+		var q=valley.hunter_move(p,dest,motion)
 		# Scenery can push a sliding hunter back into a teammate.
 		for peer in players:
 			if peer==id:continue
@@ -2626,6 +2633,9 @@ func move_hunter(id,origin,target,jump):
 			if other.hp<=0 or absf(q.y-other.p.y)>1.7:continue
 			var delta=Vector2(q.x-other.p.x,q.z-other.p.z)
 			if delta.length()<HUNTER_GAP-.001 and delta.length_squared()<=Vector2(p.x-other.p.x,p.z-other.p.z).length_squared():return p
+		if not is_same(motion,jump):
+			jump.erase("rock_base")
+			jump.merge(motion,true)
 		p=q
 	return p
 
