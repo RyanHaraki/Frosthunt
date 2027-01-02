@@ -21,6 +21,7 @@ func run():
 	for hunter in game.others.values():
 		var mic=hunter.get_node("VoiceIcon")
 		assert(mic is Sprite3D and mic.texture==icon.texture and not mic.visible)
+		assert(mic.alpha_cut==SpriteBase3D.ALPHA_CUT_DISCARD and not mic.no_depth_test)
 	assert(icon is TextureRect and icon.texture and not icon.visible)
 	assert(not icon.get_rect().intersects(Rect2(1208,640,44,44)))
 	# Test the HUD without requesting access to a physical microphone.

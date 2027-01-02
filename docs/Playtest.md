@@ -302,7 +302,7 @@ After friendly fire, approach the fallen hunter and press **E**. Select **Inspec
 
 Each impact restores the target’s pose. Cyan lines show other pellet hits from the same shell. Select each pellet to see its damage. The green marker shows entry. The orange marker shows the exit or the point where the bullet stopped. The gold line shows the path. Tissue depth excludes air gaps between body parts. The report shows the shooter, impact damage and blood loss for the selected wound. The cause of death applies to the whole target.
 
-Hold **V** to speak. Allow microphone access when prompted. Check the small microphone icon at the lower right. It brightens when you speak. A slash indicates an unavailable microphone. Release **V** to stop. A microphone appears above another hunter only while you can hear them speak. Your voice fades with distance. Hunters and raptors within 40 m can hear you. Test this with a stationary hunter behind a raptor. It can turn to investigate the sound without seeing you.
+Hold **V** to speak. Allow microphone access when prompted. Check the small microphone icon at the lower right. It brightens when you speak. A slash indicates an unavailable microphone. Release **V** to stop. A microphone appears above another hunter only while you can hear them speak. Check that leaves behind the microphone do not show through it. Your voice fades with distance. Hunters and raptors within 40 m can hear you. Test this with a stationary hunter behind a raptor. It can turn to investigate the sound without seeing you.
 
 Guests start near a living teammate when safe ground is available. Hunters block each other. Move diagonally to slide past. The gun lowers near solid cover and other hunters.
 

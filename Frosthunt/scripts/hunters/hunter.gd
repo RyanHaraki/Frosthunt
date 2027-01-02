@@ -63,7 +63,8 @@ func setup(index):
 	voice_icon.texture=preload("res://textures/ui/microphone.svg")
 	voice_icon.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	voice_icon.offset.y=voice_icon.texture.get_height()*.5
-	voice_icon.modulate.a=.85
+	# Write depth only inside the mic so distant foliage cannot draw over it.
+	voice_icon.alpha_cut=SpriteBase3D.ALPHA_CUT_DISCARD
 	voice_icon.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	voice_icon.hide()
 	add_child(voice_icon)
