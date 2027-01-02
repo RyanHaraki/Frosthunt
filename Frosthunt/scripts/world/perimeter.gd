@@ -7,8 +7,12 @@ const INCOMING=preload("res://audio/boundary/incoming.wav")
 const SIREN=preload("res://audio/boundary/siren.wav")
 const JET=preload("res://audio/boundary/jet.wav")
 const BOOM=preload("res://audio/boundary/detonation.wav")
-const GRACE=10.
-const PASS=4.
+const Cockpit=preload("res://scripts/world/strike_cockpit.gd")
+const PILOTS=preload("res://audio/boundary/pilots.wav")
+const GRACE=5.
+const CABIN=1.9
+const ALERT=CABIN+3.6
+const PASS=ALERT+Bomber.IMPACT
 var radio=AudioStreamPlayer.new()
 var remaining=0.
 var bearing=0.
@@ -51,14 +55,18 @@ func launch(world,id,at,forward):
 	if eliminated.has(id):return
 	eliminated[id]=true
 	var local=id==multiplayer.get_unique_id()
+	var cabin=null
 	if local:
 		warn(false)
-		sound(INCOMING,-3.)
-		sound(SIREN,-17.)
+		cabin=Cockpit.new()
+		world.add_child(cabin)
+		cabin.setup()
+		cabin.hide()
+		sound(JET,-17.)
 	var wing=Bomber.new()
 	world.add_child(wing)
 	wing.setup(at,forward)
-	strikes[id]={wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
+	strikes[id]={mask=world.cam.cull_mask,cabin=cabin,wing=wing,at=at,dir=forward,time=0.,blast=null,local=local}
 	queue_redraw()
 
 func filming():
@@ -76,8 +84,13 @@ func advance(game,dt):
 		var prev=s.time
 		s.time+=dt
 		var t=s.time
-		if t<8.:s.wing.advance(t,s.at)
-		if prev<2. and t>=2.:sound(JET,-9.,null if s.local else s.at)
+		var fly=t-ALERT
+		if fly<8.:s.wing.advance(fly,s.at)
+		if s.local and prev<CABIN and t>=CABIN:sound(PILOTS,-4.)
+		if s.local and prev<ALERT and t>=ALERT:
+			sound(INCOMING,-3.)
+			sound(SIREN,-11.)
+		if prev<ALERT+2.5 and fly>=2.5:sound(JET,-10.,null if s.local else s.at)
 		if t>=PASS:
 			if not s.blast:
 				s.blast=Blast.new()
@@ -88,21 +101,37 @@ func advance(game,dt):
 		if s.local:
 			queue_redraw()
 			var cam=game.cam
+			var wing=s.wing
+			s.cabin.visible=t>=CABIN and t<ALERT
+			game.mist.visible=t>=PASS
 			cam.fov=68.
-			if t<PASS:
-				# Cut above the canopy. Let the wing traverse the frame,
-				# then follow the released payload through the last second.
-				cam.position=s.at+Vector3.UP*32.-s.dir*28.
-				var focus=s.wing.global_position.lerp(s.at+Vector3.UP*66.,.44)
-				if t>=2.2:focus=focus.lerp(s.wing.payload.global_position,smoothstep(2.45,3.7,t))
+			if t<CABIN:
+				# Track the wing from below its leading edge.
+				cam.position=wing.global_position+wing.across*(43.-t*9.)+s.dir*42.-Vector3.UP*(31.+7.*t)
+				cam.fov=45.
+				cam.look_at(wing.global_position+wing.across*2.)
+			elif t<ALERT:
+				s.cabin.advance(t-CABIN,cam)
+			elif t<PASS:
+				# Look up along the hunter's heading. Clear dense canopy on forest maps.
+				cam.position=s.at+Vector3.UP*1.67
+				cam.cull_mask=Bomber.SKY_LAYER
+				cam.fov=lerpf(47.,36.,smoothstep(3.6,4.45,fly))
+				var focus=wing.global_position.lerp(s.at+Vector3.UP*Bomber.HEIGHT,.28)
+				if fly>=Bomber.RELEASE:
+					focus=focus.lerp(wing.payload.global_position,smoothstep(2.9,3.85,fly))
+				focus.y=maxf(focus.y,cam.position.y+3.)
+				if fly>4.65:focus+=s.dir*.25
 				cam.look_at(focus)
 			else:
+				cam.cull_mask=s.mask
 				var eye=s.at-s.dir*100.
 				eye.y=maxf(game.valley.h(eye.x,eye.z)+32.,s.at.y+48.)
 				cam.position=eye
 				cam.look_at(s.at+Vector3.UP*34.)
 				game.fall_camera=cam.transform
 		if t>=PASS+9.:
+			if s.local:s.cabin.queue_free()
 			s.wing.queue_free()
 			s.blast.queue_free()
 			strikes.erase(id)
@@ -119,7 +148,12 @@ func _draw():
 		draw_set_transform(Vector2(x-144,y),bearing)
 		draw_colored_polygon(PackedVector2Array([Vector2(0,-14),Vector2(11,10),Vector2(0,5),Vector2(-11,10)]),Color("ffb75c"))
 	elif strike:
-		if strike.time<2.2:
+		if strike.time>=CABIN and strike.time<ALERT:
+			var line="Not another one." if strike.time<CABIN+1.65 else "Let's get this motherfucker!"
+			var base=Vector2(0,size.y*.87)
+			draw_string_outline(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,6,Color.BLACK)
+			draw_string(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,Color.WHITE)
+		elif strike.time>=ALERT and strike.time<ALERT+2.7:
 			draw_rect(Rect2(x-150,y-22,300,44),Color("300d06d9"))
 			draw_string(font,Vector2(x-150,y+7),"TACTICAL NUKE INCOMING",HORIZONTAL_ALIGNMENT_CENTER,300,18,Color("ffdaa2"))
 		elif strike.time>=PASS:

@@ -24,7 +24,7 @@ func _process(_delta):
 		if valley.outside_hunt(valley.return_point(beyond)):errors.append("return")
 		u.p=beyond
 		check_perimeter(1,u)
-		elapsed+=9.99
+		elapsed+=4.99
 		check_perimeter(1,u)
 		if not u.has("return_by") or u.hp<=0:errors.append("early")
 		u.p=home
@@ -32,10 +32,17 @@ func _process(_delta):
 		if u.has("return_by") or perimeter.remaining>0. or perimeter.radio.playing:errors.append("cancel")
 	u.p=Vector3.RIGHT*(valley.extent+2.)
 	check_perimeter(1,u)
-	elapsed+=10.
+	elapsed+=5.
 	check_perimeter(1,u)
 	if u.hp>0 or not perimeter.filming():errors.append("deadline")
-	for i in 250:perimeter.advance(self,1./60.)
+	var shot=perimeter.strikes[1]
+	for i in 135:perimeter.advance(self,1./60.)
+	if not shot.cabin.visible or shot.wing.payload.visible:errors.append("cockpit")
+	for i in 240:perimeter.advance(self,1./60.)
+	if shot.cabin.visible or shot.wing.global_position.y-u.p.y<120.:errors.append("flyover")
+	for i in 150:perimeter.advance(self,1./60.)
+	if not shot.wing.payload.visible or shot.blast:errors.append("release")
+	for i in 100:perimeter.advance(self,1./60.)
 	if not perimeter.strikes[1].blast:errors.append("no explosion")
 	for i in 540:perimeter.advance(self,1./60.)
 	if not perimeter.strikes.is_empty() or perimeter.filming():errors.append("cleanup")
