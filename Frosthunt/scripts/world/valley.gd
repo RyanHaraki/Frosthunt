@@ -187,6 +187,29 @@ class Stone:
 				outward=Vector3(edge.x,0,edge.z)
 		return p+(frame.basis*outward).normalized()*(depth+.0003)
 
+	# Clip a horizontal path against the same expanded hull as push().
+	# If already inside the steering margin, permit motion away from it.
+	func clearance(p:Vector3,dir:Vector3,reach:float,pad:float)->float:
+		var local=inverse*p
+		var velocity=inverse.basis*dir
+		var margin=pad/frame.basis.x.length()
+		var entry=-INF
+		var exit=reach
+		var nearest=INF
+		var leaving=false
+		for edge in edges:
+			var gap=edge.y+margin-local.x*edge.x-local.z*edge.z
+			var rate=velocity.x*edge.x+velocity.z*edge.z
+			if gap<nearest:
+				nearest=gap
+				leaving=rate>=0.
+			if rate<-.00001:entry=maxf(entry,gap/rate)
+			elif rate>.00001:exit=minf(exit,gap/rate)
+			elif gap<=0.:return reach
+			if entry>=exit or exit<=0.:return reach
+		if entry<0. and leaving:return reach
+		return maxf(0.,entry)
+
 	func blocks(a:Vector3,b:Vector3)->bool:
 		if bounds.intersects_segment(a,b)==null:return false
 		return not faces.intersect_segment(inverse*a,inverse*b).is_empty()
@@ -242,7 +265,7 @@ func stones(q):
 			rocks.append(stone(8,Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3.ONE*size_),ground(x,z))))
 	var cells={}
 	for rock in rocks:
-		var area=rock.bounds.grow(.55)
+		var area=rock.bounds.grow(.86)
 		var lo=stone_cell(area.position)
 		var hi=stone_cell(area.end)
 		for x in range(lo.x,hi.x+1):

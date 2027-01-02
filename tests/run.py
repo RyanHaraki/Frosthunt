@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/grass_sight.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/peek.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/obstacles.gd")], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/para_tracks.gd")], check=True, timeout=45)
     script = project / "hunt.gd"
     source = script.read_text()

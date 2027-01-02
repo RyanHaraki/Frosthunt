@@ -1,4 +1,5 @@
 extends RefCounted
+const Navigation=preload("res://scripts/animals/navigation.gd")
 
 # Only the host runs perception and movement. Slots are contiguous per species.
 const Limbs=preload("res://scripts/paras/limbs.gd")
@@ -101,7 +102,7 @@ func setup(d,first_id,land,dens):
 	d.phase=randf()*TAU
 	d.herd={group=group,offset=(group-first_id)*7.,route=route(land,center),watch=0.,focus=d.p,flight=0.,delay=0.,
 		voice=0.,next_call=randf_range(4.,15.),confidence=0.,plan=0.,dir=Vector3.ZERO,
-		trip=Vector3.ZERO,blocked=0.,detour=0.,side=d.side,call_lock=0.}
+		trip=Vector3.ZERO,blocked=0.,call_lock=0.}
 
 # Natural contact calls are independent of danger and player caller cues.
 # Remember a sound position, never a moving target or visual evidence.
@@ -252,7 +253,6 @@ func sense(game,d):
 	elif strongest>0. and h.confidence>=.15:notice(game,d,threat)
 
 func plan(game,d,running):
-	var h=d.herd
 	var toward=d.hunt.flat(d.goal-d.p)
 	var repel=Vector3.ZERO
 	for other in game.pack:
@@ -260,23 +260,15 @@ func plan(game,d,running):
 		var diff=d.p-other.p
 		if diff.length_squared()<64.:repel+=d.hunt.flat(diff)*(1.-smoothstep(2.,8.,diff.length()))
 	var dir=(toward+repel*1.65).normalized()
-	if h.detour>0.:dir=dir.rotated(UP,h.side*1.35)
-	for angle in [0.,.62,-.62,1.18,-1.18,1.65,-1.65,2.32,-2.32]:
-		var candidate=dir.rotated(UP,angle*h.side)
-		var point=d.p+candidate*(4.5 if running else 2.8)
-		var ground=game.valley.floor_at(point)
-		if ground.y<19.7 or game.valley.gradient(ground).length_squared()>.42:continue
-		if not game.valley.clear_line(d.p+UP,ground+UP):continue
-		return candidate
-	return dir
+	var reach=minf(d.p.distance_to(d.goal),9. if running else 5.5)
+	return Navigation.new().steer(game.valley,d,dir,reach,1.1,true)
 
 func advance(game,d,dt,speed):
 	var h=d.herd
 	h.plan-=dt
-	h.detour-=dt
 	if h.plan<=0.:
 		h.dir=plan(game,d,h.flight>0.)
-		h.plan=.18 if h.flight>0. else .58
+		h.plan=.12 if h.flight>0. else .32
 	d.steering=h.dir
 	d.waypoint=d.goal
 	d.a=rotate_toward(d.a,atan2(-h.dir.x,-h.dir.z),dt*(2.35 if h.flight>0. else 1.15))
@@ -291,8 +283,7 @@ func advance(game,d,dt,speed):
 		h.blocked+=dt
 		if h.blocked>.12:
 			h.plan=0.
-			if h.detour<=0.:h.side*=-1
-			h.detour=1.4
+			d.erase("pass_side")
 			d.speed=0.
 			h.blocked=0.
 		return
