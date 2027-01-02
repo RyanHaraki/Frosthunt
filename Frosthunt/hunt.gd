@@ -868,6 +868,8 @@ func _ready():
 	voice.mic_settings=mic_settings
 	add_child(voice)
 	cue_rng.randomize()
+	wind.bus=&"World"
+	birds.bus=&"World"
 	add_child(wind)
 	var sound=preload("res://audio/ambient/forest.wav")
 	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD
@@ -1237,6 +1239,7 @@ func hunt_again():
 func offer_replay():
 	if closing:return
 	replay_offered=true
+	perimeter.stop_audio()
 	perimeter.hide()
 	inspect_button.hide()
 	if exam.visible:close_exam()
@@ -1767,6 +1770,7 @@ func windup_cue(id,index,p,on):
 	if not w.windup:return
 	var own=id==multiplayer.get_unique_id()
 	var voice=AudioStreamPlayer.new() if own else AudioStreamPlayer3D.new()
+	voice.bus=&"World"
 	add_child(voice)
 	if not own:
 		voice.position=p+UP
@@ -1893,6 +1897,7 @@ func twig(p,index,tone):
 	# Retain positional panning but use one gain curve. Inverse distance
 	# and the old short range fade used to attenuate the same snap twice.
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus=&"World"
 	add_child(sound)
 	sound.position=p
 	sound.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -1923,6 +1928,7 @@ func raptor_contact(at,kind,level,take,rate):
 	if gain<=-80.:return
 	var stream=litter[take] if kind==0 else (sounds[take] if kind==1 else GRASS_CLIPS[take])
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus=&"World"
 	add_child(sound)
 	sound.position=at
 	sound.attenuation_model=AudioStreamPlayer3D.ATTENUATION_DISABLED
@@ -2404,6 +2410,7 @@ func play_clip(key,p,local,vol,rate,low=false,motion=Vector3.ZERO,power=0.):
 func sample_sound(stream,p,local,vol,rate,reach=110.,grounded=false,linear=false):
 	if not stream or DisplayServer.get_name()=="headless":return
 	var a=AudioStreamPlayer.new() if local else AudioStreamPlayer3D.new()
+	a.bus=&"World"
 	add_child(a)
 	if not local:
 		a.position=p if grounded else p+UP

@@ -77,6 +77,7 @@ func _ready():
 	lcd.shader = preload("res://shaders/caller_lcd.gdshader")
 	lcd.set_shader_parameter("display", SPECIES[selected])
 	cue.volume_db = -17.
+	cue.bus=&"World"
 	add_child(cue)
 	screen.material_override = lcd
 	add_child(screen)

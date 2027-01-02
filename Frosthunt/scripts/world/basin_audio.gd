@@ -62,6 +62,7 @@ func _ready():
 	var beds=WINTER if frozen else ISLAND if volcanic else BEDS
 	for key in beds:
 		var player=AudioStreamPlayer.new()
+		player.bus=&"World"
 		player.stream=beds[key]
 		if key in ["gust","spruce","ice","vent","caldera","wind","surf"]:
 			player.stream=player.stream.duplicate()

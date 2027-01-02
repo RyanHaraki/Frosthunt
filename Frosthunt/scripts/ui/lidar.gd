@@ -88,9 +88,11 @@ func setup(_land,trails):
 	if DisplayServer.get_name()=="headless":return
 	# One local voice per reader. A rapid second sweep replaces the echo.
 	sweep_audio=AudioStreamPlayer.new()
+	sweep_audio.bus=&"World"
 	add_child(sweep_audio)
 	sweep_audio.volume_db=-9.
 	ping_audio=AudioStreamPlayer.new()
+	ping_audio.bus=&"World"
 	add_child(ping_audio)
 	ping_audio.stream=contact_tone()
 	ping_audio.volume_db=-15.

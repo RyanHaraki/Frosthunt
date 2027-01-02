@@ -39,12 +39,19 @@ func _process(_delta):
 	check_perimeter(1,u)
 	if u.has("return_by") or perimeter.remaining>0. or perimeter.radio.playing or not perimeter.strikes.is_empty():errors.append("death during warning")
 	u.hp=health
+	var bus=AudioServer.get_bus_index(&"World")
+	if bus<0 or AudioServer.is_bus_mute(bus):errors.append("world audio before launch")
+	if wind.bus!=&"World" or birds.bus!=&"World":errors.append("outdoor routing")
+	if basin_audio:
+		for layer in basin_audio.loops.values():
+			if layer.bus!=&"World":errors.append("region routing")
 	var mask_before=cam.cull_mask
 	check_perimeter(1,u)
 	elapsed+=perimeter.GRACE
 	check_perimeter(1,u)
 	if u.hp>0 or not perimeter.filming():errors.append("deadline")
 	var shot=perimeter.strikes[1]
+	if not AudioServer.is_bus_mute(bus) or perimeter.soundtrack.bus!=&"Master":errors.append("film audio")
 	if shot.time!=0. or not shot.film or shot.blast:errors.append("launch")
 	if absf(perimeter.SCORE.get_length()-perimeter.END)>.05:errors.append("score duration")
 	var incoming_end=perimeter.ALERT+3.3
@@ -84,8 +91,10 @@ func _process(_delta):
 	perimeter.advance(self,perimeter.PASS+.01-shot.time)
 	if not shot.blast or not shot.wreckage or cam.cull_mask!=mask_before or shot.wing.payload.visible:errors.append("impact")
 	perimeter.advance(self,cleanup_at-.01-shot.time)
+	if not AudioServer.is_bus_mute(bus):errors.append("early audio restore")
 	if perimeter.strikes.is_empty() or not is_instance_valid(shot.blast) or shot.blast.is_queued_for_deletion():errors.append("early cleanup")
 	perimeter.advance(self,cleanup_at+.01-shot.time)
+	if AudioServer.is_bus_mute(bus):errors.append("audio restore")
 	if not perimeter.strikes.is_empty() or perimeter.filming() or perimeter.lens.visible:errors.append("cleanup")
 	for node in [shot.wing,shot.blast,shot.sky]:
 		if is_instance_valid(node) and not node.is_queued_for_deletion():errors.append("temporary node retained")

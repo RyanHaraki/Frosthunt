@@ -40,6 +40,7 @@ func spawn(id,k,p):
 	var bones={}
 	for i in rig.get_bone_count():bones[String(rig.get_bone_name(i))]=i
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus=&"World"
 	sound.max_distance=[8.,24.,11.,25.,40.,9.,32.,11.,36.,72.,42.][k]
 	sound.unit_size=3.
 	m.add_child(sound)

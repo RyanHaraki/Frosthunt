@@ -27,6 +27,7 @@ var remaining=0.
 var bearing=0.
 var strikes={}
 var eliminated={}
+var muted_world=false
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -43,7 +44,17 @@ func _ready():
 	soundtrack.stream=SCORE
 	soundtrack.volume_db=-1.
 
+# Leave the local film and voice chat on Master. Never mute a spectator.
+func restore_world():
+	if muted_world:
+		AudioServer.set_bus_mute(AudioServer.get_bus_index(&"World"),false)
+		muted_world=false
+
+func _exit_tree():
+	restore_world()
+
 func stop_audio():
+	restore_world()
 	for child in get_children():
 		if child is AudioStreamPlayer or child is AudioStreamPlayer3D:
 			child.stop()
@@ -60,6 +71,7 @@ func warn(active):
 
 func sound(stream,db,at=null):
 	var player=AudioStreamPlayer.new() if at==null else AudioStreamPlayer3D.new()
+	player.bus=&"World"
 	add_child(player)
 	if at!=null:
 		player.global_position=at
@@ -85,6 +97,10 @@ func launch(world,id,at,forward):
 		sky=FlightSky.new()
 		world.add_child(sky)
 		sky.setup()
+		var bus=AudioServer.get_bus_index(&"World")
+		if bus>=0 and not AudioServer.is_bus_mute(bus):
+			AudioServer.set_bus_mute(bus,true)
+			muted_world=true
 		soundtrack.play()
 	var wing=Bomber.new()
 	world.add_child(wing)
@@ -191,6 +207,7 @@ func advance(game,dt):
 		if s.blast:s.blast.advance(t-PASS)
 		if t>=END:
 			if s.local:
+				restore_world()
 				s.sky.queue_free()
 			s.wing.queue_free()
 			s.blast.queue_free()

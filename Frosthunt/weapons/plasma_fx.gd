@@ -180,6 +180,7 @@ func disintegrate(model:Node3D,charged:bool):
 	var center=bounds.get_center()
 	# Keep the sound independent of the shell so the charged tail can finish.
 	var sound=AudioStreamPlayer3D.new()
+	sound.bus=&"World"
 	sound.stream=preload("res://audio/weapons/disintegrate.wav")
 	sound.unit_size=9.
 	sound.max_distance=90.
