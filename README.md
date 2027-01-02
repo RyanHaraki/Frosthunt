@@ -85,7 +85,9 @@ Use the same build on all computers. The host can invite up to three friends.
 
 Choose **Settings** from the main menu or pause menu to select a microphone. Frosthunt saves your choice automatically.
 
-Hold **V** to talk in multiplayer. Nearby hunters hear your voice from your position. Raptors within 40 m can investigate the sound. Select the caller after binoculars on the equipment wheel or press **8**.
+Hold **V** to talk in multiplayer. Nearby hunters hear your voice from your position. Raptors within 40 m can investigate the sound. Press **Z** or **9** to draw or stow the radio. Left-click with the radio in hand to switch it on or off. Both hunters need powered radios to talk across the reserve. Hold **V** as usual, even with the radio stowed. The bottom-right radio icon shows that power is on. Raptors can hear switch static within 18 m and incoming speech within 30 m of the receiver.
+
+Select the caller after binoculars on the equipment wheel or press **8**.
 
 1. Select **Multiplayer → Host hunt** and choose a reserve.
 2. Press **Esc** and select **Copy code**. Send the six-character code privately to your friends.

@@ -53,7 +53,6 @@ func run():
 		voice.route(1,u.life,data.slice(1))
 		assert(not u.has("voice_noise"))
 		var site=u.p
-		var original=game.players.duplicate(true)
 		u.low=true
 		for other in game.players:
 			if other!=1:game.players[other].p=site+Vector3.RIGHT*120.
@@ -65,8 +64,12 @@ func run():
 			game.sense(d)
 			if distance<40.:assert(d.hunt.mode=="search" and d.goal==site and not d.hunt.quarry)
 			else:assert(d.hunt.mode!="search")
+		# Group spawn can fall back to a distant landing. Keep the test peers in range.
+		var offset=Vector3.RIGHT*4.
 		for other in game.players:
-			if other!=1:game.players[other].p=original[other].p
+			if other!=1:
+				game.players[other].p=game.valley.walk(site+offset,true)
+				offset=-offset
 		print("Voice hearing and packet validation passed")
 	await create_timer(.7).timeout
 	for frame in 12:
@@ -78,8 +81,11 @@ func run():
 		await create_timer(.06).timeout
 	var saved=game.players.duplicate(true)
 	assert(voice.listening.size()==2 and not voice.listening.has(id))
-	voice._process(0.)
+	# Keep the icon checks free of random spawn cover. voice_cover.gd tests occlusion.
 	var peers=voice.listening.keys()
+	game.cam.global_position.y+=20.
+	for other in peers:game.others[other].global_position.y+=20.
+	voice._process(0.)
 	for other in peers:
 		var hunter=game.others[other]
 		var mic=hunter.get_node("VoiceIcon")
@@ -93,6 +99,8 @@ func run():
 	voice.receive(peers[0],game.players[peers[0]].life,data)
 	voice._process(0.)
 	assert(game.others[peers[0]].get_node("VoiceIcon").visible)
+	game.cam.global_position.y-=20.
+	for other in peers:game.others[other].global_position.y-=20.
 	for other in voice.listening:
 		assert(voice._speakers.has(other))
 		game.players[other].p=game.players[id].p+Vector3.RIGHT*42.
@@ -104,4 +112,60 @@ func run():
 	for other in game.players:game.players[other].p=saved[other].p
 	print("Voice routing passed ",id)
 	await create_timer(.6).timeout
+	# Separate the host from both guests. Leave the second guest's radio off.
+	var guests=game.players.keys()
+	guests.erase(1)
+	guests.sort()
+	var partner=guests[0]
+	if id==1:
+		var direction=Vector3.LEFT if u.p.x>0. else Vector3.RIGHT
+		game.pos=game.valley.walk(u.p+direction*100.)
+		u.p=game.pos
+	if id==1 or id==partner:
+		game.choose_item(game.item_count()-1)
+		game.toggle_radio()
+		game.equip(0)
+	while not game.players[1].get("radio",false) or not game.players[partner].get("radio",false):await process_frame
+	assert(game.players[1].p.distance_to(game.players[partner].p)>70.)
+	assert(not game.players[guests[1]].get("radio",false))
+	await create_timer(.5).timeout
+	for frame in 16:
+		if id==1 or id==partner:
+			press(true)
+			voice.packet.emit(data)
+			press(false)
+		await create_timer(.06).timeout
+	if id==guests[1]:
+		assert(not voice.listening.has(1))
+	else:
+		var remote=partner if id==1 else 1
+		assert(voice.listening.size()==1 and voice.listening.has(remote))
+		assert(voice._speakers[remote].max_distance==0.)
+		assert(not game.others[remote].voice_icon.visible)
+		if id==1:
+			for listener in [u,game.players[partner]]:
+				assert(listener.radio_noise.origin==listener.p and listener.radio_noise.radius==30.)
+				assert(listener.radio_noise.until>game.elapsed-.25)
+			assert(not game.players[guests[1]].has("radio_noise"))
+			# Isolate the host's receiver from the host's own speech.
+			u.erase("voice_noise")
+			u.erase("radio_noise")
+			voice.route(partner,game.players[partner].life,data)
+			for distance in [23.,32.]:
+				var predator=game.beast(0)
+				predator.id=-1
+				predator.a=0.
+				predator.p=u.p+Vector3.FORWARD*distance
+				game.sense(predator)
+				if distance<30.:assert(predator.hunt.mode=="search" and predator.goal==u.p and not predator.hunt.quarry)
+				else:assert(predator.hunt.mode!="search")
+	await create_timer(.12).timeout
+	if id==partner:
+		game.choose_item(game.item_count()-1)
+		game.toggle_radio()
+	while game.players[partner].radio:await process_frame
+	voice._physics_process(0.)
+	assert(not voice.listening.has(1) and (id!=1 or not voice.listening.has(partner)))
+	print("Stowed radio routing and power-off passed ",id)
+	await create_timer(.5).timeout
 	quit()

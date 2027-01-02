@@ -15,6 +15,8 @@ var voice_icon=Sprite3D.new()
 var optics=Node3D.new()
 var scanner=Node3D.new()
 var caller
+var handset
+var radio_pose=0.
 var call_pose=0.
 var velocity=Vector3.ZERO
 var previous=Vector3.ZERO
@@ -150,6 +152,8 @@ func step_pose(dt,u,w,land=null,blocked=Callable(),plasma_fx=null):
 		optics.hide()
 		scanner.hide()
 		if caller:caller.hide()
+		if handset:handset.hide()
+		radio_pose=0.
 		call_pose=0.
 		if u.has("vapor"):
 			vaporized=true
@@ -193,6 +197,8 @@ func animate_pose(dt,u,w,land,blocked):
 	clock+=dt
 	crouch=move_toward(crouch,float(u.low),dt*4.2)
 	var calling=u.get("calling",false) and u.hp>0
+	var radio=u.get("radio_held",false) and u.hp>0
+	radio_pose=move_toward(radio_pose,float(radio),dt*4.)
 	var scan=u.get("scanning",false) and not calling
 	call_pose=move_toward(call_pose,float(calling),dt*4.)
 	var equipped=u.gear==1 and not scan and not calling
@@ -203,7 +209,7 @@ func animate_pose(dt,u,w,land,blocked):
 	bino_pose=move_toward(bino_pose,float(u.gear==2 and not scan and not calling),dt*4.)
 	scan_pose=move_toward(scan_pose,float(scan),dt*5.)
 	# The caller takes both hands. Finish putting away even a heavy rifle before it rises.
-	var other_pose=1.-smoothstep(0.,.32,call_pose)
+	var other_pose=1.-smoothstep(0.,.32,maxf(call_pose,radio_pose))
 	gun_pose=minf(gun_pose,other_pose)
 	bino_pose=minf(bino_pose,other_pose)
 	scan_pose=minf(scan_pose,other_pose)
@@ -235,6 +241,15 @@ func animate_pose(dt,u,w,land,blocked):
 	scanner.visible=scan_pose>.02 and not dead
 	scanner.position=waist+Vector3(-.06,.01+.31*scan_pose,-.32)
 	scanner.rotation.x=-.55
+	if radio and not handset:
+		handset=preload("res://scripts/ui/field_radio.gd").new()
+		handset.world_model=true
+		handset.scale=Vector3.ONE*.17
+		add_child(handset)
+	if handset:
+		handset.visible=radio_pose>=.5 and not dead
+		handset.position=waist+spine*Vector3(.19,.38,0)+Quaternion(RIGHT,look*.5)*Vector3(0,breath-.48*(1.-radio_pose),-.34)
+		handset.rotation=Vector3(-.25+.5*look,-.2,.1)
 	if calling and not caller:
 		caller=preload("res://scripts/ui/field_caller.gd").new()
 		caller.world_model=true
@@ -316,6 +331,11 @@ func animate_pose(dt,u,w,land,blocked):
 			target=target.lerp(caller.position+grip_angle*Vector3(.145*s,-.078,.014),grip_pose)
 			palm=palm.slerp(grip_angle*Quaternion(RIGHT,2.96),grip_pose)
 		var amount=maxf(maxf(gun_pose,grip_pose),maxf(bino_pose,scan_pose))
+		if radio_pose>0. and s>0:
+			var hand_grip=smoothstep(.1,.5,radio_pose)
+			target=target.lerp(handset.position+handset.quaternion*Vector3(.044,-.044,.01),hand_grip)
+			palm=palm.slerp(handset.quaternion*Quaternion(RIGHT,2.96),hand_grip)
+			amount=maxf(amount,hand_grip)
 		var tip=Quaternion(RIGHT,.24-.41*stride).slerp(palm,amount)
 		limb("Arm"+k,"Fore"+k,"Hand"+k,root,target,Vector3(s*.74,-1.,.36),.30,.28,spine,tip)
 

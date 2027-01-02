@@ -114,7 +114,15 @@ func _setup_output() -> void:
 	limiter.ceiling_db = -3.0
 	AudioServer.add_bus_effect(index, limiter)
 
-func hear(id: int, position: Vector3, data: PackedByteArray) -> void:
+# Keep one playback buffer when switching between the talker and the receiver.
+func set_radio(speaker: AudioStreamPlayer3D, radio: bool) -> void:
+	if radio == (speaker.max_distance == 0.0):
+		return
+	speaker.max_distance = 0.0 if radio else RANGE_METERS
+	speaker.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED if radio else AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+	speaker.panning_strength = 0.0 if radio else 1.0
+
+func hear(id: int, position: Vector3, data: PackedByteArray, radio := false) -> void:
 	if data.size() != PACKET_SIZE:
 		return
 	var speaker: AudioStreamPlayer3D = _speakers.get(id)
@@ -132,6 +140,7 @@ func hear(id: int, position: Vector3, data: PackedByteArray) -> void:
 		speaker.stream = stream
 		add_child(speaker)
 		_speakers[id] = speaker
+	set_radio(speaker, radio)
 	speaker.global_position = position
 	var now := Time.get_ticks_msec()
 	var fresh := not speaker.has_stream_playback()
@@ -150,12 +159,13 @@ func hear(id: int, position: Vector3, data: PackedByteArray) -> void:
 		frames.append(_levels[code])
 	playback.push_buffer(frames)
 
-func move_speaker(id: int, position: Vector3) -> void:
+func move_speaker(id: int, position: Vector3, radio := false) -> void:
 	var speaker: AudioStreamPlayer3D = _speakers.get(id)
 	if speaker:
 		if Time.get_ticks_msec() - int(speaker.get_meta("last_packet", 0)) > 300:
 			remove_speaker(id)
 		else:
+			set_radio(speaker, radio)
 			speaker.global_position = position
 
 func remove_speaker(id: int) -> void:

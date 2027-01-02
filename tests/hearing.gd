@@ -10,6 +10,20 @@ func _process(_dt):
 	u.low=true
 	u.noise=0.
 	var site=u.p
+	switch_radio(1,u.life-1)
+	if u.has("switch_noise"):errors.append("stale radio")
+	choose_item(8)
+	for powered in [true,false]:
+		toggle_radio()
+		if radio_on!=powered:errors.append("radio power")
+		for distance in [18.,18.1]:
+			var ear=beast(0)
+			ear.a=0.
+			ear.p=site+Vector3.FORWARD*distance
+			sense(ear)
+			if (ear.hunt.mode=="search")!=(distance<=18.) or ear.hunt.quarry:errors.append("radio static range")
+		elapsed+=.3
+	equip(0)
 	record_scan(1,u.life-1,0)
 	if u.get("scan_noise")!=null:errors.append("stale scan")
 	record_scan(1,u.life,0)

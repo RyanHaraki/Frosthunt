@@ -42,13 +42,13 @@ func _physics_process(_dt):
 		if hunt.closing or not _speakers.has(id) or not audible(id,listening[id]):
 			remove_speaker(id)
 			listening.erase(id)
-		else:move_speaker(id,mouth(hunt.players[id]))
+		else:move_speaker(id,mouth(hunt.players[id]),on_radio(id))
 
 func _process(_dt):
 	# Use active playback so a silent push-to-talk key never identifies a hunter.
 	for id in hunt.others:
 		var speaker=_speakers.get(id)
-		var active=speaker and listening.has(id) and audible(id,listening[id]) and hunt.cam.global_position.distance_to(speaker.global_position)<speaker.max_distance
+		var active=speaker and listening.has(id) and audible(id,listening[id]) and hunt.cam.global_position.distance_to(speaker.global_position)<RANGE_METERS
 		hunt.others[id].show_voice(active,hunt.cam,hunt.valley)
 
 func draw_mic_status():
@@ -59,8 +59,17 @@ func draw_mic_status():
 func mouth(u):
 	return u.p+Vector3.UP*(1. if u.low else 1.6)
 
+func linked(source,listener):
+	return source.get("radio",false) and listener.get("radio",false)
+
 func in_range(source,listener):
-	return listener and listener.hp>0 and source.p.distance_squared_to(listener.p)<RANGE_METERS*RANGE_METERS
+	return listener and listener.hp>0 and (linked(source,listener) or source.p.distance_squared_to(listener.p)<RANGE_METERS*RANGE_METERS)
+
+func on_radio(id):
+	# Keep directional cues while a nearby voice is still at full volume.
+	var listener=hunt.players[multiplayer.get_unique_id()]
+	var source=hunt.players[id]
+	return linked(source,listener) and listener.p.distance_squared_to(source.p)>12.*12.
 
 func audible(id,life):
 	var source=hunt.players.get(id)
@@ -86,24 +95,30 @@ func route(id:int,life:int,data:PackedByteArray):
 	if due>now:return
 	source.voice_due=due+FRAME_MS
 	# Leave a fixed sound clue. Refresh it while the hunter keeps speaking.
-	var pulse=source.get("voice_noise")
-	if not pulse or pulse.life!=life or hunt.elapsed>=pulse.until:
-		source.voice_noise={origin=source.p,until=hunt.elapsed+.32,life=life,listeners={},radius=RANGE_METERS}
-	if id!=1:receive(id,life,data)
-	var nearby=[]
+	sound_clue(source,"voice_noise",RANGE_METERS)
+	var recipients=[]
 	var peers=multiplayer.get_peers()
-	for peer in peers:
-		if peer!=id and in_range(source,hunt.players.get(peer)):nearby.append(peer)
-	if nearby.is_empty():return
-	# One relay frame suffices when all other guests are within earshot.
-	if nearby.size()==peers.size():receive.rpc(id,life,data)
-	elif nearby.size()==peers.size()-1 and id!=1:receive.rpc_id(-id,id,life,data)
+	for peer in hunt.players:
+		var listener=hunt.players[peer]
+		if peer==id or not in_range(source,listener):continue
+		if linked(source,listener):sound_clue(listener,"radio_noise",30.)
+		if peer==1:receive(id,life,data)
+		elif peer in peers:recipients.append(peer)
+	if recipients.is_empty():return
+	# One relay frame suffices when all other guests can hear the voice.
+	if recipients.size()==peers.size():receive.rpc(id,life,data)
+	elif recipients.size()==peers.size()-1 and id!=1:receive.rpc_id(-id,id,life,data)
 	else:
-		for peer in nearby:receive.rpc_id(peer,id,life,data)
+		for peer in recipients:receive.rpc_id(peer,id,life,data)
+
+func sound_clue(u,key,radius):
+	var pulse=u.get(key)
+	if not pulse or pulse.life!=u.life or hunt.elapsed>=pulse.until:
+		u[key]={origin=u.p,until=hunt.elapsed+.32,life=u.life,listeners={},radius=radius}
 
 @rpc("authority","call_remote","unreliable",3)
 func receive(id:int,life:int,data:PackedByteArray):
 	if hunt.closing or hunt.replay_offered or id==multiplayer.get_unique_id() or data.size()!=PACKET_SIZE:return
 	if not audible(id,life):return
 	listening[id]=life
-	hear(id,mouth(hunt.players[id]),data)
+	hear(id,mouth(hunt.players[id]),data,on_radio(id))

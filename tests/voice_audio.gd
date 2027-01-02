@@ -59,6 +59,13 @@ func run():
 	var far = output_peak(output)
 	assert(far.x > 0.05 and far.x < near.x)
 	print("Mixed channels near ", near, ", far ", far)
+	voice.hear(3, Vector3.LEFT * 320.0, sent[0], true)
+	await create_timer(0.2).timeout
+	var radio = output_peak(output)
+	print("Radio channels at 320 m ", radio)
+	assert(radio.x > far.x and is_equal_approx(radio.x, radio.y))
+	voice.move_speaker(3, Vector3.LEFT)
+	assert(voice._speakers[3].max_distance == Voice.RANGE_METERS)
 	voice.remove_speaker(3)
 	assert(voice._speakers.is_empty())
 	# A low-level microphone must open the gate. Three loud speakers must share one ceiling.

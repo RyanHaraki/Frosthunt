@@ -30,7 +30,31 @@ func _process(_dt):
 	mouse.button_mask=0
 	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
 	hunt_input(mouse)
-	if preview!=7:errors.append("caller last")
+	if preview!=8:errors.append("radio last")
+	mouse.button_index=MOUSE_BUTTON_LEFT
+	hunt_input(mouse)
+	if not radio_held or radio_on:errors.append("wheel select without switching on")
+	hunt_input(mouse)
+	if not radio_on or not consumed_click:errors.append("power on")
+	keypress.keycode=KEY_Z
+	hunt_input(keypress)
+	if radio_held or not radio_on:errors.append("stow powered radio")
+	keypress.keycode=KEY_1
+	hunt_input(keypress)
+	if not radio_on or gear!=1:errors.append("radio with weapon")
+	keypress.keycode=KEY_Z
+	hunt_input(keypress)
+	if not radio_held or gear!=0:errors.append("shortcut")
+	elapsed+=.3
+	hunt_input(mouse)
+	if radio_on or not projectiles.is_empty():errors.append("power off")
+	keypress.keycode=KEY_9
+	hunt_input(keypress)
+	if radio_held:errors.append("number stow")
+	mouse.button_index=MOUSE_BUTTON_WHEEL_UP
+	hunt_input(mouse)
+	hunt_input(mouse)
+	if preview!=7:errors.append("caller before radio")
 	hunt_input(mouse)
 	if preview!=6:errors.append("binoculars before caller")
 	mouse.button_index=MOUSE_BUTTON_WHEEL_DOWN

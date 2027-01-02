@@ -8,6 +8,7 @@ const ICONS={
 	"pistol":preload("res://textures/ui/gear/pistol.png"),
 	"thompson":preload("res://textures/ui/gear/thompson.png"),
 	"plasma":preload("res://textures/ui/gear/plasma.png"),
+	"radio":preload("res://textures/ui/gear/radio.svg"),
 	"caller":preload("res://art_caller.png"),
 	"binoculars":preload("res://textures/ui/gear/binoculars.png"),
 }
@@ -117,6 +118,8 @@ func _draw():
 	if not game.playing:return
 	var me=game.players.get(multiplayer.get_unique_id())
 	if me and me.hp<=0:return
+	if game.radio_on:
+		draw_texture_rect(preload("res://textures/ui/radio.svg"),Rect2(1212,552,36,36),false,Color(1,1,1,.72))
 	if opened:
 		centered(Rect2(302,117,40,22),"N",19,Color("ffe8b0"))
 		arrow(Vector2(322,155),0.,Color("ffe8b0"))
@@ -221,8 +224,11 @@ func instrument(u):
 	field_plate(panel,1.)
 	var cream=Color("f3dfa9")
 	draw_line(Vector2(149,644),Vector2(149,681),Color("766043"),1.)
-	if game.caller_open:
-		txt(46,657,"%d   CALLER" % game.item_count(),12,cream)
+	if game.radio_held:
+		txt(46,657,"%d/Z   RADIO" % game.item_count(),12,cream)
+		txt(46,676,"LMB   OFF" if game.radio_on else "LMB   ON",12,cream)
+	elif game.caller_open:
+		txt(46,657,"%d   CALLER" % (game.weapons.size()+2),12,cream)
 		txt(46,676,"LMB   CALL",12,cream)
 	elif game.gear==0:
 		txt(46,657,("1   "+game.weapons[0].title.to_upper().left(9)) if game.weapons.size()==1 else "1–%d   GEAR" % game.item_count(),12,cream)
@@ -323,7 +329,7 @@ func inventory():
 		elif i>0 and i!=active+1:
 			draw_line(rect.position+Vector2(0,5),rect.position+Vector2(0,63),Color(Color("766043"),fade))
 		var tool=i>=game.weapons.size()
-		var title=("Binoculars" if i==game.weapons.size() else "Caller") if tool else game.weapons[i].title
+		var title=["Binoculars","Caller","Radio"][i-game.weapons.size()] if tool else game.weapons[i].title
 		var name_key=title.to_lower() if tool else game.weapons[i].resource_path.get_basename().get_file()
 		var icon=ICONS.get(name_key)
 		if icon:

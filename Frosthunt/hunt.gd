@@ -91,14 +91,16 @@ func free_outfit():
 	return -1
 
 # Reuse the existing equipment word so four players still fit in a single snapshot.
-# 8 bits of loadout, two for outfit, aim and scan flags, ten for pitch, then the caller flag.
+# 7 bits of loadout, radio in hand, two for outfit, aim and scan flags, ten for pitch, then caller and radio power.
 func equipment_word(u):
 	var angle=roundi((clampf(u.get("pitch",0.),-1.38,1.38)+1.38)*1023./2.76)
-	return (u.gear+3*u.slot)|(u.outfit<<8)|(int(u.get("aiming",false))<<10)|(int(u.get("scanning",false))<<11)|(angle<<12)|(int(u.get("calling",false))<<22)
+	return (u.gear+3*u.slot)|(int(u.get("radio_held",false))<<7)|(u.outfit<<8)|(int(u.get("aiming",false))<<10)|(int(u.get("scanning",false))<<11)|(angle<<12)|(int(u.get("calling",false))<<22)|(int(u.get("radio",false))<<23)
 
 func unpack_equipment(u,word:int):
-	u.gear=(word&255)%3
-	u.slot=floori((word&255)/3.)
+	u.gear=(word&127)%3
+	u.slot=floori((word&127)/3.)
+	u.radio_held=bool(word&128)
+	u.radio=bool(word&(1<<23))
 	u.outfit=(word>>8)&3
 	u.aiming=bool(word&1024)
 	u.scanning=bool(word&2048)
@@ -203,7 +205,7 @@ func resize_weapon_view():
 	weapon_view.size=Vector2i(get_viewport().get_visible_rect().size*get_viewport().get_final_transform().get_scale()).max(Vector2i(2,2))
 
 func sync_weapon_visibility():
-	weapon_image.visible=gun.visible or device.visible
+	weapon_image.visible=gun.visible or device.visible or handset.visible
 	flash.visible=gun.visible
 	weapon_view.render_target_update_mode=SubViewport.UPDATE_WHEN_VISIBLE if weapon_image.visible else SubViewport.UPDATE_DISABLED
 
@@ -231,6 +233,9 @@ func prepare_weapons():
 	device.hide()
 	weapon_view.add_child(device)
 	device.visibility_changed.connect(sync_weapon_visibility)
+	handset.hide()
+	weapon_view.add_child(handset)
+	handset.visibility_changed.connect(sync_weapon_visibility)
 	add_child(weapon_image)
 	weapon_image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	weapon_image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -286,6 +291,7 @@ func map_click(point):
 		else:travel.rpc_id(1,overlay.destination)
 
 func toggle_map(on):
+	radio_held=false
 	caller_open=false
 	preview=-1
 	overlay.inventory_until=0.
@@ -1350,12 +1356,46 @@ var preview=-1
 var consumed_click=false
 var consumed_aim=false
 var crouched=false
+var handset=preload("res://scripts/ui/field_radio.gd").new()
+var radio_held=false
+var radio_on:bool:
+	get:
+		var me=players.get(multiplayer.get_unique_id())
+		return me!=null and me.hp>0 and me.get("radio",false)
+
+func toggle_radio():
+	if not radio_held or not playing or closing:return
+	var me=players.get(multiplayer.get_unique_id())
+	if not me or me.hp<=0:return
+	if multiplayer.is_server():switch_radio(1,me.life)
+	else:radio_request.rpc_id(1,me.life)
+
+@rpc("any_peer","reliable")
+func radio_request(life:int):
+	if multiplayer.is_server():switch_radio(multiplayer.get_remote_sender_id(),life)
+
+const STATIC_RANGE=18.
+func switch_radio(id,life):
+	var u=players.get(id)
+	if not u or u.hp<=0 or u.life!=life or u.gear!=0 or elapsed<u.get("switch_ready",0.):return
+	u.switch_ready=elapsed+.16
+	u.radio=not u.get("radio",false)
+	u.switch_noise={origin=u.p,until=elapsed+.24,life=life,listeners={},radius=STATIC_RANGE}
+	hunt_event(radio_static,id,u.p,u.radio)
+
+@rpc("authority","call_local","reliable")
+func radio_static(id:int,source:Vector3,on:bool):
+	var own=id==multiplayer.get_unique_id()
+	if own or pos.distance_to(source)<=STATIC_RANGE:
+		sample_sound(preload("res://audio/radio_switch.wav"),source,own,-8.,1.1 if on else .91,STATIC_RANGE,false,true)
+
 func item_count():
-	return weapons.size()+(1 if practice else 2)
+	return weapons.size()+(1 if practice else 3)
 
 func selected_item():
 	if caller_open:return weapons.size()+1
 	if preview>=0 and elapsed<overlay.inventory_until:return preview
+	if radio_held:return weapons.size()+2
 	var mode=pending_gear if pending_gear>=0 else gear
 	if mode==2:return weapons.size()
 	if mode==0:return -1
@@ -1370,7 +1410,15 @@ func cycle_item(step):
 
 func choose_item(index,toggle=true):
 	if index<0 or index>=item_count():return
+	if index==weapons.size()+2:
+		if caller_open:stow_caller(false)
+		var stow=toggle and radio_held
+		equip(0)
+		radio_held=not stow
+		tracking.reading=null
+		return
 	if index==weapons.size()+1:
+		radio_held=false
 		if caller_open:
 			stow_caller()
 			return
@@ -1395,6 +1443,7 @@ func choose_item(index,toggle=true):
 	else:equip(1,index)
 
 func equip(next:int,index:int=-1):
+	radio_held=false
 	preview=-1
 	overlay.inventory_until=elapsed+1.5
 	sample_sound(preload("res://audio/equip.wav"),pos,true,-8.,1.)
@@ -1449,6 +1498,7 @@ func set_gear(id,next,index):
 	u.ammo=u.reserve[index]
 	u.gear=next
 	u.calling=false
+	u.radio_held=false
 	u.reload=0.
 	if next==1:u.cd=max(weapons[index].draw_time(),u.cd)
 func measure():
@@ -1651,6 +1701,7 @@ func hunt_input(event):
 			tracking.reading=tracking.candidate
 			return
 		if event.keycode==KEY_T:
+			radio_held=false
 			hold_charge(false)
 			if nearest:overlay.notice="Press E to examine this kill"
 			elif gear==2 or aim>.25:overlay.notice="Lower optics to track"
@@ -1671,6 +1722,7 @@ func hunt_input(event):
 			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			choose_item(event.keycode-KEY_1)
+		if event.keycode==KEY_Z and not practice:choose_item(weapons.size()+2)
 		if event.keycode==KEY_B:choose_item(weapons.size())
 		if event.keycode==KEY_0:equip(0)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -1692,6 +1744,10 @@ func hunt_input(event):
 		if event.button_index==MOUSE_BUTTON_LEFT and preview>=0 and elapsed<overlay.inventory_until:
 			consumed_click=true
 			choose_item(preview,false)
+			return
+		if radio_held and event.button_index==MOUSE_BUTTON_LEFT:
+			consumed_click=true
+			toggle_radio()
 			return
 	if event is InputEventMouseMotion:
 		var speed=.0023*cam.fov/74.
@@ -2183,10 +2239,12 @@ func hit_hunter(u,b,trace,dist,dir):
 
 func down_hunter(u,incoming,cause="Raptor attack"):
 	u.hp=0
+	u.radio=false
 	u.noise=0.
 	u.reload=0.
 	u.gear=0
 	u.calling=false
+	u.radio_held=false
 	u.crunch=null
 	u.death_impulse=incoming
 	if u.has("vapor"):cause="Disintegration"
@@ -2581,7 +2639,7 @@ func move_hunter(id,origin,target,jump):
 	return p
 
 @rpc("any_peer","unreliable_ordered")
-func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool,calling:bool):
+func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool,calling:bool,radio_in_hand:bool):
 	var id=multiplayer.get_remote_sender_id()
 	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
@@ -2594,7 +2652,8 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	u.a=a
 	u.aiming=aiming
 	u.calling=calling and u.gear==0
-	u.scanning=scanning and not u.calling
+	u.radio_held=radio_in_hand and u.gear==0 and not u.calling
+	u.scanning=scanning and not u.calling and not u.radio_held
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
@@ -2945,7 +3004,7 @@ func sense(d):
 			sound_clue=heard
 		# Scans, charge sounds and speech give fixed clues. They add no visual
 		# evidence and cannot trigger the close sprint attack.
-		for pulse in [u.get("scan_noise"),u.get("charge_noise"),u.get("voice_noise")]:
+		for pulse in [u.get("scan_noise"),u.get("charge_noise"),u.get("voice_noise"),u.get("radio_noise"),u.get("switch_noise")]:
 			if pulse!=null and pulse.life==u.life and elapsed<pulse.until and not fleeing and not pulse.listeners.has(d.id):
 				if d.p.distance_squared_to(pulse.origin)<=pow(pulse.get("radius",SCAN_HEARING),2):
 					pulse.listeners[d.id]=true
@@ -3774,6 +3833,8 @@ func _physics_process(dt):
 	if u.hp<=0 or last_hp<=0:
 		caller_open=false
 		device.reset_screen()
+		radio_held=false
+		handset.lift=0.
 		shell_count=0
 		gear=0
 		previous_gear=0
@@ -3784,7 +3845,7 @@ func _physics_process(dt):
 		if raised<=0.:
 			draw_gear(pending_gear,pending_slot)
 			pending_gear=-1
-	elif device.lift<=0.:
+	elif device.lift<=0. and handset.lift<=0.:
 		raised=move_toward(raised,1.,dt*(1./weapon.draw_time() if gear==1 else 4.))
 	# The map owns the cursor and weapon controls, but leaves movement active.
 	if u.hp<=0 and chat.entry.visible:chat.close()
@@ -3833,12 +3894,13 @@ func _physics_process(dt):
 		u.pitch=pitch
 		u.aiming=can_aim
 		u.calling=caller_open and u.hp>0
+		u.radio_held=radio_held and u.hp>0
 		u.scanning=scanner.lift>.25 and not u.calling
 		u.low=low
 		u.noise=noise
 		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
-	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open)
+	elif u.hp>0 and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open,radio_held)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)
@@ -3872,7 +3934,7 @@ func _physics_process(dt):
 	cam.fov=lerpf(74.,weapon.aim_fov,focus)-tracking.blend*11.
 	if u.hp<=0 and not perimeter.filming():
 		frame_fall()
-	if gear==2 and device.lift<=0.:
+	if gear==2 and device.lift<=0. and handset.lift<=0.:
 		cam.fov=lerp(74.,rad_to_deg(2.*atan(tan(deg_to_rad(37.))/zoom)),smoothstep(0.,1.,raised))
 		if tick%5==0:range_m=measure()
 	kick=move_toward(kick,0.,dt*6.)
@@ -3921,14 +3983,18 @@ func _physics_process(dt):
 	handling.fit_sleeves()
 	if caller_open or device.lift>0.:
 		device.advance(dt,elapsed,step,moving,caller_open)
-	device.visible=device.lift>0. and u.hp>0 and not overlay.opened
-	if device.visible:scanner.hide()
-	weapon_camera.fov=74. if device.visible else cam.fov
+	if radio_held or handset.lift>0.:
+		handset.advance(dt,elapsed,step,moving,radio_held,radio_on)
+	handset.visible=handset.lift>0. and not caller_open and u.hp>0 and not overlay.opened
+	device.visible=device.lift>0. and not radio_held and u.hp>0 and not overlay.opened
+	var handheld=device.visible or handset.visible
+	if handheld:scanner.hide()
+	weapon_camera.fov=74. if handheld else cam.fov
 	flash.position=gun.transform*blink.position
-	glass.visible=gear==2 and not device.visible and not overlay.opened
+	glass.visible=gear==2 and not handheld and not overlay.opened
 	optic.visible=gear==1 and weapon.scoped and aim>.49 and not overlay.opened and u.hp>0
 	if optic.visible:optic.material.set_shader_parameter("focus",aim)
-	gun.visible=u.hp>0 and not device.visible and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
+	gun.visible=u.hp>0 and not handheld and not overlay.opened and gear==1 and (not weapon.scoped or aim<.69)
 	hud.text=""
 	trails.refresh(pos,elapsed)
 	debris.refresh(pos)
