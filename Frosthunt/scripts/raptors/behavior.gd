@@ -109,7 +109,8 @@ func sense(d):
 			# occlusion, without following a hidden hunter's transform.
 			var moving_target=u.noise>0. or (gap<.25 and v.length_squared()>.16)
 			var following=d.hunt.glance_left>0. and d.hunt.glance_id==id
-			if not aware and not fleeing and moving_target and (following or facing<game.DIRECT_DOT):
+			var distinct=sample[5]>=.999 or trace.weight>=.16
+			if distinct and not aware and not fleeing and moving_target and (following or facing<game.DIRECT_DOT):
 				var priority=(3. if following else 1.)*(1.+u.noise/40.)/maxf(dist,4.)
 				if priority>glance_score:
 					glance_score=priority
@@ -126,8 +127,10 @@ func sense(d):
 			trace.weight=minf(.48,trace.weight+(.25 if stepped and impact.level==1 else (.26 if urgent else .11)))
 		else:trace.weight=maxf(0.,trace.weight-.085)
 		d.traces[id]=trace
-		# A walking contact counts even during a glimpse too brief to identify.
-		var evidence=maxf(trace.weight,.25 if stepped and impact.level==1 else 0.)
+		# A glimpse must not delay a sound investigation. Keep the sound
+		# separate so footsteps cannot speed up visual identification.
+		trace.steps=minf(.48,trace.get("steps",0.)+.11) if heard else 0.
+		var evidence=maxf(trace.weight,.25 if stepped and impact.level==1 else trace.steps)
 		if (seen or heard) and (evidence>watch or aware):
 			watch=evidence
 			clue=source

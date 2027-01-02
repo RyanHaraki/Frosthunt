@@ -229,7 +229,7 @@ func sense(game,d):
 		var evidence=0.
 		if sample[0]:
 			evidence=.1*sample[5]/game.recognition_time(dist,sample[4],sample[3],u.low,u.noise)
-			if dist<6.:evidence=1.
+			if dist<6. and sample[5]>=.999:evidence=1.
 		if sample[1] or step:
 			evidence=maxf(evidence,.35 if sample[2] else (.12 if u.noise>25. else .045))
 		if evidence>strongest:

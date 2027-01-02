@@ -2843,25 +2843,42 @@ func sight_eye(d):
 func gaze(d):
 	return Vector3.FORWARD.rotated(UP,d.a+d.hunt.head_yaw)
 
+func sight_transmission(point,head):
+	if not valley.clear_line(point,head):return 0.
+	return valley.foliage_visibility(point,head)
+
+func hunter_visibility(eye,head,low):
+	# A clear shoulder cannot reveal a hunter whose eyes are hidden.
+	var face=sight_transmission(eye,head)
+	if face<=0.:return 0.
+	var side=(head-eye).cross(UP).normalized()*.28
+	var shoulders=eye-UP*(.18 if low else .28)
+	var left=sight_transmission(shoulders-side,head)
+	var right=sight_transmission(shoulders+side,head)
+	var chest=sight_transmission(eye-UP*(.42 if low else .68),head)
+	# Recognizing a silhouette needs both edges. A sliver of face and
+	# chest still builds evidence slowly if the hunter holds the peek.
+	var outline=minf(left,right)
+	return minf(face,.1+.06*chest+.84*outline*outline)
+
 func senses_at(d,p,low,noise,aware,fleeing):
 	var diff=p-d.p
 	var dist=diff.length()
 	var urgent=not low and noise>25. and dist<=CLOSE_SPRINT
 	if dist>valley.sight or (fleeing and not urgent):return null
-	var offset=p-sight_eye(d)
+	var head=sight_eye(d)
+	var offset=p-head
 	var facing=gaze(d).dot(Vector3(offset.x,0.,offset.z).normalized())
 	var eye=hunter_eye(p,low)
 	var reach=sight_limit(p,low,d)
 	var seen=eye.distance_squared_to(d.p)<reach*reach and (dist<3.5 or facing>sight_dot(aware))
 	var visibility=0.
 	if seen:
-		var head=sight_eye(d)
-		if valley.clear_line(eye,head):
-			visibility=valley.foliage_visibility(eye,head)
-			if visibility>0. and low and noise<=0.:
-				visibility*=1.-valley.enclosing_cover(eye)
-				# Distant, still silhouettes lose contrast against partial cover.
-				if visibility<=lerpf(.12,.82,smoothstep(25.,reach,dist)):visibility=0.
+		visibility=hunter_visibility(eye,head,low)
+		if visibility>0. and low and noise<=0.:
+			visibility*=1.-valley.enclosing_cover(eye)
+			# Distant, still silhouettes lose contrast against partial cover.
+			if visibility<=lerpf(.12,.82,smoothstep(25.,reach,dist)):visibility=0.
 	return [visibility>0.,dist<=audible_steps(noise) and noise>0.,urgent,facing,reach,visibility]
 
 var device=preload("res://scripts/ui/field_caller.gd").new()
