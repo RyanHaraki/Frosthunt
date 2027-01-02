@@ -20,7 +20,7 @@ Select one Spinosaurus alone or with 12 Utahraptors. Search the banks near the t
 
 In a mixed hunt, watch for a Utahraptor near the pool. Spinosaurus can chase a raptor into the water and feed on its body. The hunter receives no points for this kill.
 
-Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a reply. A paddle stroke can draw the animal toward you.
+Press **8** to raise the caller. Scroll to **Spinosaurus** and left-click. Listen for a long, rising whistle in reply. A quick series of descending hoots signals a territorial display. A paddle stroke can draw the animal toward you.
 
 **Territory.** Approach a fishing pool on foot. A distant intruder can trigger a display. Back away or break sight. Return within 24 seconds to test a faster attack. Close attacks can start without a roar.
 

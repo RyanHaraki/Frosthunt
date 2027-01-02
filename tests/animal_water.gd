@@ -15,7 +15,18 @@ func run():
 	game.start(0,0,3)
 	game.set_physics_process(false)
 	var land=game.valley
+	var fog=game.mist.material_override
+	game.mist.update(land)
+	if land.water.render_priority>=fog.render_priority or fog.get_shader_parameter("blackwater"):
+		errors.append("changed Valley water order")
 	land.load_ground(4)
+	game.mist.update(land)
+	# The depth buffer still contains submerged bodies. Mist must go
+	# under the Basin surface, but the pressure wave must stay above it.
+	game.foot_spray.ripple(Vector3(20.,20.,190.),2.4,true)
+	var wake=game.foot_spray.ripples.back().material_override
+	if not fog.get_shader_parameter("blackwater") or not (fog.render_priority<land.water.render_priority and land.water.render_priority<wake.render_priority):
+		errors.append("Basin fog, water and wake order")
 	var falls=[]
 	var spino=game.kinds[&"spinosaurus"]
 	spino.configure({key=&"spinosaurus",title="Spinosaurus",count=1},game.slots.size())

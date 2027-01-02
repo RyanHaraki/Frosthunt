@@ -7,6 +7,7 @@ uniform vec3 mist : source_color;
 uniform float strength=1.35;
 uniform bool hunting=false;
 uniform bool winter=false;
+uniform bool blackwater=false;
 uniform sampler2D relief : filter_linear,repeat_disable;
 uniform sampler2D field : filter_linear_mipmap,repeat_enable;
 uniform float span;
@@ -77,4 +78,13 @@ void fragment(){
  }
  ALBEDO=veil*obscured/max(.00001,alpha);
  ALPHA=alpha;
+ // A submerged camera sees the nearby grip, but the far bank and
+ // distant riverbed disappear into the same silt as the water surface.
+ if(blackwater && CAMERA_POSITION_WORLD.y<20.){
+  float below=smoothstep(0.,.28,20.-CAMERA_POSITION_WORLD.y);
+  float scatter=below*(1.-exp(-.56*max(0.,dist-2.4)));
+  float coverage=alpha+(1.-alpha)*scatter;
+  ALBEDO=mix(ALBEDO*alpha,vec3(.044,.105,.094),scatter)/max(coverage,.00001);
+  ALPHA=coverage;
+ }
 }

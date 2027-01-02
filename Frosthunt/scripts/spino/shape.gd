@@ -43,7 +43,9 @@ func loft(rows:Array,bone:int,part:int,x:=0.,sides:=16,limb:=false,subdivisions:
 					high=pow(maxf(0.,v),24.)*height
 					var y=4.55-.19*exp(-pow((z+.41)/.62,2.))+.34*exp(-pow((z-1.25)/.84,2.))
 					var rib=cos(24.*z+sin(z*3.)*.37)
-					p.y+=high*(y-c.y-c.w+.039*rib)
+					# Worn web between prominent spines and two healed tears.
+					var worn=.107*exp(-pow((z+.89)/.092,2.))+.158*exp(-pow((z-1.49)/.086,2.))
+					p.y+=high*(y-c.y-c.w+.065*rib-worn)
 					p.x*=1.-smoothstep(.76,.98,v)*height*(.58-.083*rib)
 					p.z+=high*(.23+z*.065)
 				if z>2.3:
@@ -54,12 +56,18 @@ func loft(rows:Array,bone:int,part:int,x:=0.,sides:=16,limb:=false,subdivisions:
 					# A flat palate meets the interlocking conical teeth.
 					var muzzle=1.-smoothstep(-4.,-3.6,z)
 					p.y-=muzzle*.48*c.w*maxf(0.,-v)*(1.-absf(v))*3.
-					var brow=exp(-pow((z+3.70)/.17,2.))
-					p.x*=1.+brow*(.18*exp(-pow((v-.53)/.17,2.))-.12*exp(-pow((v-.27)/.18,2.)))
-					p.y+=.076*brow*smoothstep(.4,.9,v)
-					p.y+=.11*pow(maxf(0.,v),28.)*exp(-pow((z+4.)/.32,2.))
+					var brow=exp(-pow((z+3.69)/.215,2.))
+					p.x*=1.+brow*(.23*exp(-pow((v-.55)/.14,2.))-.14*exp(-pow((v-.27)/.17,2.)))
+					p.y+=.108*brow*smoothstep(.4,.9,v)
+					p.y+=.084*pow(maxf(0.,v),28.)*exp(-pow((z+4.)/.32,2.))
+					# Irregular paired ridges lead into the bony brow.
+					var nasal=smoothstep(-5.1,-4.55,z)*(1.-smoothstep(-4.03,-3.68,z))
+					p.y+=nasal*(.054+.018*cos(38.*z))*exp(-pow((absf(w)-.54)/.21,2.))
 				elif z< -1.8:
 					p.x*=1.+.036*sin(17.*z+v*7.)-.14*v
+			# Seat each upper root beneath the lip and splay the crown.
+			if part==TEETH and bone==3:
+				p.x+=signf(x)*clampf((rows[2][0]+.012-p.y)*.24,-.033,.036)
 			if part==LEG or part==ARM:
 				var upper=smoothstep(1.86,3.04,p.y) if part==LEG else smoothstep(1.7,2.74,p.y)
 				p.x-=signf(x)*(.49*upper-.022*sin(v*7.+p.y*3.)*smoothstep(.8,1.9,p.y))
@@ -171,30 +179,32 @@ func head():
 		var eye=[]
 		var nostril=[]
 		# Lid folds follow the orbital rim while the eye retracts for a blink.
-		loft([[-3.878,2.885,.002,.003],[-3.824,2.938,.022,.026],[-3.726,2.977,.046,.036],
-			[-3.618,2.982,.062,.054],[-3.477,2.952,.038,.052],[-3.405,2.927,.008,.013]],3,BODY,.274*s,14,false,3)
-		loft([[-3.863,2.851,.006,.004],[-3.756,2.812,.03,.024],[-3.654,2.817,.039,.022],
+		loft([[-3.878,2.862,.002,.003],[-3.824,2.922,.03,.043],[-3.726,2.971,.061,.052],
+			[-3.618,3.016,.077,.07],[-3.477,3.048,.05,.06],[-3.405,3.03,.008,.013]],3,BODY,.274*s,14,false,3)
+		loft([[-3.863,2.847,.006,.004],[-3.756,2.812,.03,.024],[-3.654,2.817,.039,.022],
 			[-3.517,2.868,.025,.028],[-3.46,2.872,.007,.007]],3,BODY,.278*s,12,false,2)
 		for i in 13:
 			var angle=i*PI/12.
-			eye.append([-3.706-.094*cos(angle),2.891,.052*sin(angle),.068*sin(angle)])
-			nostril.append([-4.236-.074*cos(angle),2.815,.016*sin(angle),.037*sin(angle)])
+			eye.append([-3.706-.094*cos(angle),2.891,.049*sin(angle),.06*sin(angle)])
+			nostril.append([-4.236-.086*cos(angle),2.822,.022*sin(angle),.043*sin(angle)])
 		loft(eye,23 if s<0 else 24,EYE,.275*s,16,false,1)
 		loft(nostril,3,NOSTRIL,.17*s,14,false,1)
 		# Enlarge the first teeth around the terminal rosette.
 		for i in 15:
-			var z=-5.123+.082*i
+			var z=-5.123+.082*i+.005*sin(i*2.08)
 			var rosette=exp(-pow((z+4.98)/.156,2.))
-			var x=.094+.057*rosette+.076*smoothstep(-4.53,-4.,z)-.031*maxf(0.,1.-i*.84)
-			var h=.093+.064*rosette+.022*sin(i*1.67)
-			var lip=2.576-.044*rosette
-			var radius=.024+.006*rosette+.003*sin(i*1.36)
-			loft([[lip+.111,z,.018,.016],[lip+.047,z,radius,radius*1.24],
-				[lip-.016,z,radius,radius],[lip-.61*h,z+.006,.013,.018],
-				[lip-h,z+.024,.002,.002]],3,TEETH,x*s,10,true,1)
+			var x=.115+.053*rosette+.055*smoothstep(-4.53,-3.96,z)-.048*maxf(0.,1.-i*.93)
+			var h=.103+.078*rosette+.024*sin(i*1.67+.5*s)
+			if i==9 and s>0.:h*=.43
+			var lip=2.576-.041*rosette
+			var radius=.025+.007*rosette+.003*sin(i*1.36)
+			# Curve the crowns back and turn them slightly out over the jaw.
+			loft([[lip+.131,z,.019,.018],[lip+.056,z,radius,radius*1.16],
+				[lip-.006,z,radius,radius],[lip-.59*h,z+.009,.014,.017],
+				[lip-h,z+.036,.002,.002]],3,TEETH,x*s,10,true,1)
 			z+=.043
-			loft([[lip+.025+rosette*.023,z+.014,.002,.002],[lip-.018,z,.014,.018],[lip-.073,z,.022,.026],
-				[lip-.124,z,.011,.012]],4,TEETH,(x-.027)*s,9,true,1)
+			loft([[lip+.042+rosette*.036,z+.018,.002,.002],[lip-.012,z,.015,.019],[lip-.067,z,.022,.026],
+				[lip-.117,z,.011,.012]],4,TEETH,(x-.031)*s,9,true,1)
 
 func rear(s:float,b:int):
 	var x=Limbs.REAR*s

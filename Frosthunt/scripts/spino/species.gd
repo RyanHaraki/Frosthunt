@@ -100,7 +100,9 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var action=d.activity
 	var fishing=action==Behavior.FISH
 	var catching=action==Behavior.CATCH
-	var call=action==Behavior.DISPLAY or (action not in [Behavior.CHARGE,Behavior.SWIPE,Behavior.BITE] and game.elapsed<d.get("calling_until",0.))
+	var call=Voice.call_pose(d,game.elapsed)
+	if action==Behavior.DISPLAY:call=.74+.18*sin(game.elapsed*TAU*4.)
+	if action in [Behavior.CHARGE,Behavior.SWIPE,Behavior.BITE,Behavior.DRAG,Behavior.DIVE]:call=0.
 	# Aim the snout at the surface as the riverbed slopes away.
 	var dip=clampf(.56+(game.water_level(d.p)-d.p.y-.85)*.58,.1,.92) if fishing else 1.
 	var raised=move_toward(old.get("raised",1.),dip,dt*(1.7 if catching else .85))
@@ -108,7 +110,7 @@ func animate(game,d,r,base,tilt,bank,slope,distance,dt):
 	var swallow=smoothstep(.82,1.5,held)
 	# Toss the head to turn the fish lengthwise before swallowing it.
 	var toss=.55*sin(swallow*PI)
-	var roar=move_toward(old.get("call",0.),1. if call and not fishing else toss,dt*3.2)
+	var roar=move_toward(old.get("call",0.),maxf(call,toss) if not fishing else 0.,dt*3.2)
 	var bite=action in [Behavior.BITE,Behavior.MAUL]
 	if action==Behavior.FEED:
 		var cycle=fposmod(Behavior.Predation.FIRST_BITE-d.hunt.timer,Behavior.Predation.INTERVAL)

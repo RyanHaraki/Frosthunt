@@ -104,6 +104,14 @@ The proportions follow [Ibrahim et al. (2014), figure 2A](https://d3qi0qp55mx5f5
 
 Use `godot --path Frosthunt -- solo map=4 animals=4` for a single Spinosaurus. Use `animals=5` to include Utahraptors. Check encounters with `tests/spinosaurus.gd` and slope falls with `tests/spino_fall.gd`. Run `python3 tests/restart.py --lan --quarry basin` to check roster changes between hunts.
 
+### Blackwater visibility and calls
+
+Keep the Basin mist pass below the river surface. Otherwise the depth buffer can reveal a submerged torso. Render the bow wave and spray after the water. Check the same swimmer from the bank, at the surface and underwater. At full depth the wake should give away the approach. Keep the grip visible at close range.
+
+The scarred muzzle and dark sail use the existing skinned rig. Check the teeth at rest, during a call and in the bite pose.
+
+The long call rises into a wavering whistle. A faster sequence of hoots signals a territorial display. The sound design takes inspiration from [Studio’s Spinosaurus study at 6:59](https://www.youtube.com/watch?v=XcBoY_aEVj8&t=419s). The game uses original audio. Use `art/audio/spino_river.py` with the 32-second Sound session to replace the calls, warnings, huffs and field caller after the original bake. The game loads the shipped WAV files directly. Check the take order and jaw timing with `tests/spino_voice.gd`.
+
 ### Ambushes and feeding
 
 The host sets `d.dive` in metres below the normal swimming position. `Water.sample` limits the dive to the riverbed. Guests recover depth from the transmitted foot position. Keep `d.p`, the rig and shot geometry together. Use `Water.stroke` for the wake. A dive follows the last recognized position and subsequent audible strokes. A submerged animal does not sample the hunter’s current position by sight.

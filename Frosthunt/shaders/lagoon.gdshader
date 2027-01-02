@@ -35,7 +35,19 @@ void fragment(){
  vec2 uv=clamp(SCREEN_UV+tilt*min(.21,thickness*.17)/max(1.,length(VERTEX)*.18),.002,.998);
  vec3 object=view_at(uv,INV_PROJECTION_MATRIX);
  if((INV_VIEW_MATRIX*vec4(object,1.)).y>w.y+.01 || length(object)<length(VERTEX)){uv=SCREEN_UV;object=bottom;}
- vec3 transmission=exp(-max(0.,length(object)-length(VERTEX))*vec3(.97,.38,.31));
+ // Suspended silt absorbs light along the submerged ray. A shallow
+ // shelf stays visible from above but quickly disappears at grazing angles.
+ vec3 extinction=vec3(.97,.38,.31);
+ float channel=0.;
+ if(blackwater){
+  // The riverbed distinguishes the channel from a clear shallow shelf.
+  // A swimmer crossing the pool must not change that classification.
+  vec2 size=vec2(textureSize(relief,0));
+  float depth=w.y-textureLod(relief,.5+p/(cell_size*size),0.).r;
+  channel=smoothstep(.67,2.85,depth+.17*(b.r-.5));
+  extinction=mix(vec3(1.6,1.1,1.35),vec3(3.1,2.55,2.85),channel);
+ }
+ vec3 transmission=exp(-max(0.,length(object)-length(VERTEX))*extinction);
  vec3 floor_light=textureLod(scene,uv,0.).rgb;
  vec3 deep=mix(vec3(.044,.216,.227),vec3(.108,.38,.34),a.r);
  vec3 col=mix(deep,floor_light,transmission);
@@ -67,10 +79,6 @@ void fragment(){
  float dwater=length(VERTEX);
  float veil=smoothstep(reach*.375,reach,dwater);
  if(blackwater){
-   // Use vertical depth, independent of the reflected view or a passing swimmer.
-   vec2 size=vec2(textureSize(relief,0));
-   float depth=w.y-textureLod(relief,.5+p/(cell_size*size),0.).r;
-   float channel=smoothstep(.67,2.85,depth+.17*(b.r-.5));
    ALBEDO=mix(ALBEDO*vec3(.9,.58,.34),vec3(.07,.084,.043),.31);
    ALBEDO*=mix(vec3(1.),vec3(.32,.56,.85),channel);
  }
@@ -89,5 +97,10 @@ void fragment(){
    ALBEDO+=vec3(.74,.82,.81)*(froth*(.41+.62*lace)+ring*.42);
  }
  ALBEDO=mix(ALBEDO,mist,veil+(1.-veil)*hollow((CAMERA_POSITION_WORLD+w)*.5,dwater));
+ if(blackwater && CAMERA_POSITION_WORLD.y<w.y){
+  float glow=smoothstep(.04,.76,dot(eye,wave));
+  vec3 ceiling=vec3(.10,.22,.18)*(.56+a.r*.78+ripples.g*.36);
+  ALBEDO=mix(vec3(.044,.105,.094),ceiling,glow);
+ }
  ALPHA=smoothstep(0.,.08,thickness);
 }

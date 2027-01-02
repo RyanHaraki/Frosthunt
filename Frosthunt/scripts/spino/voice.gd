@@ -51,4 +51,12 @@ static func play(game,at,kind,take,pitch,d=null):
 	var audio=game.sample_sound(CALLS[kind][take],at,false,GAIN[kind],pitch,REACH[kind],true,true)
 	if d!=null:
 		d.voice_audio=audio
-		d.calling_until=game.elapsed+CALLS[kind][take].get_length()/pitch-.28 if kind==CALL else 0.
+		d.call_start=game.elapsed
+		# The final bank reflection continues after the throat closes.
+		d.calling_until=game.elapsed+(CALLS[kind][take].get_length()-.84)/pitch if kind==CALL else 0.
+
+static func call_pose(d,now):
+	if now>=d.get("calling_until",0.):return 0.
+	var phase=(now-d.call_start)/(d.calling_until-d.call_start)
+	var swell=smoothstep(0.,.34,phase)*(1.-smoothstep(.52,1.,phase))
+	return swell*(.48+.045*sin(phase*TAU*13.))
