@@ -26,6 +26,48 @@ func measure_tone(voice, output, hz, radio):
 		energy += frame.x * frame.x
 	return sqrt(energy / (AudioServer.get_mix_rate() * 0.04))
 
+func check_bursts(voice, output):
+	# Inject silent samples so the only audible signal is receiver noise.
+	var silence = PackedByteArray()
+	silence.resize(Voice.PACKET_SIZE)
+	silence.fill(128)
+	output.clear_buffer()
+	voice.hear(3, Vector3.FORWARD, silence, true)
+	await create_timer(0.16).timeout
+	var opening = output_peak(output).x
+	var speaker = voice._speakers[3]
+	speaker.set_meta("last_packet", Time.get_ticks_msec() - 150)
+	voice.move_speaker(3, Vector3.FORWARD, true)
+	await create_timer(0.12).timeout
+	assert(output_peak(output).x < 0.00001)
+	speaker.set_meta("last_packet", Time.get_ticks_msec() - 235)
+	voice.move_speaker(3, Vector3.FORWARD, true)
+	await create_timer(0.15).timeout
+	var closing = output_peak(output).x
+	print("Radio opening and closing peaks ", [opening, closing])
+	assert(opening > 0.01 and closing > 0.01)
+	# Repeated physics updates during the same gap must not replay the burst.
+	speaker.set_meta("last_packet", Time.get_ticks_msec() - 260)
+	voice.move_speaker(3, Vector3.FORWARD, true)
+	await create_timer(0.15).timeout
+	assert(output_peak(output).x < 0.00001)
+	# Reuse the same speaker for a new transmission, then switch to proximity.
+	voice.hear(3, Vector3.FORWARD, silence, true)
+	await create_timer(0.16).timeout
+	assert(output_peak(output).x > 0.01)
+	speaker.set_meta("last_packet", Time.get_ticks_msec() - 235)
+	voice.move_speaker(3, Vector3.FORWARD, false)
+	await create_timer(0.15).timeout
+	assert(output_peak(output).x < 0.00001)
+	voice.remove_speaker(3)
+	voice.hear(3, Vector3.FORWARD, silence, false)
+	await create_timer(0.16).timeout
+	voice._speakers[3].set_meta("last_packet", Time.get_ticks_msec() - 235)
+	voice.move_speaker(3, Vector3.FORWARD, false)
+	await create_timer(0.15).timeout
+	assert(output_peak(output).x < 0.00001)
+	voice.remove_speaker(3)
+
 func run():
 	var camera = Camera3D.new()
 	root.add_child(camera)
@@ -86,6 +128,7 @@ func run():
 	assert(hiss > 0.0001 and hiss < mid * 0.08)
 	await create_timer(0.1).timeout
 	assert(output_peak(output).length() < 0.00001)
+	voice._speakers[3].set_meta("last_packet", Time.get_ticks_msec() - 150)
 	voice.move_speaker(3, Vector3.LEFT)
 	assert(voice._speakers[3].max_distance == Voice.RANGE_METERS)
 	assert(voice._speakers[3].bus == voice._voice_bus)
@@ -93,6 +136,7 @@ func run():
 	assert(await measure_tone(voice, output, 100., false) > bass * 3.0)
 	voice.remove_speaker(3)
 	assert(voice._speakers.is_empty())
+	await check_bursts(voice, output)
 	# A low-level microphone must open the gate. Three loud speakers must share one ceiling.
 	var quiet = frames.duplicate()
 	for i in quiet.size():
