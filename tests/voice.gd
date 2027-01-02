@@ -39,6 +39,26 @@ func run():
 	assert(not icon.visible)
 	var id=game.multiplayer.get_unique_id()
 	var u=game.players[id]
+	# The same inventory and shortcuts apply to the host and both guests.
+	assert(game.item_count()==game.weapons.size()+2)
+	var held=game.selected_item()
+	for key in [KEY_9,KEY_Z]:
+		var input=InputEventKey.new()
+		input.keycode=key
+		input.pressed=true
+		game.hunt_input(input)
+		assert(game.selected_item()==held and not game.radio_held)
+	game.choose_item(game.weapons.size()+2,false)
+	assert(not game.radio_held and game.selected_item()==held)
+	game.preview=0
+	game.overlay.inventory_until=game.elapsed+2.
+	game.cycle_item(-1)
+	assert(game.preview==game.weapons.size()+1)
+	game.cycle_item(1)
+	assert(game.preview==0)
+	game.preview=-1
+	game.overlay.inventory_until=0.
+	print("Multiplayer inventory passed ",id)
 	game.chat.open()
 	press(true)
 	assert(not voice.held)
@@ -126,10 +146,10 @@ func run():
 		var direction=Vector3.LEFT if u.p.x>0. else Vector3.RIGHT
 		game.pos=game.valley.walk(u.p+direction*100.)
 		u.p=game.pos
-	if id==1 or id==partner:
-		game.choose_item(game.item_count()-1)
-		game.toggle_radio()
-		game.equip(0)
+		# Inject power only in this audio test. Multiplayer players cannot
+		# select a handset. Keep the transport and playback checks isolated.
+		u.radio=true
+		game.players[partner].radio=true
 	while not game.players[1].get("radio",false) or not game.players[partner].get("radio",false):await process_frame
 	assert(game.players[1].p.distance_to(game.players[partner].p)>70.)
 	assert(not game.players[guests[1]].get("radio",false))
@@ -189,9 +209,7 @@ func run():
 		await create_timer(.06).timeout
 	if linked:assert(voice.listening.size()==1)
 	await create_timer(.15).timeout
-	if id==partner:
-		game.choose_item(game.item_count()-1)
-		game.toggle_radio()
+	if id==1:game.players[partner].radio=false
 	while game.players[partner].radio:await process_frame
 	if linked:press(false)
 	voice._physics_process(0.)

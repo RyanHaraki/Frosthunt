@@ -1401,19 +1401,18 @@ var radio_on:bool:
 		var me=players.get(multiplayer.get_unique_id())
 		return me!=null and me.hp>0 and me.get("radio",false)
 
+func radio_available():
+	return not practice and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
 func toggle_radio():
-	if not radio_held or not playing or closing:return
+	if not radio_available() or not radio_held or not playing or closing:return
 	var me=players.get(multiplayer.get_unique_id())
 	if not me or me.hp<=0:return
-	if multiplayer.is_server():switch_radio(1,me.life)
-	else:radio_request.rpc_id(1,me.life)
-
-@rpc("any_peer","reliable")
-func radio_request(life:int):
-	if multiplayer.is_server():switch_radio(multiplayer.get_remote_sender_id(),life)
+	switch_radio(1,me.life)
 
 const STATIC_RANGE=18.
 func switch_radio(id,life):
+	if not radio_available():return
 	var u=players.get(id)
 	if not u or u.hp<=0 or restrained(u) or u.life!=life or u.gear!=0 or elapsed<u.get("switch_ready",0.):return
 	u.switch_ready=elapsed+.16
@@ -1428,7 +1427,8 @@ func radio_static(id:int,source:Vector3,on:bool):
 		sample_sound(preload("res://audio/radio_switch.wav"),source,own,-8.,1.1 if on else .91,STATIC_RANGE,false,true)
 
 func item_count():
-	return weapons.size()+(1 if practice else 3)
+	if practice:return weapons.size()+1
+	return weapons.size()+(3 if radio_available() else 2)
 
 func selected_item():
 	if caller_open:return weapons.size()+1
@@ -1761,7 +1761,7 @@ func hunt_input(event):
 			return
 		if event.keycode>=KEY_1 and event.keycode<=KEY_9:
 			choose_item(event.keycode-KEY_1)
-		if event.keycode==KEY_Z and not practice:choose_item(weapons.size()+2)
+		if event.keycode==KEY_Z and radio_available():choose_item(weapons.size()+2)
 		if event.keycode==KEY_B:choose_item(weapons.size())
 		if event.keycode==KEY_0:equip(0)
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT:
@@ -2630,7 +2630,7 @@ func move_hunter(id,origin,target,jump):
 	return p
 
 @rpc("any_peer","unreliable_ordered")
-func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool,calling:bool,radio_in_hand:bool):
+func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aiming:bool,scanning:bool,calling:bool):
 	var id=multiplayer.get_remote_sender_id()
 	if not players.has(id) or not p.is_finite() or not is_finite(a) or not is_finite(view_pitch) or not is_finite(noise):return
 	var u=players[id]
@@ -2643,8 +2643,7 @@ func move(p:Vector3,a:float,view_pitch:float,noise:float,low:bool,life:int,aimin
 	u.a=a
 	u.aiming=aiming
 	u.calling=calling and u.gear==0
-	u.radio_held=radio_in_hand and u.gear==0 and not u.calling
-	u.scanning=scanning and not u.calling and not u.radio_held
+	u.scanning=scanning and not u.calling
 	u.pitch=clampf(view_pitch,-1.38,1.38)
 	u.low=low
 	u.noise=clamp(noise,0.,42.) if before.distance_squared_to(u.p)>.000001 else 0.
@@ -3366,7 +3365,7 @@ func _physics_process(dt):
 		u.noise=noise
 		if not jumping.has("rise"):check_debris(id,u,from_p)
 		server(dt)
-	elif u.hp>0 and not restrained(u) and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open,radio_held)
+	elif u.hp>0 and not restrained(u) and tick%2==0:move.rpc_id(1,pos,yaw,pitch,noise,low,epoch,can_aim,scanner.lift>.25,caller_open)
 	valley.update_view(pos)
 	mist.material_override.set_shader_parameter("hunting",true)
 	mist.update(valley)

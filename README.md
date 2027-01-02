@@ -99,7 +99,7 @@ Choose **Settings** from the main menu or pause menu to select a microphone. Fro
 
 Hold **V** to talk in multiplayer. Nearby hunters hear your voice from your position. Raptors within 40 m can investigate the sound.
 
-Press **Z** or **9** to draw or stow the radio. Left-click with the radio in hand to switch it on or off. Both hunters need powered radios to talk across the reserve. Hold **V** as usual, even with the radio stowed. The amber display opens from the center when you switch the radio on. The bottom-right icon stays visible while it has power. Nearby voices stay clear. Other radio users hear a brief burst of static when you press or release **V**. Keep **V** down between sentences to avoid extra bursts. Raptors can hear switch static within 18 m and incoming speech within 30 m of the receiver.
+The handheld radio is available only in solo hunts. Press **Z** or **9** to draw or stow it. Left-click to switch it on or off. Raptors can hear switch static within 18 m. In multiplayer, the equipment wheel ends at the caller.
 
 Select the caller after binoculars on the equipment wheel or press **8**.
 
