@@ -258,12 +258,13 @@ func _draw():
 			draw_rect(Rect2(Vector2.ZERO,size),Color.BLACK)
 			draw_texture_rect(movie,Rect2((size-scaled)*.5,scaled),false)
 		var line=""
-		if t>=CABIN and t<REAR:
-			line="You’re kidding. How far out are we?" if t<CABIN+4. else "Two miles. We’re cleared to go."
+		if t>=CABIN+.28 and t<CABIN+2.95:line="You’re kidding. How far out are we?"
+		elif t>=CABIN+4.35 and t<CABIN+7.1:line="Two miles. Let’s get this motherfucker."
 		elif t>=ALERT and t<ALERT+2.65:line="TACTICAL NUKE INCOMING!"
 		elif t>=PASS-.045 and t<PASS+.67:
 			draw_rect(Rect2(Vector2.ZERO,size),Color(1.,.94,.76,1.-smoothstep(PASS,PASS+.66,t)))
-		elif t>=PASS+7. and t<PASS+10.55:line="Boundary violation resolved."
+		elif t>=PASS+7.04 and t<PASS+8.68:line="Boundary violation resolved."
+		elif t>=PASS+8.68 and t<PASS+10.55:line="B-2 returning to base."
 		if line!="":
 			var base=Vector2(0,size.y*.88)
 			draw_string_outline(font,base,line,HORIZONTAL_ALIGNMENT_CENTER,size.x,24,6,Color.BLACK)
