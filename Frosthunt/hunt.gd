@@ -2833,8 +2833,8 @@ func recognition_time(dist,reach,facing,low,noise):
 	elif noise>0.:duration*=.84
 	return duration
 func hunter_eye(p,low):return p+UP*(1.04 if low else 1.67)
-func sight_limit(p,low,base):
-	return valley.spot_limit(hunter_eye(p,low),base)
+func sight_limit(p,low,d):
+	return valley.spot_limit(hunter_eye(p,low),d.p)*d.kind.vision_scale
 func sight_dot(aware):return -.45 if aware else .32
 func sight_eye(d):
 	# The same skull landmark used for map sightings, relative to the root.
@@ -2852,7 +2852,7 @@ func senses_at(d,p,low,noise,aware,fleeing):
 	var offset=p-sight_eye(d)
 	var facing=gaze(d).dot(Vector3(offset.x,0.,offset.z).normalized())
 	var eye=hunter_eye(p,low)
-	var reach=sight_limit(p,low,d.p)
+	var reach=sight_limit(p,low,d)
 	var seen=eye.distance_squared_to(d.p)<reach*reach and (dist<3.5 or facing>sight_dot(aware))
 	var visibility=0.
 	if seen:

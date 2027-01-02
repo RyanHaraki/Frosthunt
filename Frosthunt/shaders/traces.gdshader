@@ -24,27 +24,57 @@ float toe(vec2 p,vec2 a,vec2 b,float r){
  float f=clamp(dot(p-a,axis)/dot(axis,axis),0.,1.);
  return length(p-a-f*axis)-r*(1.-.83*pow(f,3.)+.096*cos(f*15.));
 }
+// Soft junctions keep the heel lobes and toe bases in a single imprint.
+float join_pad(float a,float b,float radius){
+ float overlap=max(radius-abs(a-b),0.);
+ return min(a,b)-.25*overlap*overlap/radius;
+}
+float hoof(vec2 p,vec2 size){
+ // A rounded, nearly square distal edge rather than a pointed claw.
+ vec2 q=abs(p/size);
+ return (pow(dot(q*q,q),1./3.)-1.)*size.x;
+}
+float hindprint(vec2 p,out float edge){
+ float heel=length((vec2(abs(p.x),p.y)-vec2(.136,.177))*vec2(1.,.95))-.194;
+ float palm=length((p-vec2(0.,.05))*vec2(.78,1.))-.225;
+ float sole=join_pad(heel,palm,.068);
+ vec2 lateral=vec2(abs(p.x)-.239,p.y+.13);
+ lateral=vec2(dot(lateral,vec2(.78,.626)),dot(lateral,vec2(-.626,.78)));
+ float outside=hoof(lateral,vec2(.119,.172));
+ float middle=hoof(p-vec2(.005,-.227),vec2(.134,.166));
+ float digits=min(middle,outside);
+ // Narrow pressure arcs terminate before the digits meet the palm.
+ float distal=outside<middle ? -lateral.y : -.227-p.y;
+ edge=smoothstep(.057,.135,distal)*(1.-smoothstep(.004,.022,abs(digits+.04)));
+ return join_pad(sole,digits,.04);
+}
+float foreprint(vec2 p){
+ // Small, transversely oval manus with a shallow hollow on its rear edge.
+ p.y+=.087-1.38*p.x*p.x;
+ return length(p*vec2(.58,1.))-.226;
+}
 void fragment(){
  vec2 p=UV-.5;
  float grit=fract(sin(dot(floor(UV*108.),vec2(17.73,4.11)))*2164.2);
  float rough=.004*sin(117.*p.x)+.004*cos(89.*p.y)+.016*(grit-.5);
  float opacity=1.;
  if(mark.x<.5){
-  int bits=int(round(mark.y*127.));
+  int bits=int(round(mark.y*255.));
   if((bits&1)==1)p.x=-p.x;
   int soil=(bits>>4)&3;
   float wear=is_frozen?1.8:.85;
   float stone=soil==2?(is_frozen?1.7:.5):0.;
   rough*=1.+wear*(1.-mark.z)+stone;
-  float d=length((p-vec2(.0,.19))*vec2(1.,.79))-.127;
-  d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
-  d=min(d,toe(p,vec2(.0,.13),vec2(.014,-.431),.078));
-  d=min(d,toe(p,vec2(.065,.117),vec2(.303,-.248),.073));
+  float d;
+  float edge=0.;
   if((bits&64)!=0){
-   d=length((p-vec2(0.,.106))*vec2(.87,1.))-.235;
-   d=min(d,length((p-vec2(-.205,-.105))*vec2(1.,.73))-.118);
-   d=min(d,length((p-vec2(0.,-.204))*vec2(1.,.68))-.133);
-   d=min(d,length((p-vec2(.203,-.116))*vec2(1.,.73))-.119);
+   if((bits&128)!=0)d=foreprint(p);
+   else d=hindprint(p,edge);
+  }else{
+   d=length((p-vec2(.0,.19))*vec2(1.,.79))-.127;
+   d=min(d,toe(p,vec2(-.055,.116),vec2(-.275,-.206),.061));
+   d=min(d,toe(p,vec2(.0,.13),vec2(.014,-.431),.078));
+   d=min(d,toe(p,vec2(.065,.117),vec2(.303,-.248),.073));
   }
   d+=rough;
   float rim=smoothstep(-.019,.008,d);
@@ -64,6 +94,14 @@ void fragment(){
    opacity=(1.-smoothstep(.010,.045,d))*(.76+.18*grit)*depth*(.77+.23*mark.z);
    if(soil==2)opacity*=.76+.24*smoothstep(.10,.46,grit);
    opacity=min(1.,opacity);
+  }
+  if((bits&64)!=0){
+   // Leave the ground grain visible under broad pads. The compressed
+   // wall shades the inside edge and catches light on its opposite lip.
+   float wall=smoothstep(-.08,-.018,d)*(1.-smoothstep(-.018,.004,d));
+   ALBEDO+=vec3(.155,.097,.045)*(.54+grit*.38+edge*.95);
+   ALBEDO*=1.+wall*clamp(p.y*1.9-p.x,-.8,.8);
+   opacity*=.80+wall*.18;
   }
   if((bits&8)!=0 && d<-.01 && grit>.28)ALBEDO=mix(ALBEDO,vec3(.24,.016,.009),.7*mark.z);
   if(pulse>0.){

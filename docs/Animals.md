@@ -25,7 +25,10 @@ The catalog supplies the menu, replay selection, caller order, expected survey s
 - Use `Entity.create(i,self,point,State.new())` in `spawn`. Extend [state.gd](../Frosthunt/scripts/animals/state.gd) for additional perception state.
 - Keep individual state on the returned dictionary. All members of one species share the same behavior object.
 - Use `setup_sites` and `survey_sites` for custom feeding signs. The defaults use ground positions without bones.
-- Set `print_scale` for size. Set `print_flags` to 64 for a broad pad or 0 for pointed toes.
+- Set `vision_scale` to scale the animal’s sight range after mist attenuation. The default is 1. Keep hearing and hunter optics independent.
+- Set `print_scale` for size. Use bit 64 for a hadrosaur hind print. Add bit 128 for the smaller front print. Keep bits 0–5 for side, gait, blood and soil.
+- Override `record_feet` for live foot contacts and `survey_feet` for pre-hunt clues. Set `survey_step` to the distance between hind steps for a centerline path. Zero keeps the sparse biped trail.
+- Share gait phase and stance measurements with the model. The Parasaurolophus reconstruction uses the broad digits and two-lobed heel of [Hadrosauropodus](https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0115477). The exact track maker is uncertain.
 
 ## Add behavior and sound
 

@@ -163,7 +163,7 @@ func stamp(tex:Image,p:Vector2,r:float,top:float):
 			tex.set_pixel(x,y,c)
 func field(d,dist):
 	var known=aware(d)
-	var sight=game.valley.IDENTIFY if flags[0] else 0.
+	var sight=game.valley.IDENTIFY*d.kind.vision_scale if flags[0] else 0.
 	var hearing=game.SPRINT_HEARING if flags[1] else 0.
 	var extent=maxf(sight,maxf(maxf(hearing,step_radius() if flags[1] else 0.),report))
 	if dist>game.valley.sight+extent:return
@@ -198,6 +198,7 @@ func field(d,dist):
 		m.set_shader_parameter("grid_center",origin)
 	m.set_shader_parameter("eye",game.sight_eye(d))
 	m.set_shader_parameter("forward_dir",game.gaze(d))
+	m.set_shader_parameter("mist_loss",36.*d.kind.vision_scale)
 	m.set_shader_parameter("vision",Vector4(sight,game.DIRECT_DOT,game.sight_dot(known),3.5))
 	m.set_shader_parameter("rush",game.CLOSE_SPRINT if noise>25. and not low else 0.)
 	m.set_shader_parameter("fleeing",d.hunt.mode=="escape")
@@ -293,7 +294,7 @@ func refresh(u,movement,crouched):
 		if show_field:
 			fields[focus.id].layers=3 if best<game.valley.sight+fields[focus.id].scale.x*.5 else 2
 			top.position=focus.p+Vector3.UP*700.
-			span=maxf(span,maxf(maxf(game.SPRINT_HEARING,step_radius()) if flags[1] else 38.,maxf(report,game.valley.IDENTIFY if flags[0] else 0.))*2.14)
+			span=maxf(span,maxf(maxf(game.SPRINT_HEARING,step_radius()) if flags[1] else 38.,maxf(report,game.valley.IDENTIFY*focus.kind.vision_scale if flags[0] else 0.))*2.14)
 			top.size=span
 	queue_redraw()
 func text_at(x,y,s,sz,col):
@@ -338,7 +339,7 @@ func radar():
 	draw_colored_polygon(PackedVector2Array([hunter+front*8,hunter-front*5+front.orthogonal()*5,hunter-front*5-front.orthogonal()*5]),PALE)
 	text_at(46,378,"#%02d" % (focus.id+1),14,RED)
 	text_at(235,378,"N",13,PALE)
-	if flags[0]:text_at(46,570,"Fleeing" if focus.hunt.mode=="escape" else "%.0f m sight" % game.sight_limit(game.pos,low,focus.p),13,AMBER)
+	if flags[0]:text_at(46,570,"Fleeing" if focus.hunt.mode=="escape" else "%.0f m sight" % game.sight_limit(game.pos,low,focus),13,AMBER)
 	if flags[1]:text_at(158,570,"%.1f m steps" % step_radius(),13,CYAN)
 func _draw():
 	if not game.playing or game.exam.visible:return

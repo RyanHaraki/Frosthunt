@@ -7,7 +7,9 @@ var title:String
 var first=0
 var count=0
 var trace_radius=5.
+var vision_scale=1.
 var print_scale=1.
+var survey_step=0. # Zero retains the sparse, irregular biped trail.
 var print_flags=0
 var exam_distance=5.38
 var exam_pivot=Vector3(0,1.28,.42)
@@ -53,6 +55,12 @@ func play_call(_game,_at,_kind,_listener,_take,_pitch):pass
 func ambient(_game,_d):pass
 func after_hit(_game,_d,_source):pass
 func update_body(_body,_dt):pass
+func record_feet(trails,d,now):
+	trails.biped_step(d,now)
+
+func survey_feet(survey,reader,land,d,p,yaw,side):
+	survey.impression(reader,land,d,p,yaw,side,print_width(d.id))
+
 func print_width(i):
 	return print_scale*(.39+.085*float((i*17+3)%24)/23.)
 func hear_alarm(_d,_source):pass

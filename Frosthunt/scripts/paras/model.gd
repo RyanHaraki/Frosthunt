@@ -39,7 +39,7 @@ func _around(pivot:Vector3, turn:Basis) -> Transform3D:
 	return Transform3D(turn,pivot-turn*pivot)
 
 func pose(time: float, speed: float, alert: float, calling: float, phase := -1., head_yaw := 0.) -> void:
-	var stride := clampf(1.6 + speed*.44,1.6,5.75)
+	var stride := Limbs.stride(speed)
 	if phase < 0.:
 		phase = time*TAU*speed/stride
 	var walk := smoothstep(0.,.85,speed)
@@ -77,7 +77,7 @@ func pose(time: float, speed: float, alert: float, calling: float, phase := -1.,
 	for side in [-1.,1.]:
 		var ph := phase+(PI if side>0. else 0.)
 		_leg(7 if side<0. else 11,side,true,ph,walk,run,stride)
-		_leg(15 if side<0. else 19,side,false,ph+lerpf(1.67,PI,run),walk,run,stride)
+		_leg(15 if side<0. else 19,side,false,ph+Limbs.fore_phase(run),walk,run,stride)
 
 func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float) -> void:
 	var x := s*(Limbs.REAR if rear else Limbs.FRONT)
@@ -86,7 +86,7 @@ func _leg(b:int,s:float,rear:bool,phase:float,walk:float,run:float,stride:float)
 	var ankle := Vector3(x,.57,.94) if rear else Vector3(x,.247,-1.18)
 	var heel := Vector3(x,.158,.724) if rear else Vector3(x,.121,-1.193)
 	var cycle := fposmod(phase/TAU,1.)
-	var stance := lerpf(.62,.35,run)
+	var stance := Limbs.stance(run)
 	var swing := smoothstep(stance,1.,cycle)
 	var step_size := walk*stride*stance
 	var reach := step_size*(minf(cycle/stance,1.)-.5-swing)

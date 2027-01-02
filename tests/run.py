@@ -15,6 +15,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for mode in ("herd_only", "mixed"):
         subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/species.gd"), "--", mode], check=True, timeout=45)
     subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/grass_sight.gd")], check=True, timeout=45)
+    subprocess.run(args + ["--fixed-fps", "60", "--script", str(root / "tests/para_tracks.gd")], check=True, timeout=45)
     script = project / "hunt.gd"
     source = script.read_text()
     for test in ("herd.gd", "peripheral.gd", "hearing.gd", "tracking.gd", "flight.gd", "visibility.gd", "survey.gd", "stalking.gd", "lidar.gd", "arsenal.gd", "contact.gd", "caller.gd", "crouch.gd", "shot_direction.gd", "trigger.gd", "range.gd", "equipment.gd", "hunters.gd", "friendly_fire.gd"):

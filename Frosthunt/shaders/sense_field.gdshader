@@ -7,6 +7,7 @@ uniform sampler2D obstacles : filter_nearest,repeat_disable;
 uniform vec2 grid_center;
 uniform vec3 eye;
 uniform vec3 forward_dir;
+uniform float mist_loss=36.;
 uniform vec4 vision; // open reach, direct sight dot, forward dot, near radius
 uniform vec4 audio_radii;
 uniform float shot;
@@ -40,7 +41,7 @@ void vertex(){
  vec3 hunter=w+vec3(0.,target,0.);
  float facing=dot(from_eye,forward_dir.xz)/max(.001,length(from_eye));
  if(vision.x>0. && (!fleeing || urgent) && (dist<vision.w || facing>vision.z)){
-  float reach=vision.x-36.*basin_mist((base+hunter)*.5);
+  float reach=vision.x-mist_loss*basin_mist((base+hunter)*.5);
   if(distance(base,hunter)<reach){
    clear=1.;
    vec3 origin=hunter;

@@ -1,6 +1,7 @@
 extends RefCounted
 
 # Only the host runs perception and movement. Slots are contiguous per species.
+const Limbs=preload("res://scripts/paras/limbs.gd")
 const GROUP_SIZE=4
 const UP=Vector3.UP
 const CONTACT=0
@@ -240,7 +241,7 @@ func sense(game,d):
 			pulse.listeners[d.id]=true
 			notice(game,d,pulse.origin)
 	for r in game.pack:
-		if r.hp<=0. or not r.kind.predator or r.p.distance_squared_to(d.p)>44.*44.:continue
+		if r.hp<=0. or not r.kind.predator or r.p.distance_squared_to(d.p)>pow(44.*d.kind.vision_scale,2):continue
 		var head=game.sight_eye(d)
 		var chest=r.p+UP*1.25
 		if not game.valley.clear_line(head,chest) or game.valley.foliage_visibility(head,chest)<.35:continue
@@ -297,7 +298,7 @@ func advance(game,d,dt,speed):
 		return
 	h.blocked=0.
 	d.p=next
-	d.phase+=TAU*moved/clampf(1.6+d.speed*.44,1.6,5.75)
+	d.phase+=TAU*moved/Limbs.stride(d.speed)
 	if d.speed>6. and h.flight>0.:
 		for u in game.players.values():
 			var diff=u.p-before

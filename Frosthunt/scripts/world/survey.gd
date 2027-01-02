@@ -28,9 +28,11 @@ func build(pack,land,reader,feeding):
 			var dir=path[i-1]-p
 			var yaw=atan2(-dir.x,-dir.z)
 			var side=i%2
-			var flags=d.kind.print_flags|side|(reader.soil(land,p)<<4)
-			var size=d.kind.print_width(d.id)
-			prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF,d.id]))
+			d.kind.survey_feet(self,reader,land,d,p,yaw,side)
+
+func impression(reader,land,d,p,yaw,foot_flags,size):
+	var flags=d.kind.print_flags|foot_flags|(reader.soil(land,p)<<4)
+	prints.append_array(PackedFloat32Array([p.x,p.z,yaw,size,0.,flags,-INF,d.id]))
 
 func route(d,land):
 	var best=[]
@@ -43,8 +45,9 @@ func route(d,land):
 		var bend=rng.randf_range(-4.,4.)
 		var offset=0.
 		for i in range(1,35):
-			offset+=rng.randf_range(2.6,3.6)
-			var p=d.p+dir*offset+side*(bend*sin(offset*.067)+(.19 if i%2 else -.19))
+			offset+=d.kind.survey_step if d.kind.survey_step>0. else rng.randf_range(2.6,3.6)
+			var shift=0. if d.kind.survey_step>0. else (.19 if i%2 else -.19)
+			var p=d.p+dir*offset+side*(bend*sin(offset*.067)+shift)
 			if maxf(absf(p.x),absf(p.z))>land.extent-60.:break
 			p=land.walk(p)
 			# Prints are projected onto soil and cannot follow a deck above it.
